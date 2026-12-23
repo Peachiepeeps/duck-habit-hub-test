@@ -1,0 +1,51 @@
+/* Task Buddy Room first integration beta */
+.tasks-header-actions-v257 #duckieTaskBuddyBetaOpen{flex:1 1 calc(50% - 5px);min-width:0;width:auto;min-height:36px;display:inline-flex;align-items:center;justify-content:center;grid-column:auto;background:#f9e9f6;color:#724a77;border:2px solid #d4acd4;border-radius:13px;font:800 14px ui-rounded,system-ui,sans-serif;cursor:pointer;margin-top:0;box-shadow:0 3px 0 #e8c4e5}
+.tasks-header-actions-v257 #duckieTaskBuddyBetaOpen:active{transform:translateY(1px);box-shadow:0 2px 0 #e8c4e5}
+#duckieTaskBuddyBetaOverlay[hidden]{display:none!important}
+#duckieTaskBuddyBetaOverlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:max(8px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}
+.duckie-task-buddy-beta-backdrop{position:absolute;inset:0;width:100%;height:100%;background:#302234b8;border:0;cursor:pointer}
+.duckie-task-buddy-beta-frame{position:relative;z-index:1;width:min(100%,660px);height:min(94dvh,790px);border:0;border-radius:19px;background:#fff8fc;box-shadow:0 18px 54px #1c082f66;overflow:hidden}
+@media(max-height:540px){.duckie-task-buddy-beta-frame{height:95dvh;width:min(98vw,760px)}}
+@media(max-width:480px){.duckie-task-buddy-beta-frame{height:min(90dvh,720px);border-radius:13px}}
+
+/* Keep Add Task and Task Buddy Room side by side on phone and tablet */
+.tasks-header-actions-v257{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;max-width:none!important}
+.tasks-header-actions-v257 #addTaskButton,
+.tasks-header-actions-v257 #duckieTaskBuddyBetaOpen{flex:1 1 calc(50% - 5px)!important;width:auto!important;min-width:0!important;margin:0!important;white-space:normal!important;text-align:center!important}
+.tasks-header-actions-v257 #completedTab,.tasks-header-actions-v257 #openTaskShopButton{flex:1 1 calc(50% - 5px);min-width:0}
+/* The Snuggle Ducks perk's price icon must not inherit the card preview image dimensions. */
+#taskShopGrid .task-shop-item-v261-perk .task-buck-inline-v254 img{width:15px!important;height:15px!important;min-width:15px!important;max-width:15px!important;max-height:15px!important;object-fit:contain!important;display:inline-block!important;vertical-align:middle!important;flex:none!important}
+#taskShopGrid .task-shop-item-v261-perk .task-buck-inline-v254{display:inline-flex!important;align-items:center!important;gap:3px!important}
+
+/* v3 — show the Your Tasks panel behind a non-interactive Buddy Room overlay. */
+#duckieTaskBuddyBetaOverlay{background:transparent !important}
+.duckie-task-buddy-beta-backdrop{background:rgba(42,29,50,.24) !important}
+.duckie-task-buddy-beta-frame{
+  width:min(90vw,620px) !important;
+  height:min(85dvh,740px) !important;
+  max-width:100% !important;
+}
+@media(max-width:480px){.duckie-task-buddy-beta-frame{width:92vw !important;height:min(86dvh,720px) !important}}
+/* The host applies inert to Your Tasks while the room is open; it remains visible. */
+
+/* v4 — no second window behind Task Buddy Room.
+   Keep the original Your Tasks screen mounted and inert (so its state is preserved),
+   but hide its entire visual panel for as long as the Buddy Room is open.
+   The existing show()/hide() handler adds/removes this body class. */
+body.duckie-buddy-beta-open #tasksPanel {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* v5: preserve Your Tasks visually beneath the Buddy Room.
+   The host still applies inert while the popup is open. */
+body.duckie-buddy-beta-open #tasksPanel {
+  visibility: visible !important;
+  pointer-events: none !important;
+}
+#duckieTaskBuddyBetaOverlay { background:transparent!important; }
+.duckie-task-buddy-beta-backdrop {background:rgba(42,29,50,.16)!important;}
+.duckie-task-buddy-beta-frame {background:rgba(255,248,252,.70)!important;}
+
+/* v7: swatch grid remains compact on mobile while showing an expanded room palette */
+.makeover-colors{max-height:205px;overflow-y:auto;align-content:start}

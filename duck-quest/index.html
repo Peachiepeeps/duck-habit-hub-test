@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta id="questThemeColor" name="theme-color" content="#f6c6d6" />
+  <title>Duck Quest</title>
+  <link rel="stylesheet" href="css/style-v82.css?v=84?v=24.415" />
+  <link rel="stylesheet" href="css/companion-banners.css?v=24.486" />
+  <link rel="stylesheet" href="css/love-interests-v252.css?v=24-262">
+  <link rel="stylesheet" href="css/special-encounters-v264.css?v=24-264">
+  <link rel="stylesheet" href="css/gimmick-encounters-v288.css?v=24-288">
+  <link rel="stylesheet" href="css/fixes-v289.css?v=24-289">
+  <link rel="stylesheet" href="css/quest-v265.css?v=24-265">
+  <link rel="stylesheet" href="css/quest-v269.css?v=24-269">
+  <link rel="stylesheet" href="css/quest-v270.css?v=24-270">
+  <link rel="stylesheet" href="css/lover-assist-v385.css?v=24.413">
+  <link rel="stylesheet" href="css/quest-v274.css?v=24-274">
+  <link rel="stylesheet" href="css/quest-v276.css?v=24-276">
+  <link rel="stylesheet" href="css/quest-v277.css?v=24-277">
+  <link rel="stylesheet" href="css/quest-v278.css?v=24-278">
+  <link rel="stylesheet" href="css/fixes-v290.css?v=24-290">
+  <link rel="stylesheet" href="css/fixes-v291.css?v=24-291">
+  <link rel="stylesheet" href="css/fixes-v292.css?v=24-292">
+  <link rel="stylesheet" href="css/fixes-v293.css?v=24-293">
+  <link rel="stylesheet" href="css/fixes-v294.css?v=24-294">
+  <link rel="stylesheet" href="css/fixes-v295.css?v=24-295">
+  <link rel="stylesheet" href="css/fixes-v296.css?v=24-296">
+  <link rel="stylesheet" href="../sock-gremlin-v297.css?v=24.297">
+  <link rel="stylesheet" href="../universal-enemies-v298.css?v=24.298">
+  <link rel="stylesheet" href="css/bao-cafe-v299.css?v=24-299" />
+  <link rel="stylesheet" href="css/fixes-v318.css?v=24.318">
+  <link rel="stylesheet" href="css/character-roster-v411.css?v=24.421">
+  <link rel="stylesheet" href="css/lil-guy-box-row-v339.css?v=24.339">
+<style id="v24358-shared-enemy-facing">
+/* v24.358: face the hero; applies to battle, Duckipedia and captured portraits. */
+img[src*="enemies/strawbunny/"],
+img[src*="enemies/pudding-snatcher/"] { scale: -1 1; }
+</style>
+<style id="v24359-enemy-facing-kitty-summon">
+img[src*="enemies/puffer/"],img[src*="enemies/star-glider/"],img[src*="enemies/asterfox/"]{scale:-1 1}
+.love-interest-battle-scene .lain-rescue-kitty-v359{position:absolute;z-index:0;width:13%;max-width:77px;bottom:5%;height:auto;object-fit:contain;image-rendering:pixelated;animation:lainKittyBobV359 1s ease-in-out infinite alternate;animation-delay:calc(var(--kitty-index)*-.2s);pointer-events:none}
+.love-interest-battle-scene .love-interest-battle-sprite{z-index:2}
+@keyframes lainKittyBobV359{to{translate:0 -8px}}
+.flame-spirit-summon-v359{position:absolute;z-index:75;width:clamp(42px,12%,80px);height:auto;object-fit:contain;image-rendering:pixelated;right:25%;top:28%;pointer-events:none;animation:wickFlameV359 .7s ease-in forwards}
+@keyframes wickFlameV359{0%{opacity:0;transform:translate(15px,18px) scale(.35)}30%{opacity:1;transform:translate(0,0) scale(1)}70%{opacity:1;transform:translate(-50px,20px) scale(1.15)}100%{opacity:0;transform:translate(-170px,75px) scale(.4)}}
+</style>
+<script id="v24410-battle-image-resilience">
+/* Error recovery for intermittently unavailable encounter sprite requests. */
+(() => {
+  const attempted=new WeakMap();
+  document.addEventListener('error', event => {
+    const img=event.target;
+    if(!(img instanceof HTMLImageElement))return;
+    const src=img.getAttribute('src')||'';
+    if(!/(?:enemies|bosses)\//i.test(src))return;
+    if(!img.closest('#battlefield, #siblingScene, .battlefield'))return;
+    const state=attempted.get(img)||{original:src,step:0};
+    const next=(url)=>{state.step++;attempted.set(img,state);img.src=url;};
+    try {
+      const base=new URL(state.original,document.baseURI);
+      if(state.step===0){
+        base.searchParams.set('retry','24.410');
+        next(base.href);return;
+      }
+      if(state.step===1){
+        const alt=new URL(state.original,document.baseURI);
+        alt.pathname=alt.pathname.replace(/\.(png|webp)$/i,(_,ext)=>ext.toLowerCase()==='png'?'.webp':'.png');
+        if(alt.href!==src && alt.href!==state.original){next(alt.href);return;}
+      }
+      if(state.step<=2){
+        const fallback=new URL(state.original,document.baseURI);
+        fallback.pathname=fallback.pathname.replace(/\/base\/[^/]+\.(png|webp)$/i,'/base/idle-1.webp');
+        if(fallback.href!==src && fallback.href!==state.original){next(fallback.href);return;}
+      }
+    }catch(_ignored){}
+    img.removeAttribute('src');
+    img.style.visibility='hidden';
+    console.warn('Duck Quest encounter image unavailable:',state.original);
+  },true);
+  document.addEventListener('load',event=>{
+    const img=event.target;
+    if(img instanceof HTMLImageElement && attempted.has(img)){
+      img.style.visibility='';attempted.delete(img);
+    }
+  },true);
+})();
+</script>
+</head>
+<body>
+  <main class="quest-shell">
+    <header class="quest-header">
+      <button id="backGames" class="pixel-button small" type="button" aria-label="Back to Games">←</button>
+
+      <div class="quest-title">
+        <h1>Duck Quest</h1>
+      </div>
+
+      <div class="coin-pill" aria-label="Pink Coin balance">
+        <img src="../assets/ui/pink-coin.webp" alt="" />
+        <strong id="coinCount">0</strong>
+      </div>
+    </header>
+
+    <section id="homeScreen" class="screen">
+      <div class="hero-card">
+        <div class="hero-sprite-column">
+          <div id="heroSpriteWrap" class="hero-sprite-wrap">
+            <img id="menuPeep" src="assets/characters/peep/base/idle-1.webp" class="pixel-sprite menu-peep" alt="Peep" />
+            <div id="menuHeroComposite" class="menu-hero-composite hidden" aria-hidden="true"></div>
+          </div>
+          <div class="icon-background-control">
+            <span>Icon Background</span>
+            <div class="icon-background-picker-wrap">
+              <button id="iconBackgroundButton" class="icon-background-button" type="button" aria-expanded="false">
+                <span id="iconBackgroundCurrent" class="icon-background-current" aria-hidden="true"></span>
+                <span id="iconBackgroundLabel">White</span>
+                <span class="icon-background-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div id="iconBackgroundPicker" class="icon-background-picker hidden" role="menu" aria-label="Icon background colors"></div>
+            </div>
+          </div>
+          <div class="icon-background-control quest-icon-border-control">
+            <span>Icon Border</span>
+            <div class="icon-background-picker-wrap">
+              <button id="iconBorderButton" class="icon-background-button" type="button" aria-expanded="false">
+                <span id="iconBorderCurrent" class="quest-border-current-preview" aria-hidden="true"></span>
+                <span id="iconBorderLabel">No Border</span>
+                <span class="icon-background-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div id="iconBorderPicker" class="quest-border-style-picker hidden" role="menu" aria-label="Icon border styles"></div>
+            </div>
+          </div>
+          <div class="icon-background-control quest-icon-border-color-control">
+            <span>Border Color</span>
+            <div class="icon-background-picker-wrap">
+              <button id="iconBorderColorButton" class="icon-background-button" type="button" aria-expanded="false">
+                <span id="iconBorderColorCurrent" class="icon-background-current" aria-hidden="true"></span>
+                <span id="iconBorderColorLabel">White</span>
+                <span class="icon-background-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div id="iconBorderColorPicker" class="icon-background-picker quest-border-color-picker hidden" role="menu" aria-label="Icon border colors"></div>
+            </div>
+          </div>
+          <button id="switchQuestOc" class="switch-quest-oc-button pixel-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="questCharacterModal">Change Character</button>
+        </div>
+
+        <div class="hero-info">
+          <div class="hero-name-row">
+            <div>
+              <span class="mini-label">YOUR HERO</span>
+              <h2 id="heroNameHome">Peep</h2>
+            </div>
+            <strong id="levelBadge" class="level-badge">Lv. 1</strong>
+          </div>
+
+          <div class="hero-quick-actions" aria-label="Hero information">
+            <button id="openCharmScreen" class="pixel-button hero-info-button" type="button">Equip Charm</button>
+            <button id="openBuddyCollection" class="pixel-button hero-info-button" type="button">Lil Guy Book</button>
+            <button id="openUiThemes" class="pixel-button hero-info-button hero-theme-button" type="button">UI Themes</button>
+          </div>
+          <button id="openSkillBook" class="pixel-button hero-info-button home-skills-hidden-v269" type="button" tabindex="-1" aria-hidden="true">OC Skills</button>
+
+          <div class="meter-group">
+            <div class="meter-label">
+              <span>Battle Level</span>
+              <strong id="xpText">0 / 80 EXP</strong>
+            </div>
+            <div class="pixel-meter"><span id="xpFill"></span></div>
+          </div>
+
+          <div class="happiness-row">
+            <div>
+              <span class="mini-label">HAPPINESS</span>
+              <div id="happinessHearts" class="hearts" aria-label="Happiness hearts"></div>
+            </div>
+            <strong id="happinessLevel">Lv. 1</strong>
+          </div>
+
+          <div id="questHomeTools" class="quest-home-tools" aria-label="Duck Quest tools">
+            <button id="openBuddyBoxHomeV269" class="pixel-button quest-home-tool-button" type="button">
+              <img src="assets/enemies/cat-slime/base/Strawberry-idle-1-neutral.webp" alt="">
+              <span>Lil Guy Box</span>
+            </button>
+            <button id="openHatchery" class="pixel-button quest-home-tool-button" type="button">
+              <img class="home-hatch-icon" src="assets/eggs/Common-egg.png" alt="">
+              <span class="home-hatch-label">Hatching Area</span>
+              <span id="hatchReadyBadge"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+
+      <section class="endless-home-card">
+        <div class="endless-home-heading">
+          <div>
+            <span class="mini-label">ENDLESS QUEST</span>
+            <h2>Endless Run</h2>
+            <small>Random stages, enemies, bosses, Lil Guys, and Shiny hunting.</small>
+          </div>
+          <span class="endless-symbol" aria-hidden="true">∞</span>
+        </div>
+        <div class="endless-record-grid">
+          <div><span>Record</span><strong id="endlessRecord">Floor 0</strong></div>
+          <div><span>Checkpoint</span><strong id="endlessCheckpoint">Floor 1</strong></div>
+          <div><span>Runs</span><strong id="endlessRuns">0</strong></div>
+        </div>
+        <div class="endless-home-actions">
+          <button id="continueEndless" class="pixel-button primary" type="button">Continue from Floor 1</button>
+          <button id="startNewEndless" class="pixel-button" type="button">Start New</button>
+        </div>
+        <p class="tiny-note endless-note">Every floor rolls a random background and enemy. Every 5th floor is a boss. Leave whenever you want—your checkpoint and record are saved.</p>
+      </section>
+
+      <section class="area-select-card">
+        <div class="section-title area-select-title">
+          <div>
+            <span class="mini-label">CHOOSE STAGE</span>
+            <h2 id="exploreHeading">Where should Peep Explore?</h2>
+          </div>
+        </div>
+        <div class="area-picker" role="group" aria-label="Duck Quest stage">
+          <button class="area-option selected" data-area="meadow" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/meadow/stage-1-tree.webp" alt="Meadow preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy">
+              <strong>Meadow</strong>
+              <small>Levels 1–40</small>
+            </span>
+          </button>
+          <button class="area-option" data-area="ocean" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/ocean/shore.webp" alt="Ocean preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy">
+              <strong>Ocean</strong>
+              <small>Levels 1–80</small>
+            </span>
+          </button>
+          <button class="area-option candy-area-option" data-area="candy" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/candyland/lollipop-lane.webp" alt="Candyland preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy">
+              <strong>Candyland</strong>
+              <small>Levels 1–120</small>
+            </span>
+          </button>
+          <button class="area-option cloud-area-option" data-area="cloud" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/cloud/stage-1-stairs.png" alt="Cloud Garden preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy">
+              <strong>Cloud Garden</strong>
+              <small>Levels 1–160</small>
+            </span>
+          </button>
+          <button class="area-option city-area-option" data-area="city" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/city/stage-1.png" alt="City Streets preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy"><strong>City Streets</strong><small>Levels 1–200</small></span>
+          </button>
+          <button class="area-option spooky-area-option" data-area="spooky" type="button">
+            <img class="area-option-image pixel-background" src="assets/backgrounds/spooky/stage-1.webp" alt="Spooky Forest preview" loading="lazy" decoding="async" />
+            <span class="area-option-copy"><strong>Spooky Forest</strong><small>Levels 1–240</small></span>
+          </button>
+        </div>
+      </section>
+
+    </section>
+
+    <section id="routePickerModal" class="quest-modal hidden" aria-hidden="true">
+      <div class="quest-modal-card route-picker-modal-card" role="dialog" aria-modal="true" aria-labelledby="routeModalTitle">
+        <button id="closeRoutePicker" class="quest-modal-close" type="button" aria-label="Close stage window">×</button>
+        <img id="routeModalImage" class="route-modal-image pixel-background" src="assets/backgrounds/meadow/stage-1-tree.webp" alt="" />
+        <span class="mini-label">STAGE ROUTE</span>
+        <h2 id="routeModalTitle">Meadow</h2>
+        <strong id="routeModalRange" class="route-modal-range">Levels 1–40</strong>
+        <div class="route-current-rank">
+          <span>Latest Level</span>
+          <strong id="routeModalCurrentRank">1</strong>
+        </div>
+        <div class="route-modal-actions">
+          <button id="startCurrentRoute" class="pixel-button primary" type="button">Start from Current</button>
+          <button id="startBeginningRoute" class="pixel-button" type="button" aria-expanded="false">Pick Starting Point</button>
+        </div>
+        <div id="routeStartLevelPicker" class="route-start-level-picker hidden">
+          <label for="routeStartLevelSelect">Starting Level</label>
+          <select id="routeStartLevelSelect" aria-label="Choose a starting level"></select>
+          <button id="startSelectedRoute" class="pixel-button primary" type="button">Start Level 1</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="skillBookModal" class="quest-modal hidden" aria-hidden="true">
+      <div class="quest-modal-card skill-book-modal-card" role="dialog" aria-modal="true" aria-labelledby="skillBookTitle">
+        <button id="closeSkillBook" class="quest-modal-close" type="button" aria-label="Close skills">×</button>
+        <span class="mini-label">OC SKILLS</span>
+        <h2 id="skillBookTitle">Peep's Skills</h2>
+        <p class="skill-book-note">All possible moves are shown here. Locked moves reveal the level needed to learn them.</p>
+        <div id="menuSkills" class="menu-skills skill-book-list"></div>
+      </div>
+    </section>
+
+    <section id="uiThemeModal" class="quest-modal hidden" aria-hidden="true">
+      <div class="quest-modal-card ui-theme-modal-card" role="dialog" aria-modal="true" aria-labelledby="uiThemeTitle">
+        <button id="closeUiThemes" class="quest-modal-close" type="button" aria-label="Close UI Themes">×</button>
+        <span class="mini-label">CUSTOMIZE QUEST</span>
+        <h2 id="uiThemeTitle">UI Themes</h2>
+        <p class="ui-theme-note">Earn new menu styles by clearing certain Stage Levels. Your selected theme also carries into the main hub for a more consistent look.</p>
+        <div class="ui-theme-current-row"><span>Current Theme</span><strong id="uiThemeCurrent">Classic Cream</strong></div>
+        <div id="uiThemeGrid" class="ui-theme-grid"></div>
+      </div>
+    </section>
+
+    <div id="affectionUnlockToast" class="affection-unlock-toast hidden" role="status" aria-live="polite">
+      <strong id="affectionUnlockTitle">5 Hearts!</strong>
+      <span id="affectionUnlockText">+10% Pink Coins & EXP</span>
+    </div>
+
+    <section id="charmScreen" class="screen hidden">
+      <section class="charm-book-card">
+        <div class="charm-book-heading">
+          <div>
+            <span class="mini-label">QUEST CHARMS</span>
+            <h2>Charm Collection</h2>
+            <small>Permanent unlocks · Equip up to 3 per OC</small>
+          </div>
+        </div>
+
+        <section class="charm-equipped-panel">
+          <div>
+            <span class="mini-label">EQUIPPED</span>
+            <strong id="charmEquippedTitle">Peep's Charms</strong>
+          </div>
+          <div id="charmEquippedSlots" class="charm-equipped-slots"></div>
+          <p id="charmMessage" class="charm-message" aria-live="polite">Choose up to three different charm families.</p>
+        </section>
+
+        <div id="charmCatalog" class="charm-catalog"></div>
+      </section>
+    </section>
+
+    <section id="buddyScreen" class="screen hidden">
+      <section class="buddy-book-card">
+        <div class="buddy-book-heading">
+          <button id="backFromLil Guys" class="pixel-button small" type="button">← Quest Menu</button>
+          <div>
+            <span class="mini-label">LIL GUY BOOK</span>
+            <h2>Lil Guy Collection</h2>
+          </div>
+          <strong id="buddyCollectionCount" class="buddy-count-pill">0 / 0</strong>
+        </div>
+        <div id="buddyFilters" class="buddy-filters" role="group" aria-label="Buddy collection stages">
+          <button class="buddy-filter selected" data-buddy-filter="meadow" type="button">Meadow</button>
+          <button class="buddy-filter" data-buddy-filter="ocean" type="button">Ocean</button>
+          <button class="buddy-filter" data-buddy-filter="candy" type="button">Candyland</button>
+          <button class="buddy-filter" data-buddy-filter="cloud" type="button">Cloud Garden</button>
+          <button class="buddy-filter" data-buddy-filter="city" type="button">City Streets</button>
+          <button class="buddy-filter" data-buddy-filter="spooky" type="button">Spooky Forest</button>
+          <button class="buddy-filter" data-buddy-filter="shiny" type="button">Shiny ✨</button>
+        </div>
+        <div id="buddyCollectionGrid" class="buddy-collection-grid"></div>
+        <p id="buddyCollectionEmpty" class="buddy-collection-empty hidden">No Lil Guys match this filter yet.</p>
+      </section>
+
+      <section id="buddyDetail" class="buddy-detail hidden" aria-hidden="true">
+        <div class="buddy-detail-card" role="dialog" aria-modal="true" aria-labelledby="buddyDetailName">
+          <button id="closeBuddyDetail" class="buddy-detail-close" type="button" aria-label="Close Lil Guy details">×</button>
+          <div id="buddyDetailArt" class="buddy-detail-art"></div>
+          <div id="buddyDetailVariants" class="buddy-detail-variants" aria-label="Buddy forms"></div>
+          <span id="buddyDetailTag" class="mini-label">LIL GUY</span>
+          <h2 id="buddyDetailName">Buddy</h2>
+          <p id="buddyDetailStatus">Not befriended yet.</p>
+          <div class="buddy-detail-stats">
+            <div><span>Owned</span><strong id="buddyDetailOwned">×0</strong></div>
+            <div><span>Type</span><strong id="buddyDetailType">Normal</strong></div>
+          </div>
+          <p id="buddyDetailSkill" class="buddy-skill-preview"><strong>Lil Guy Skill:</strong> Select a Buddy to see its helper skill. ♡</p>
+          <div id="buddyFamilyIconActions" class="buddy-family-icon-actions hidden">
+            <button id="setBuddyFamilyIcon" class="pixel-button small" type="button">Use as Book Icon</button>
+            <small id="buddyFamilyIconStatus">Choose which befriended form represents this Buddy family in the Book.</small>
+          </div>
+          <button id="buddyAssignOpen" class="pixel-button primary buddy-assign-open hidden" type="button">Assign to OC</button>
+          <section id="buddyAssignPanel" class="buddy-assign-panel hidden" aria-label="Assign Lil Guy to OC">
+            <div class="buddy-assign-heading">
+              <strong>Assign Lil Guy</strong>
+              <small id="buddyAssignAvailability">Choose an OC and Lil Guy slot.</small>
+            </div>
+            <div id="buddyAssignCharacters" class="buddy-assign-characters" role="group" aria-label="Choose OC"></div>
+            <div id="buddyAssignSlots" class="buddy-assign-slots" aria-label="Choose Lil Guy slot"></div>
+            <p id="buddyAssignMessage" class="buddy-assign-message" aria-live="polite"></p>
+            <section id="buddyPersonalizePanel" class="buddy-personalize-panel hidden" aria-label="Personalize assigned Buddy">
+              <strong>Personalize this Buddy</strong>
+              <small id="buddyPersonalizeSpecies">Assign a Buddy copy to personalize it.</small>
+              <label class="buddy-name-field">
+                <span>Name</span>
+                <input id="buddyNicknameInput" type="text" maxlength="20" autocomplete="off" placeholder="Lil Guy name" />
+              </label>
+              <div class="buddy-gender-group" role="group" aria-label="Choose Buddy gender">
+                <button class="buddy-gender-button" type="button" data-buddy-gender="female">Girl ♀</button>
+                <button class="buddy-gender-button" type="button" data-buddy-gender="male">Boy ♂</button>
+                <button class="buddy-gender-button" type="button" data-buddy-gender="nonbinary">Nonbinary ✦</button>
+              </div>
+              <button id="saveBuddyPersonalization" class="pixel-button primary small" type="button">Save Name & Gender</button>
+              <p id="buddyPersonalizeMessage" class="buddy-assign-message" aria-live="polite"></p>
+            </section>
+          </section>
+        </div>
+      </section>
+    </section>
+
+    <section id="battleScreen" class="screen hidden">
+      <div class="battle-top">
+        <div>
+          <span id="encounterLabel" class="mini-label">ENCOUNTER 1 / 4</span>
+          <strong id="rankBattleLabel">Level 1</strong>
+        </div>
+      </div>
+      <div id="battleCharmStrip" class="battle-charm-strip hidden" aria-label="Active Quest Charms"></div>
+
+      <div id="battlefield" class="battlefield">
+        <img id="battleBg" class="battle-bg pixel-background" src="" alt="" />
+
+        <div class="combatant peep-combatant">
+          <div class="peep-status-stack">
+            <div class="nameplate">
+              <strong id="heroNameCombat">Peep</strong>
+              <span id="peepLevelCombat">Lv. 1</span>
+            </div>
+            <div class="hp-bar"><span id="peepHpFill"></span></div>
+            <div id="peepDamageText" class="damage-pop-line hidden" aria-hidden="true"></div>
+            <small id="peepHpText">42 / 42 HP</small>
+          </div>
+          <img id="peepSprite" class="pixel-sprite fighter peep-fighter" src="assets/characters/peep/base/idle-1.webp" alt="Peep" />
+          <div id="battleHeroComposite" class="battle-hero-composite fighter hidden" aria-hidden="true"></div>
+        </div>
+
+        <div id="buddyCombatant" class="buddy-combatant hidden" aria-label="Main Lil Guy helper">
+          <span id="buddyBattleName" class="buddy-battle-name">Buddy</span>
+          <img id="buddyBattleSprite" class="pixel-sprite buddy-battle-sprite" src="" alt="Main Lil Guy" />
+          <span id="buddyBattleSparkle" class="buddy-battle-sparkle hidden" aria-hidden="true">✨</span>
+        </div>
+
+        <div id="enemyCombatant" class="combatant enemy-combatant">
+          <div class="enemy-status-stack">
+            <div class="nameplate enemy-nameplate">
+              <strong id="enemyName">Cat Slime</strong>
+              <span id="enemyRank">Level 1</span>
+            </div>
+            <div class="hp-bar enemy-hp"><span id="enemyHpFill"></span></div>
+            <div id="enemyDamageText" class="damage-pop-line hidden" aria-hidden="true"></div>
+            <small id="enemyHpText">20 / 20 HP</small>
+          </div>
+          <img id="enemySprite" class="pixel-sprite fighter enemy-fighter" src="" alt="" />
+        </div>
+
+        <div id="enemyCombatant2" class="combatant enemy-combatant secondary-enemy-combatant hidden" aria-label="Second enemy">
+          <div class="enemy-status-stack">
+            <div class="nameplate enemy-nameplate">
+              <strong id="enemyName2"></strong>
+              <span id="enemyRank2"></span>
+            </div>
+            <div class="hp-bar enemy-hp"><span id="enemyHpFill2"></span></div>
+            <div id="enemyDamageText2" class="damage-pop-line hidden" aria-hidden="true"></div>
+            <small id="enemyHpText2"></small>
+          </div>
+          <img id="enemySprite2" class="pixel-sprite fighter enemy-fighter" src="" alt="" />
+        </div>
+
+
+        <section id="chestLayer" class="chest-layer hidden">
+          <p id="chestCaption">A treasure chest appeared!</p>
+          <img id="chestSprite" class="pixel-sprite chest-sprite" src="assets/items/chests/treasure/closed.webp" alt="Treasure chest" />
+          <button id="openChest" class="pixel-button primary" type="button">Open Chest</button>
+        </section>
+      </div>
+
+      <div class="battle-ui">
+        <div id="battleMessage" class="battle-message" aria-live="polite">Ready!</div>
+
+        <div id="eventChoiceActions" class="event-choice-actions hidden" aria-label="Event choices"></div>
+
+        <div id="postFloorActions" class="post-floor-actions hidden">
+          <button id="continueButton" class="pixel-button primary large" type="button">Continue</button>
+          <button id="leaveEndlessButton" class="pixel-button large hidden" type="button">Leave Endless</button>
+        </div>
+
+        <div id="commandStage" class="command-stage">
+          <section id="targetPicker" class="target-picker hidden" aria-label="Choose an enemy target">
+            <div class="target-picker-heading">
+              <strong id="targetPickerTitle">Choose a Target</strong>
+              <button id="closeTargetPicker" class="pixel-button small" type="button">Back</button>
+            </div>
+            <div id="targetPickerGrid" class="target-picker-grid"></div>
+          </section>
+
+          <div id="commandGrid" class="command-grid">
+            <button id="attackMenuButton" class="pixel-button command-button attack-command" type="button">
+              <strong>Attack</strong>
+            </button>
+            <button id="buddyMenuButton" class="pixel-button command-button buddy-command" type="button">
+              <strong>Buddy</strong>
+              <span id="buddyCommandText">No Main Lil Guy</span>
+            </button>
+            <button id="itemMenuButton" class="pixel-button command-button item-command" type="button">
+              <strong>Item</strong>
+            </button>
+            <button id="switchBuddyMenuButton" class="pixel-button command-button switch-buddy-command" type="button">
+              <strong>Switch Lil Guy</strong>
+              <span id="switchBuddyCommandText">6-slot battle team</span>
+            </button>
+            <button id="escapeButton" class="pixel-button command-button escape-command" type="button">
+              <strong>Escape</strong>
+            </button>
+          </div>
+
+          <section id="commandWindow" class="command-window command-overlay hidden" aria-live="polite">
+            <div class="command-window-header">
+              <strong id="commandWindowTitle">Attack</strong>
+              <button id="closeCommandWindow" class="pixel-button small command-back-button" type="button">‹ Back</button>
+            </div>
+            <div id="skillButtons" class="skill-grid hidden"></div>
+            <div id="itemButtons" class="battle-item-grid hidden"></div>
+            <section id="buddySwitchPanel" class="buddy-switch-panel hidden" aria-label="Switch active Buddy">
+              <div class="buddy-switch-heading">
+                <strong>Choose Buddy!</strong>
+                <small>Switching Lil Guys uses your turn. One switch per encounter.</small>
+              </div>
+              <div id="buddySwitchGrid" class="buddy-switch-grid"></div>
+            </section>
+            <p id="noBattleItems" class="no-battle-items hidden">You don't have any battle items right now.</p>
+            <div id="itemPonShopActions" class="item-pon-shop-actions hidden">
+              <button id="itemBackButton" class="pixel-button item-back-button" type="button">‹ Back</button>
+              <button id="purchasePonButton" class="pixel-button purchase-pon-button" type="button">Purchase Pons</button>
+              <section id="ponPurchasePanel" class="pon-purchase-panel hidden" aria-live="polite">
+                <div class="pon-purchase-heading">
+                  <strong>Lil Pon Shop</strong>
+                  <span id="ponPurchaseCoins">0 Pink Coins</span>
+                </div>
+                <p id="ponPurchaseMessage">Buy Pons here and use them immediately in this battle.</p>
+                <div id="ponPurchaseChoices" class="pon-purchase-grid"></div>
+                <button id="closePonPurchaseButton" class="pixel-button small" type="button">Back to Items</button>
+              </section>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen hidden">
+      <div class="result-card">
+        <span id="resultKicker" class="mini-label">RUN COMPLETE!</span>
+        <h2 id="resultTitle">The Meadow is Clear!</h2>
+        <div class="result-hero-wrap">
+          <img id="resultPeep" class="pixel-sprite result-peep" src="assets/characters/peep/base/idle-1.webp" alt="Peep" />
+          <div id="resultHeroComposite" class="result-hero-composite hidden" aria-hidden="true"></div>
+        </div>
+
+        <div class="result-stats">
+          <div><span id="resultProgressLabel">Level</span><strong id="resultRank">1</strong></div>
+          <div><span>Coins Earned</span><strong id="resultCoins">0</strong></div>
+          <div><span>EXP Earned</span><strong id="resultExp">0</strong></div>
+        </div>
+
+        <div id="levelUpNotice" class="level-up-notice hidden"></div>
+        <div id="resultItems" class="result-items"></div>
+
+        <div class="result-actions">
+          <button id="runNextRank" class="pixel-button primary large" type="button">Run Next Level</button>
+          <button id="backToQuest" class="pixel-button" type="button">Duck Quest Menu</button>
+          <button id="runAgain" class="pixel-button primary large hidden" type="button">Continue Run</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="escapeConfirm" class="escape-confirm hidden" aria-hidden="true">
+      <div class="escape-confirm-card" role="dialog" aria-modal="true" aria-labelledby="escapeConfirmTitle">
+        <span class="mini-label">JUST CHECKING</span>
+        <h2 id="escapeConfirmTitle">Escape this run?</h2>
+        <p id="escapeConfirmText">Are you sure? Your current run will end.</p>
+        <div class="escape-confirm-actions">
+          <button id="cancelEscapeConfirm" class="pixel-button" type="button">Cancel</button>
+          <button id="confirmEscapeButton" class="pixel-button primary" type="button">Escape Run</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../trading-cards-base.js?v=24.423"></script>
+  <script src="../trading-cards-extra.js?v=mimic-normalize-v8"></script>
+  <script src="../trading-cards-lil-guys-v336.js?v=24.336"></script>
+  <script src="../trading-cards-v317.js?v=24.317"></script>
+  <script src="../trading-cards-gimmicks-v288.js?v=24.422"></script>
+  <script src="../sock-fashion-shared.js?v=24.435"></script>
+  <script src="../trading-cards-sock-gremlin-v297.js?v=24.297"></script>
+  <script src="../trading-cards-universal-v298.js?v=24.298"></script>
+  <script src="../trading-cards-bao-cafe-v299.js?v=24.395"></script>
+  <div id="questCharacterModal" class="quest-character-modal hidden" aria-hidden="true">
+    <button id="questCharacterBackdrop" class="quest-character-backdrop" type="button" aria-label="Close character selection"></button>
+    <section class="quest-character-dialog" role="dialog" aria-modal="true" aria-labelledby="questCharacterHeading">
+      <div class="quest-character-dialog-heading">
+        <div><span class="mini-label">DUCK QUEST</span><h2 id="questCharacterHeading">Change OC</h2></div>
+        <button id="questCharacterClose" class="pixel-button small" type="button" aria-label="Close character selection">✕</button>
+      </div>
+      <p class="quest-character-dialog-subtitle">Choose your hero. Meet characters more often to unlock them as playable!</p>
+      <div id="questOcPicker" class="quest-oc-picker" role="group" aria-label="Available and locked characters"></div>
+    </section>
+  </div>
+  <script src="../companion-state.js?v=24.469"></script>
+  <script src="../companion-abilities.js?v=24.429"></script>
+  <script src="js/game-v96.js?v=24.485&buddy=v11"></script>
+  <script src="js/hatchery-v179.js?v=24-345"></script>
+  <script src="js/hatchery-egg-position-v192.js?v=24-343"></script>
+  <script src="js/hatchery-ui-v193.js?v=24-255"></script>
+  <script src="js/dash-home-v180.js?v=24-255"></script>
+  <script src="js/dash-screen-v184.js?v=24-255"></script>
+  <script src="js/dash-screen-v193.js?v=24-255"></script>
+  <script src="js/token-shop-v200.js?v=24-255"></script>
+  <script src="js/token-shop-card-packs-v339.js?v=24.339"></script>
+  <script src="js/quest-fixes-v204.js?v=24-255"></script>
+  <script src="js/quest-fixes-v207.js?v=24.424"></script>
+  <script src="js/quest-fixes-v209.js?v=24-255"></script>
+  <script src="js/theme-refresh-v211.js?v=24-255"></script>
+  <script src="js/theme-fixes-v212.js?v=24-255"></script>
+  <script src="js/boost-items-v213.js?v=24-346"></script>
+  <script src="js/boost-labels-v215.js?v=24-255"></script>
+  <script src="js/merchant-fix-v218.js?v=24-255"></script>
+  <script src="js/dash-background-fix-v226.js?v=24-255"></script>
+  <script src="js/trading-card-drops-v235.js?v=24-352"></script>
+  <script src="js/love-interests-v326.js?v=24.503"></script>
+  <script src="js/task-buddy-boost-v254.js?v=24-255"></script>
+  <script src="js/special-encounters-v326.js?v=24.426"></script>
+  <script src="js/quest-v265.js?v=24.408&patch=24-283"></script>
+  <script src="js/quest-v269.js?v=24-269"></script>
+  <script src="js/quest-v270.js?v=24.408&buddy=v11"></script>
+  <script src="js/gimmick-encounters-v288.js?v=24.435"></script>
+  <script src="js/special-catch-v298.js?v=24.435"></script>
+  <script src="js/sock-gremlin-v297.js?v=24.435"></script>
+  <script src="js/ufono-v298.js?v=24.356"></script>
+  <script src="js/porcupin-v298.js?v=24.425"></script>
+  <script src="js/bao-cafe-v299.js?v=24.393"></script>
+  <script src="js/fixes-v289.js?v=24-289"></script>
+  <script src="js/universal-clothing-drops-v311.js?v=24.311"></script>
+  <script src="js/fixes-v311.js?v=24.352"></script>
+  <script src="js/new-enemies-v313.js?v=24.345"></script>
+  <script src="js/fixes-v313.js?v=24.313"></script>
+  <script src="js/fixes-v314.js?v=24.314"></script>
+  <script src="js/io-transformation-v317.js?v=24.317"></script>
+  <script src="js/fixes-v318.js?v=24.318"></script>
+  <script src="js/lil-guys-capture-v336.js?v=24.336"></script>
+  <script src="js/fixes-v341.js?v=24.345"></script>
+  <script src="js/fixes-v347.js?v=24.349"></script>
+  <script src="js/sweetheart-v352.js?v=24.385"></script>
+  <script src="js/spooky-forest-v354.js?v=24.354"></script>
+  <script src="js/shared-families-v356.js?v=buddy-v11"></script>
+  <script src="js/extra-content-v359.js?v=24.359"></script>
+  <script src="../duck-quest-v11-portrait-skills.js?v=buddy-v11"></script>
+  <script src="js/lover-assist-v385.js?v=24.482"></script>
+  <script src="js/angel-demon-v409.js?v=24.482"></script>
+  <script src="js/companion-combat.js?v=24.480"></script>
+  <script src="js/companion-banners.js?v=24.485"></script>
+  <script src="js/peepers-combat.js?v=24.481"></script>
+  <script src="js/peepers-hunt.js?v=24.469"></script>
+</body>
+</html>
