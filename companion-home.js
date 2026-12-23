@@ -39,6 +39,12 @@
     rec("parapara").flags.testAutoUnlock = true;
     if (typeof persist === "function") persist();
   }
+  // TEST BUILD ONLY: unlock Renji once per save so his companion strip can be tested.
+  if (rec("renji") && !rec("renji").flags.testAutoUnlock) {
+    C.unlock(save, "renji");
+    rec("renji").flags.testAutoUnlock = true;
+    if (typeof persist === "function") persist();
+  }
   const owned = () => ORDER.filter(id => rec(id) && rec(id).unlocked);
   const placed = id => rec(id).placement === "placed";
   const prefOf = (cid, itemId) => PREFS[cid].fav.includes(itemId) ? "fav" : PREFS[cid].dis.includes(itemId) ? "dis" : "neu";
