@@ -33,6 +33,12 @@
   const RANK = { fav: 0, neu: 1, dis: 2 };
 
   const rec = id => C.get(save, id);
+  // TEST BUILD ONLY: unlock Para-Para once per save so the paw appears for testing.
+  if (rec("parapara") && !rec("parapara").flags.testAutoUnlock) {
+    C.unlock(save, "parapara");
+    rec("parapara").flags.testAutoUnlock = true;
+    if (typeof persist === "function") persist();
+  }
   const owned = () => ORDER.filter(id => rec(id) && rec(id).unlocked);
   const placed = id => rec(id).placement === "placed";
   const prefOf = (cid, itemId) => PREFS[cid].fav.includes(itemId) ? "fav" : PREFS[cid].dis.includes(itemId) ? "dis" : "neu";
