@@ -71,7 +71,7 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     if(!overlay)return;
     overlay.hidden=false;const tasks=document.getElementById('tasksPanel');if(tasks)tasks.inert=true;document.body.classList.add('duckie-buddy-beta-open');
     lastCount=-1;
-    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.424';
+    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.426';
     sendCount(true);sendSnapshot();
     if(updater)clearInterval(updater);
     updater=setInterval(()=>{sendCount(false);sendSnapshot()},1200);
@@ -94,6 +94,14 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     window.addEventListener('message',(event)=>{
       if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
       if(event.data?.type==='duckie-buddy:close')hide();
+      if(event.data?.type==='duckie-buddy:mushi-unlock'){
+        try{
+          if(typeof save!=='undefined'&&window.DuckieCompanions&&typeof persist==='function'){
+            window.DuckieCompanions.unlock(save,'mushi');persist();
+          }
+        }catch(e){console.warn('Mushi unlock failed',e)}
+        return;
+      }
       if(event.data?.type==='duckie-buddy:ready'){sendCount(true);sendSnapshot()}
       if(event.data?.type==='duckie-buddy:snapshot')sendSnapshot();
       if(event.data?.type==='duckie-buddy:reward'){
