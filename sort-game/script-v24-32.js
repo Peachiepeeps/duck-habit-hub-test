@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const HUB_KEY = "duckHabitHubSave_v1";
+  const HUB_KEY = "dd-test:duckHabitHubSave_v1";
   const UFONO_MODE=new URLSearchParams(window.location.search).get('ufono')==='1';
   const DEFAULT_ROUND_SECONDS = 60;
   const DUCKS = [
