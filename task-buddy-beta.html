@@ -311,7 +311,7 @@ let idleStep=0, reacting=false;
 const PARENT_NPCS=['minako','osamu'], FAMILY_ONLY_NPCS=['demon',...PARENT_NPCS];
 let angelDemonGiftInProgress=false,lastBuddyTap=0,rapidBuddyPokes=0,buddyTapAnimation=0;
 function angelDemonHubSave(){try{return JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}')}catch(e){return {}}}
-function angelDemonUnlocked(id){const data=angelDemonHubSave();return (id==='angel'||id==='momoko')?Array.isArray(data.unlockedCharacters)&&data.unlockedCharacters.includes(id):id==='demon'?Boolean(data.angelDemonReunion?.firstMet):PARENT_NPCS.includes(id)?data.loveInterests?.[id]?.encountered===true:true}
+function angelDemonUnlocked(id){const data=angelDemonHubSave();return (id==='angel'||id==='momoko')?Array.isArray(data.unlockedCharacters)&&data.unlockedCharacters.includes(id):id==='demon'?Boolean(data.angelDemonReunion?.firstMet):PARENT_NPCS.includes(id)?(data.loveInterests?.[id]?.encountered===true||data.loveInterests?.[id]?.firstReunionComplete===true):true}
 function idleFrame(id,frame){return idleFrames[id]?.[String(frame)]||sprite(id)}
 function paintIdle(){if(reacting||$('room-screen').classList.contains('hidden'))return;idleStep=(idleStep%2)+1;$('host-sprite').src=idleFrame(owner,idleStep);roommateAppearance()}
 const idleTimer=setInterval(paintIdle,680);
