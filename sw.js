@@ -1,5 +1,5 @@
-const APP_CACHE='dd-test-app-24.526';
-const MEDIA_CACHE='dd-test-media-24.526';
+const APP_CACHE='dd-test-app-24.527';
+const MEDIA_CACHE='dd-test-media-24.527';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
 const ESSENTIAL_SHELL=[
@@ -10,13 +10,13 @@ const ESSENTIAL_SHELL=[
   "./bakery/index.html",
   "./bao-cafe/index.html",
   "./companion-abilities.js?v=24.526",
-  "./companion-home.js?v=24.526",
+  "./companion-home.js?v=24.527",
   "./companion-state.js?v=24.526",
   "./crane-game/index.html",
   "./crane-game/play-v24-40.html",
   "./crane-game/script-v24-40.js?v=24.526",
   "./crane-game/style-v24-40.css?v=24.526-255",
-  "./developer-profile.js?v=24.526",
+  "./developer-profile.js?v=24.527",
   "./duck-quest-v11-portrait-skills.js?v=buddy-v11",
   "./duck-quest/css/bao-cafe-v299.css?v=24.526-299",
   "./duck-quest/css/character-roster-v411.css?v=24.526",
@@ -127,7 +127,7 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.526",
+  "./manifest.webmanifest?v=24.527",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
@@ -144,12 +144,12 @@ const ESSENTIAL_SHELL=[
   "./special-tasks-v17.js?v=24.526",
   "./task-buddy-beta.css?v=24.526",
   "./task-buddy-beta.html",
-  "./task-buddy-beta.html?v=24.526",
-  "./task-buddy-beta.js?v=24.526",
+  "./task-buddy-beta.html?v=24.527",
+  "./task-buddy-beta.js?v=24.527",
   "./task-buddy-dialogues-v424.js?v=24.526",
   "./task-buddy-events-v424.css?v=24.526",
   "./task-buddy-events-v424.js?v=24.526",
-  "./task-buddy-mushi-v425.js?v=24.526",
+  "./task-buddy-mushi-v425.js?v=24.527",
   "./task-collectible-art-v393.css?v=24.526",
   "./task-collectible-art-v393.js?v=24.526",
   "./task-reminders.css?v=24.526",

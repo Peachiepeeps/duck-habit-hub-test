@@ -1,25 +1,14 @@
-# Duckie Days TEST • resume here
+# Duckie Days TEST • v24.526 published December 26, 2026
 
-**Checkpoint • 2026-12-26** | Test repository `Peachiepeeps/duck-habit-hub-test` | default branch `main`
+Verified game revision [dd4f4d3](https://github.com/Peachiepeeps/duck-habit-hub-test/commit/dd4f4d33a5a59a1872e7db3048a43c20a85eaaed) on main. Owner authorized TEST only. [PR 1](https://github.com/Peachiepeeps/duck-habit-hub-test/pull/1) merged dev/test-profile-24-526 at 427b549. Trees matched. [Pages run 52014595585](https://github.com/Peachiepeeps/duck-habit-hub-test/actions/runs/52014595585) succeeded. All 176 public URL checks matched, covering 170 shell resources, launch URLs, worker and version. Browser upload worked after connector writes returned 403. No unpushed game changes.
 
-Last game revision inspected: [24579a0](https://github.com/Peachiepeeps/duck-habit-hub-test/commit/24579a05045184b1285be472f4afe03da2a1121b). Its commit concerns owner-specific companion visibility. Recheck HEAD before editing. There is also a `dev/oc-lock-line` branch. Do not assume it is the publishing branch.
+## Test profile
+Save Data → Developer profile · TEST adjusts coins, Task Bucks, main OC unlocks and inventory. Default test OC unlocks remain. No production seeding. Isolated storage, backups, caches and update detection. Firebase reminders disconnected for TEST. No changes to the live repository or real saves.
 
-## Current handoff
+## Verification and next step
+Disposable mobile-sized Chromium using downloaded served files and stubbed media passed edits across reload, backup/reset/restore, live backup rejection, dummy live save and cache preservation, stale test cache removal and offline Hub reload. This did not verify an installed phone upgrade or artwork.
+Next confirm the developer panel on the owner's phone after closing old test tabs and reopening [TEST](https://peachiepeeps.github.io/duck-habit-hub-test/?appVersion=24.526). Never clear site data. Then resume Update 1 against current main, DECISIONS.md and docs/duckie-days-update-1. Check for newer work first. This post-release note is on the development branch.
 
-- This batch sets up continuity documents only. No game code, save migration or deployment configuration changed. Gameplay, published build and phone behavior have not been verified in this batch.
-- [Update 1](docs/duckie-days-update-1/README.md) has existing specifications and confirmed parent preferences. Current index.html loads companion-state.js, companion-abilities.js and companion-home.js. Verify active player behavior before marking features complete. Historical S1 and S2AK records are references, not an installation plan.
-- Delivery preference is direct GitHub work in this test repository. Expected test URL to verify: https://peachiepeeps.github.io/duck-habit-hub-test/ . The [ZIP installer](.github/workflows/duckie-days-updates.yml) watches root-level `Duckie-Days-v*-UPDATE-ONLY.zip` pushes and supports manual dispatch. It does not establish which source Pages publishes. Do not dispatch it during an audit.
-
-## Next step • test app update and save isolation audit
-
-1. Identify the actual Pages source and latest deployment. Compare the served test app with current test code. Record any inaccessible evidence. A local preview is insufficient.
-2. Trace update detection and offline cache cleanup. At the checkpoint, version.json and the HTML build meta say 24.481, DUCK_HUB_BUILD says 24.410, app.js is referenced as 24.521, and companion-home.js and sw.js as 24.525. Determine which values control refresh before changing anything.
-3. Inventory all save readers, writers, imports and cache deletion across Hub, Quest, Task Buddy and other games. The test Hub uses `duckHabitHubSave_v1` and the worker uses `duck-habit-hub-app-` and `duck-habit-hub-media-`. Test and live URL paths can share an origin. Check every module for isolation. Do not delete, migrate or seed from any real save.
-4. Report the smallest safe batch and tests for separate test keys, scoped cache cleanup, reliable refresh and preservation of live data. Use a disposable profile with distinct test and production sentinel records. Keep the audit read-only unless implementation has been requested.
-
-After those checks, resume Update 1 from actual repository evidence. Keep unresolved items in [DECISIONS.md](DECISIONS.md).
-
-## December 26 • v24.526 developer profile candidate
-Branch dev/test-profile-24-526. Verified game revision 17fb66ab2d3248efbc2b70e546903b831277baae. Verified base 24579a0 on main, Pages run 52009495030 from repository root. This entry supersedes the audit plan above. Direct connector writes returned 403. Uploaded through signed-in GitHub. Verified all 39 files by Git blob ID, including nested game files. No outstanding unpushed game changes. No publishing authorized.
-The test profile starts with existing test OC unlocks, normal balances and no copied live data. Save Data includes developer controls, test-only import and separate progress keys. Cloud reminders are disconnected in this build to avoid shared writes. The new worker uses scoped caches. Old installed pages may still use old keys until replaced. Never clear site data.
-Local Chromium checked edits across reload, reset and backup restore, rejection of live backups, preservation of dummy live data and offline Hub reload. Media was stubbed. Run test-developer-profile.py from the repository root with Python Playwright and CHROME set to Chromium. Phone, deployed upgrades and artwork remain unverified. Next obtain TEST publishing authorization, recheck main and the branch, then verify the Pages deployment and installed update.
+## v24.527 • dev/companion-controls-24-527
+Owner confirmed the v24.526 developer panel worked on the phone. Latest verified published game dd4f4d3. This separate candidate is for review only. The owner approved individual companion controls. Keep existing test unlocks and placements. Fresh companions use the normal locked start. Lock keeps progress, reset requires confirmation and restores introduction eligibility without repeating parent first rewards. Placement goes to the designated owner. Mushi checks the current save structure.
+Mobile-sized Chromium with stubbed media passed fresh locked state, inventory, placement, lock with retained progress, reset cancellation, confirmed reset for Para-Para and Mushi, Peepers preservation, reload, original profile, backup isolation and offline Hub. Full introduction playthroughs and phone checks pending. No other game edits pending locally. Next obtain TEST publish approval before merging and verifying Pages.

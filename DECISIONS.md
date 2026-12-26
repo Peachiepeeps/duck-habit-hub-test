@@ -19,3 +19,6 @@ Use the latest explicit owner decisions, then these clarifications and the [Upda
 
 ## Test profile
 The owner selected Option C on December 26, 2026. The separate developer profile has editable coins, Task Bucks, main character unlocks and inventory. Never initialize it from production data.
+
+## Individual companion controls
+Approved in the separate TEST developer profile for all six companions. Offer lock, unlock, placement and individual reset for natural introduction testing. These controls never belong in the live game.
