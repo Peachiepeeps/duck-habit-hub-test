@@ -15,7 +15,7 @@ try{
   console.warn('Duckie Days push setup could not start in the service worker:',error);
 }
 
-const APP_CACHE='duck-habit-hub-app-v24-509';
+const APP_CACHE='duck-habit-hub-app-v24-510';
 const MEDIA_CACHE='duck-habit-hub-media-v24-424';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
@@ -106,7 +106,7 @@ const APP_SHELL=[
  './duck-quest/js/lover-assist-v385.js?v=24.413',
  './duck-quest/js/sweetheart-v352.js?v=24.385',
  './duck-quest/css/lover-assist-v385.css?v=24.413',
- './app.js?v=24.423',
+ './app.js?v=24.426',
  './angel-demon-host-v409.js?v=24.409',
  './home-makeover.js?v=24.391',
  './home-makeover.css?v=24.385',
