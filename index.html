@@ -1221,7 +1221,7 @@
   <script src="companion-state.js?v=24.469"></script>
   <script src="companion-abilities.js?v=24.425"></script>
   <script src="app.js?v=24.521"></script>
-  <script src="companion-home.js?v=24.521"></script>
+  <script src="companion-home.js?v=24.522"></script>
   <script src="home-makeover.js?v=24.391"></script>
   <script src="universal-clothing-v311.js?v=24.354"></script>
   <script src="gimmick-hub-v288.js?v=24.296"></script>
@@ -1316,7 +1316,7 @@
       window.addEventListener("load", async () => {
         try {
           await duckHubClearOldCodeCaches();
-          const registration = await navigator.serviceWorker.register("./sw.js?v=24.521", { updateViaCache: "none" });
+          const registration = await navigator.serviceWorker.register("./sw.js?v=24.522", { updateViaCache: "none" });
           await registration.update();
           if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
           await duckHubCheckForUpdate(registration);
