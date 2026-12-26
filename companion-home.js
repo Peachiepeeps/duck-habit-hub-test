@@ -33,16 +33,11 @@
   const RANK = { fav: 0, neu: 1, dis: 2 };
 
   const rec = id => C.get(save, id);
-  // TEST BUILD ONLY: unlock Para-Para once per save so the paw appears for testing.
-  if (rec("parapara") && !rec("parapara").flags.testAutoUnlock) {
-    C.unlock(save, "parapara");
-    rec("parapara").flags.testAutoUnlock = true;
-    if (typeof persist === "function") persist();
-  }
-  // TEST BUILD ONLY: unlock Renji once per save so his companion strip can be tested.
-  if (rec("renji") && !rec("renji").flags.testAutoUnlock) {
-    C.unlock(save, "renji");
-    rec("renji").flags.testAutoUnlock = true;
+  // TEMP test-only: unlock every companion on the test site (path contains duck-habit-hub-test). Remove before release.
+  const isTestSite = window.location.pathname.includes("duck-habit-hub-test");
+  if (isTestSite && (!rec("peepers") || !rec("peepers").flags.testAllUnlocked)) {
+    ORDER.forEach(id => { if (rec(id)) C.unlock(save, id); });
+    if (rec("peepers")) rec("peepers").flags.testAllUnlocked = true;
     if (typeof persist === "function") persist();
   }
   const owned = () => ORDER.filter(id => rec(id) && rec(id).unlocked);
@@ -574,7 +569,8 @@
   }
 
   function doPlacement(id, to) {
-    if (owner(id) !== save.selectedCharacter && to === "placed") { open({ name: "profile", id }); return; }
+    // TEMP test-only: owner gate skipped on the test site so any companion can be activated.
+    if (!window.location.pathname.includes("duck-habit-hub-test") && owner(id) !== save.selectedCharacter && to === "placed") { open({ name: "profile", id }); return; }
     C.setPlacement(save, id, to);
     persist();
     syncSprites();
