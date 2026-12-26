@@ -1574,7 +1574,20 @@ kiri: {
     const root = ensureAll(data);
     let shouldSave = false;
     for (const key of ["lukio", "shinobu", "cheryln", "hibiki", "devlin", "yuzuru", "westley", "circe", "quin", "kiri", "midori", "luka", "cybil", "nico", "nene", "moriko", "jenson", "shin", "bubble", "lain", "tamao", "ranger", "lovell", "collin", "beau", "ein",     "ideno", "hinaru", "yukine", "minako", "osamu"]) {
-      if (!root.loveInterests[key]?.encountered) continue;
+      const record = root.loveInterests[key];
+      if (key === "minako" || key === "osamu") {
+        // Either recorded first-reunion flag is sufficient discovery evidence.
+        // Repair only discovery aliases; never replay or regrant parent rewards.
+        if (record.firstReunionComplete === true || record.encountered === true) {
+          if (record.encountered !== true || record.firstReunionComplete !== true) {
+            record.encountered = true;
+            record.firstReunionComplete = true;
+            shouldSave = true;
+          }
+        }
+        continue;
+      }
+      if (!record?.encountered) continue;
       unlockCharacter(data, key, { grantCard: key === "lukio", grantDuck: true, grantOutfit: true });
       shouldSave = true;
     }
@@ -1734,7 +1747,7 @@ kiri: {
   function resolveParentScene(parent){
     const data = load();
     const st = ensureAll(data).loveInterests[parent];
-    if (!st.firstReunionComplete && !st.encountered) return `${parent}-first`;
+    if (st.firstReunionComplete !== true && st.encountered !== true) return `${parent}-first`;
     const companionId = PARENT_SCRIPTS[parent].companion;
     const locked = !(window.DuckieCompanions && window.DuckieCompanions.get(data, companionId)?.unlocked);
     if (locked && !st.introCompleted && Math.random() < PARENT_INTRO_CHANCE) return `${parent}-intro`;
@@ -1751,7 +1764,7 @@ kiri: {
     const st = ensureAll(data).loveInterests[parent];
     const cfg = CHARACTERS[parent];
     if (kind === 'first') {
-      if (!st.firstReunionComplete) {
+      if (st.firstReunionComplete !== true && st.encountered !== true) {
         unlockCharacter(data, parent, { grantDuck: true, grantOutfit: true });
         grantCard(data, cfg.cardId, 1);
         st.cardUnlocked = true;
