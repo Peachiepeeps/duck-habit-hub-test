@@ -42,8 +42,8 @@
 
   const oldAttack=performEnemyAttack;
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
-    const para=companion("parapara"),renji=companion("renji");
-    if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
+    const para=companion("parapara"),renji=companion("renji"),nemu=companion("nemunemu");
+    if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
     let dodgeFailed=true;
     if(para.active){
       const roll=A.rollDodge(0,para,Math.random);
@@ -81,7 +81,17 @@
       return 0;
     }
     emergencyMessage="";
+    const attackedEnemy=currentEnemy,run=currentRun,hpBefore=run.hp;
     const result=await oldAttack.apply(this,arguments);
+    // Sleep is an incoming direct-damage reaction, not an offensive proc.
+    // An ally taking damage, a missed/guard move, dodge or counter cannot earn it.
+    if(currentRun===run&&currentEnemy===attackedEnemy&&run.hp>0&&attackedEnemy.hpNow>0){
+      const rolled=A.rollSleep({nemu,positiveDirectDamage:Number(result)>0&&run.hp<hpBefore,alreadyAsleep:attackedEnemy.nemuSleepTurns>0},Math.random);
+      if(rolled.slept){
+        attackedEnemy.nemuSleepTurns=rolled.duration;
+        setMessage(`Nemu-Nemu put ${attackedEnemy.name} to sleep for ${rolled.duration} ${rolled.duration===1?"move":"moves"}!`);
+      }
+    }
     if(emergencyMessage&&currentRun?.hp>0){
       setMessage(emergencyMessage);emergencyMessage="";
       await sleep(900);
@@ -103,12 +113,14 @@
 
   const oldEnemyTurn=enemyTurn;
   enemyTurn=async function(){
-    if(currentEnemy&&currentEnemy.nemuSleepTurns>0){
+    if(currentEnemy&&currentEnemy.hpNow>0&&currentEnemy.nemuSleepTurns>0){
       const t=A.tickSleep(currentEnemy.nemuSleepTurns);
       currentEnemy.nemuSleepTurns=t.remaining;
       setMessage(`${currentEnemy.name} is fast asleep!`);
       await sleep(650);
       if(t.wokeUp){setMessage(`${currentEnemy.name} woke up!`);await sleep(450);}
+      if(Number(currentEnemy.variantDodgeCooldown||0)>0)currentEnemy.variantDodgeCooldown--;
+      if(await applyEnemyBurnTick())return;
       tickEnemyBuddyEffects();
       setMessage(`${heroDisplayName()} is ready!`);
       return;
@@ -145,11 +157,6 @@
       }finally{
         skillCtx=null;
         if(ctx.momentumApplied&&ctx.landed) fx.momentum=false;
-        const nemu=companion("nemunemu");
-        if(ctx.landed&&currentEnemy&&currentEnemy.hpNow>0){
-          const s=A.rollSleep({nemu,positiveDirectDamage:true,alreadyAsleep:currentEnemy.nemuSleepTurns>0},Math.random);
-          if(s.slept){currentEnemy.nemuSleepTurns=s.duration;setMessage(`${currentEnemy.name} fell asleep!`);}
-        }
       }
     };
   }
@@ -215,14 +222,16 @@
   const oldApplyRewards=applyRewards;
   applyRewards=function(rewards){
     const mushi=mushiState();
-    if(!mushi.active||!rewards||!(Number(rewards.exp)>0)) return oldApplyRewards.apply(this,arguments);
+    if(!mushi.active||!pendingChest?.enemy||!rewards||!(Number(rewards.exp)>0)) return oldApplyRewards.apply(this,arguments);
     const shiyuCapped=activeHeroProgress().level>=MAX_LEVEL;
     const base=Math.max(0,Number(rewards.exp)||0);
     rewards.exp=A.mushiBoost(base,mushi.affection);
     const result=oldApplyRewards.apply(this,arguments);
     const boosted=Math.max(0,Number(rewards.exp)||0);
+    // The existing normal boosted EXP is independent of the fixed sharing roll.
+    if(!(boosted>0)||Math.random()>=0.5)return result;
     const lines=[];
-    const unlocked=Array.isArray(hubSave.unlockedCharacters)?hubSave.unlockedCharacters:[];
+    const unlocked=availableQuestCharacters();
     const recipients=unlocked.filter(id=>id!=="shiyu"&&questSave[id]&&typeof questSave[id]==="object").map(id=>{
       const p=questSave[id];
       return {id,room:p.level>=MAX_LEVEL?0:expRoom(p),mult:affectionRewardMultiplier(id)};
