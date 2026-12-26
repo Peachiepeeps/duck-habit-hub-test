@@ -7891,3 +7891,11 @@ body[data-quest-theme="midnight-pixel"] .secondary-button,body[data-quest-theme=
  .stage #roomWingButton.room-wing-button,
  .stage #taskShelfButton.task-shelf-button-v254{bottom:calc(1.2% - 10px)!important;}
 }
+
+#developerProfile { margin-bottom:14px; background:#fffafd; border:2px solid #f3c5d6; border-radius:18px; color:#624455; padding:14px; }
+#developerProfile summary { cursor:pointer; font-weight:800; }
+#developerProfile :is(.testPair,fieldset) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#developerProfile fieldset { border:0; padding:0; margin:14px 0; }
+#developerProfile :is(input[type=number],select,button) { display:block; width:100%; min-height:42px; font-size:16px; padding:7px; margin:5px 0 10px; border:1px solid #edbccd; border-radius:12px; background:white; color:inherit; box-sizing:border-box; }
+#developerProfile input[type=checkbox] { accent-color:#ae4778; margin-right:6px; }
+#developerProfile button { background:#ffd7e6; font-weight:bold; }

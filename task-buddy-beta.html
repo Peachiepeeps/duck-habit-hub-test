@@ -297,7 +297,7 @@ const idleFrames=JSON.parse(document.getElementById('data-idle').textContent);
 prefs.catalog['red-string']={name:'Red String of Fate'};
 prefs.prototypeAssetMap['red-string']='assets/task-buddy/red-string.png';
 const $=id=>document.getElementById(id), OCS=['peep','miko','io','miho','annika','shiyu','angel','momoko'], allChars=Object.keys(prefs.characters), giftKeys=Object.keys(prefs.catalog);
-const RED_STRING_KEY='duckieRedStringV412', RED_STRING_DURATION=2*60*60*1000;
+const RED_STRING_KEY='dd-test:duckieRedStringV412', RED_STRING_DURATION=2*60*60*1000;
 const BOOSTABLE_NPCS=['lukio','shinobu','cheryln','hibiki','devlin','yuzuru','westley','circe','quin','kiri','midori','luka','cybil','nico','nene','moriko','jenson','minako','osamu','shin','bubble','lain','tamao','ranger','lovell','collin','beau','ein','ideno','hinaru','yukine'];
 let redStringTarget='';
 function redStringState(){try{const x=JSON.parse(localStorage.getItem(RED_STRING_KEY)||'null');return x&&BOOSTABLE_NPCS.includes(x.target)&&Number(x.expiresAt)>Date.now()?x:null}catch(e){return null}}
@@ -310,7 +310,7 @@ let owner='annika',pickerGift='cupcake',pickedRecipient='annika',selectedSlot=0,
 let idleStep=0, reacting=false;
 const PARENT_NPCS=['minako','osamu'], FAMILY_ONLY_NPCS=['demon',...PARENT_NPCS];
 let angelDemonGiftInProgress=false,lastBuddyTap=0,rapidBuddyPokes=0,buddyTapAnimation=0;
-function angelDemonHubSave(){try{return JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}')}catch(e){return {}}}
+function angelDemonHubSave(){try{return JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}')}catch(e){return {}}}
 function angelDemonUnlocked(id){const data=angelDemonHubSave();return (id==='angel'||id==='momoko')?Array.isArray(data.unlockedCharacters)&&data.unlockedCharacters.includes(id):id==='demon'?Boolean(data.angelDemonReunion?.firstMet):PARENT_NPCS.includes(id)?data.loveInterests?.[id]?.encountered===true:true}
 function idleFrame(id,frame){return idleFrames[id]?.[String(frame)]||sprite(id)}
 function paintIdle(){if(reacting||$('room-screen').classList.contains('hidden'))return;idleStep=(idleStep%2)+1;$('host-sprite').src=idleFrame(owner,idleStep);roommateAppearance()}
@@ -744,7 +744,7 @@ function awardGiftProgress(giver,receiver,gift,duo,mood){
    data.unlockedDucks.push('angel-character-duck');
    data.duckCollectionCounts=data.duckCollectionCounts||{};
    data.duckCollectionCounts['angel-character-duck']=Math.max(1,Number(data.duckCollectionCounts['angel-character-duck'])||0);
-   try{localStorage.setItem('duckHabitHubSave_v1',JSON.stringify(data));}catch(e){}
+   try{localStorage.setItem('dd-test:duckHabitHubSave_v1',JSON.stringify(data));}catch(e){}
    if(window.parent!==window)window.parent.postMessage({type:'duckie-buddy:angel-duck-earned'},location.origin);
   }
  }
@@ -1015,7 +1015,7 @@ function dateAdventure(partner){
 
 
 // Separate Buddy Room configuration, never overwrites the main Duckie Days save.
-const BUDDY_SAVE_KEY='duckieTaskBuddyRoom_v7';
+const BUDDY_SAVE_KEY='dd-test:duckieTaskBuddyRoom_v7';
 function saveBuddyState(){try{roomSlots[owner]=slots;localStorage.setItem(BUDDY_SAVE_KEY,JSON.stringify({owner,inventory,roomSlots,roomColorUnlocked,roomColors,furnitureOwned,furniturePlaced,furnitureColors,tintUnlocks,roommates,pendingMoveIns,pairProgress,buddyProgress,favoriteDuckColors}))}catch(e){console.warn('Buddy Room save skipped',e)}}
 function loadBuddyState(){try{let saved=JSON.parse(localStorage.getItem(BUDDY_SAVE_KEY)||'null');if(!saved||typeof saved!=='object')return;
  if(saved.inventory)inventory=Object.assign(inventory,saved.inventory);
@@ -1075,9 +1075,9 @@ $('launch').onclick=showRoom;$('room-close').onclick=()=>{if(window.parent!==win
   document.querySelectorAll('img.figure, img.date-actor').forEach(sync);
 })();
 </script>
-<link rel="stylesheet" href="task-buddy-events-v424.css?v=24.426">
-<script src="task-buddy-dialogues-v424.js?v=24.424"></script>
-<script src="task-buddy-events-v424.js?v=24.481"></script>
-<script src="companion-state.js?v=24.469"></script>
-<script src="task-buddy-mushi-v425.js?v=24.464"></script>
+<link rel="stylesheet" href="task-buddy-events-v424.css?v=24.526">
+<script src="task-buddy-dialogues-v424.js?v=24.526"></script>
+<script src="task-buddy-events-v424.js?v=24.526"></script>
+<script src="companion-state.js?v=24.526"></script>
+<script src="task-buddy-mushi-v425.js?v=24.526"></script>
 </body></html>

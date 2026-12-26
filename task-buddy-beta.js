@@ -8,7 +8,7 @@
   function localDayKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
   function currentSave(){
     try{if(typeof save!=='undefined' && save && typeof save==='object')return save;}catch(e){}
-    try{return JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}');}catch(e){return {}}
+    try{return JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}');}catch(e){return {}}
   }
   function completedToday(){
     const progress=currentSave()?.taskProgression||{};
@@ -71,7 +71,7 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     if(!overlay)return;
     overlay.hidden=false;const tasks=document.getElementById('tasksPanel');if(tasks)tasks.inert=true;document.body.classList.add('duckie-buddy-beta-open');
     lastCount=-1;
-    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.426';
+    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.526';
     sendCount(true);sendSnapshot();
     if(updater)clearInterval(updater);
     updater=setInterval(()=>{sendCount(false);sendSnapshot()},1200);

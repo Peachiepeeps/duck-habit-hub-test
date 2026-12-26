@@ -108,7 +108,7 @@
   }
   function saveNow(){
     try{persist();}
-    catch(error){try{localStorage.setItem('duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}}
+    catch(error){try{localStorage.setItem('dd-test:duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}}
   }
 
   // v24.214 was installed after the player had purchased seven Large candies.

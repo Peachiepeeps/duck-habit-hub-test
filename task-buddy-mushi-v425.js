@@ -4,8 +4,8 @@
  */
 (function(){
  'use strict';
- const DONE_KEY='duckieMushiScene_v425';
- const HUB_KEY='duckHabitHubSave_v1';
+ const DONE_KEY='dd-test:duckieMushiScene_v425';
+ const HUB_KEY='dd-test:duckHabitHubSave_v1';
  const SH='assets/shiyu/small/Shiyu-',YU='duck-quest/assets/love-interests/yukine/Yukine-';
  const ART={
   shiyu:{idle:SH+'idle-1.png',anger:SH+'Anger.png',fawn:SH+'fawn.png',love:SH+'Love.png'},
@@ -41,7 +41,7 @@
  function happiness(id){return Number(buddyProgress?.[id]?.happiness)||0}
  function eligible(){
   if(active)return false;
-  const force=localStorage.getItem('duckieMushiScene_force')==='1';
+  const force=localStorage.getItem('dd-test:duckieMushiScene_force')==='1';
   if(!force&&done())return false;
   if(owner!=='shiyu'&&owner!=='yukine')return false;
   const other=owner==='shiyu'?'yukine':'shiyu';
@@ -83,7 +83,7 @@
   box.append(x,img,h,p,ok);back.append(box);document.body.append(back);
  }
  function play(){
-  active=true;localStorage.removeItem('duckieMushiScene_force');
+  active=true;localStorage.removeItem('dd-test:duckieMushiScene_force');
   const other=owner==='shiyu'?'yukine':'shiyu';
   const host=$('host-sprite'),guest=$('guest-sprite'),book=$('book');
   const stage=$('stage');
