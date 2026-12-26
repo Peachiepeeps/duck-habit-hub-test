@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const STORAGE_KEY='duckHabitHubSave_v1';
+  const STORAGE_KEY='dd-test:duckHabitHubSave_v1';
   const QUEST_KEY='baoCafeChallengeV309';
   const params=new URLSearchParams(location.search);
   const questMode=params.get('duckquest')==='1';
