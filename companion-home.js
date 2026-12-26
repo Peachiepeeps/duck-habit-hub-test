@@ -172,11 +172,24 @@
     return (l.bottom - l.height * FEET_PAD - s.top) / s.height;
   }
   // Companions stand on the same line as the 0/50 lock badge when it is visible.
+  // Once unlocked the badge is hidden, so measure a temporary visible copy in the same shelf.
   function lockLineFraction() {
     const lock = document.querySelector("#taskShelfLock");
-    if (!lock || !lock.offsetParent) return null;
-    const s = stage.getBoundingClientRect(), l = lock.getBoundingClientRect();
-    if (!s.height || !l.height) return null;
+    const shelf = document.querySelector("#taskShelfButton");
+    if (!lock || !shelf || !shelf.offsetParent) return null;
+    const s = stage.getBoundingClientRect();
+    if (!s.height) return null;
+    let probe = lock;
+    if (lock.classList.contains("hidden")) {
+      probe = lock.cloneNode(true);
+      probe.removeAttribute("id");
+      probe.classList.remove("hidden");
+      probe.textContent = "🔒 0/50";
+      shelf.appendChild(probe);
+    }
+    const l = probe.getBoundingClientRect();
+    if (probe !== lock) probe.remove();
+    if (!l.height) return null;
     return (l.top + l.height / 2 - s.top) / s.height;
   }
   function placeSprite(id, wrap) {
