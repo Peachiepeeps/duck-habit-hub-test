@@ -160,7 +160,7 @@
   const sprites = {};
 
   function spriteVisible(id) {
-    if (!((isTestSite || owner(id) === save.selectedCharacter) && currentRoomView === "main")) return false;
+    if (!(owner(id) === save.selectedCharacter && currentRoomView === "main")) return false;
     const sc = window.DuckieCompanionScene;
     if (sc && sc.show === id) return true;
     return rec(id).unlocked && placed(id);
