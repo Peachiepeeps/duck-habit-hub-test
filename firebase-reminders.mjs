@@ -218,7 +218,7 @@ function reminderDocId(uid, taskId) {
 // reminder must not be armed again merely because Duckie Days was reopened.
 const syncedSchedules = new Map();
 function cacheKey(uid, taskId) {
-  return `duckie-reminder-v273:${uid}:${taskId}`;
+  return `dd-test:duckie-reminder-v273:${uid}:${taskId}`;
 }
 function cachedSchedule(key) {
   if (syncedSchedules.has(key)) return syncedSchedules.get(key);

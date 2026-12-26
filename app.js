@@ -1,5 +1,5 @@
 // Hub v24.166 — Duckie Dash shop + max-happiness reward repair
-const STORAGE_KEY = "duckHabitHubSave_v1";
+const STORAGE_KEY = "dd-test:duckHabitHubSave_v1";
 const SAVE_VERSION = 65;
 
 const CHARACTERS = {
@@ -5047,7 +5047,7 @@ function normalizeCharacterState() {
   if (!Array.isArray(save.unlockedCharacters)) save.unlockedCharacters = ["peep"];
   if (!save.unlockedCharacters.includes("peep")) save.unlockedCharacters.unshift("peep");
   // TEMP test-only: unlock every playable OC on the test site. Remove before release.
-  if (isTestUnlockAllSite()) {
+  if (isTestUnlockAllSite() && !save.testRosterEdited) {
     save.unlockedCharacters = [...new Set([...save.unlockedCharacters, ...Object.keys(CHARACTERS)])];
   }
 
@@ -5108,7 +5108,7 @@ function isTestUnlockAllSite() {
 function isCharacterUnlocked(characterId) {
   const id = String(characterId || "");
   if (!CHARACTERS[id]) return false;
-  if (id === "peep" || isTestUnlockAllSite()) return true;
+  if (id === "peep" || (isTestUnlockAllSite() && !save.testRosterEdited)) return true;
   return Array.isArray(save.unlockedCharacters) && save.unlockedCharacters.includes(id);
 }
 
@@ -15120,8 +15120,8 @@ function closeCloset() {
   stage.classList.remove("closet-open");
 }
 
-const BAKERY_STORAGE_KEY = "duckHabitHubBakery_v1";
-const SAVE_BACKUP_GAME_ID = "Duck Habit Hub";
+const BAKERY_STORAGE_KEY = "dd-test:duckHabitHubBakery_v1";
+const SAVE_BACKUP_GAME_ID = "Duckie Days TEST";
 const SAVE_BACKUP_VERSION = 1;
 
 function safeParseLocalStorageJson(key) {
@@ -15143,6 +15143,42 @@ function backupTimestampForFilename(date = new Date()) {
     .replace("T", "_");
 }
 
+const TEST_EXTRA_KEYS = [
+  "dd-test:duckHabitHubCrane_v1",
+  "dd-test:duckieDashBestCoins_v1",
+  "dd-test:duckieTaskBuddyRoom_v7",
+  "dd-test:duckieTaskBuddyEvents_v424",
+  "dd-test:duckieRedStringV412",
+  "dd-test:duckieMushiScene_v425",
+  "dd-test:duckdokuSave_v1",
+  "dd-test:baoCafePerfectOrders",
+  "dd-test:duckieMushiScene_force"
+];
+
+function replaceTestProgress(hub, bakery, extras) {
+  const writes = [[STORAGE_KEY, hub], [BAKERY_STORAGE_KEY, bakery],
+    ...TEST_EXTRA_KEYS.map(key => [key, extras[key]])];
+  const previous = writes.map(([key]) => localStorage.getItem(key));
+  function write(key, raw) {
+    if (raw == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, raw);
+  }
+  let done = 0;
+  try {
+    for (const [key, value] of writes) {
+      write(key, value == null ? null : JSON.stringify(value));
+      done++;
+    }
+  } catch (error) {
+    while (done > 0) {
+      done--;
+      write(writes[done][0], previous[done]);
+    }
+    throw error;
+  }
+  sessionStorage.removeItem('dd-test:baoCafeCurrentDrink');
+}
+
 function buildSaveBackupPayload() {
   // Make sure the in-memory Hub save is written before we capture it.
   persist();
@@ -15152,6 +15188,7 @@ function buildSaveBackupPayload() {
     backupVersion: SAVE_BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     hubSaveVersion: SAVE_VERSION,
+    testExtras: Object.fromEntries(TEST_EXTRA_KEYS.map(key => [key, safeParseLocalStorageJson(key)])),
     hubSave: safeParseLocalStorageJson(STORAGE_KEY) || structuredClone(save),
     bakerySave: safeParseLocalStorageJson(BAKERY_STORAGE_KEY)
   };
@@ -15181,7 +15218,7 @@ function downloadSaveBackup(label = "save", options = {}) {
 
   triggerJsonDownload(
     payload,
-    `duck-habit-hub-${label}-${stamp}.json`
+    `duckie-days-test-${label}-${stamp}.json`
   );
 
   if (options.notify !== false) {
@@ -15196,7 +15233,7 @@ function validateImportedBackup(payload) {
     return "That file does not contain a valid backup.";
   }
 
-  if (payload.game !== SAVE_BACKUP_GAME_ID) {
+  if (payload.game !== SAVE_BACKUP_GAME_ID || !payload.testExtras || typeof payload.testExtras !== "object" || Array.isArray(payload.testExtras)) {
     return "That does not look like a valid backup.";
   }
 
@@ -15229,14 +15266,7 @@ function restoreSaveBackup(payload) {
   // Safety net: download the current progress before replacing it.
   downloadSaveBackup("before-import", { notify: false });
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload.hubSave));
-
-  if (payload.bakerySave == null) {
-    localStorage.removeItem(BAKERY_STORAGE_KEY);
-  } else {
-    localStorage.setItem(BAKERY_STORAGE_KEY, JSON.stringify(payload.bakerySave));
-  }
-
+  replaceTestProgress(payload.hubSave, payload.bakerySave, payload.testExtras);
   showToast("💕 Backup restored! Reloading your game…");
   window.setTimeout(() => window.location.reload(), 850);
   return true;
@@ -15278,7 +15308,7 @@ async function handleSaveBackupFile(file) {
 
 function resetAllSaveData() {
   const firstConfirm = window.confirm(
-    "Reset ALL Duckie Days progress, including Bakery?\n\n" +
+    "Reset this TEST profile, including Bakery?\n\n" +
     "This erases your current browser save."
   );
   if (!firstConfirm) return;
@@ -15291,8 +15321,7 @@ function resetAllSaveData() {
 
   downloadSaveBackup("before-reset", { notify: false });
 
-  localStorage.removeItem(STORAGE_KEY);
-  localStorage.removeItem(BAKERY_STORAGE_KEY);
+  replaceTestProgress(null, null, {});
 
   showToast("Save reset. Starting a fresh game…");
   window.setTimeout(() => window.location.reload(), 850);

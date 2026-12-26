@@ -1,7 +1,7 @@
 (()=>{
   'use strict';
-  const HUB_KEY='duckHabitHubSave_v1';
-  const GAME_KEY='duckdokuSave_v1';
+  const HUB_KEY='dd-test:duckHabitHubSave_v1';
+  const GAME_KEY='dd-test:duckdokuSave_v1';
   const DUCK_ART='../assets/ducks/Standard-duck.webp';
   const HEART_ART='../assets/bakery/drops/Pink-heart-refill.webp';
   const EXTRA_LIFE_COSTS=[50,100,200];

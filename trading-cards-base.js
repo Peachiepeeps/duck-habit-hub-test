@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const SAVE_KEY="duckHabitHubSave_v1";
+  const SAVE_KEY="dd-test:duckHabitHubSave_v1";
   const order={common:1,uncommon:2,rare:3,fabled:4};
   const labels={common:"Common",uncommon:"Uncommon",rare:"Rare",fabled:"Fabled"};
   const templates={common:"card-common.png",uncommon:"card-uncommon.png",rare:"card-rare.png",fabled:"card-rare.png"};

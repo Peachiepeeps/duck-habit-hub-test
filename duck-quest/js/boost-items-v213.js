@@ -70,7 +70,7 @@
   }
   function persist(){
     try{persistAll();}catch(error){
-      try{localStorage.setItem('duckHabitHubSave_v1',JSON.stringify(hubSave));}catch(inner){}
+      try{localStorage.setItem('dd-test:duckHabitHubSave_v1',JSON.stringify(hubSave));}catch(inner){}
     }
     try{renderMeta();}catch(error){}
     try{window.DuckieHatchApiV178?.refreshFeatureBadges?.();}catch(error){}

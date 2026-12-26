@@ -113,7 +113,7 @@
 
   function saveNow(){
     try{persist();}
-    catch(error){try{localStorage.setItem('duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}}
+    catch(error){try{localStorage.setItem('dd-test:duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}}
   }
 
   function addInventory(id,qty=1){
@@ -750,7 +750,7 @@
   function saveProgress(){
     try{ if(typeof persist==='function') persist(); }
     catch(error){
-      try{localStorage.setItem('duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}
+      try{localStorage.setItem('dd-test:duckHabitHubSave_v1',JSON.stringify(save));}catch(inner){}
     }
   }
 

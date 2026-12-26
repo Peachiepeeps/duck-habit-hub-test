@@ -4,7 +4,7 @@
  */
 (function(){
  'use strict';
- const KEY='duckieTaskBuddyEvents_v424';
+ const KEY='dd-test:duckieTaskBuddyEvents_v424';
  const APPROVED=Array.isArray(window.DuckieRoommateScriptsV424)?window.DuckieRoommateScriptsV424:[];
  const TYPES={sick:'Feeling Sick',delivery:'Special Delivery',gift:'Gift Request',activity:'Activity Request',conversation:'Roommate Conversation',thankyou:'Thank You'};
  const ICONS={sick:'💊',delivery:'💌',gift:'🎁',activity:'⭐',conversation:'💕',thankyou:'💝'};
@@ -239,7 +239,7 @@
  }
  const nowDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
  function taskCount(){return Math.max(0,Number(window.DuckieDaysTaskBoss?.getCompletedTasks?.())||0)}
- function packCount(){try{const h=JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}');return Math.max(0,Number(h.tradingCards?.stats?.packsOpened)||0)}catch(e){return 0}}
+ function packCount(){try{const h=JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}');return Math.max(0,Number(h.tradingCards?.stats?.packsOpened)||0)}catch(e){return 0}}
  function checkActivity(ev){if(ev.type!=='activity'||ev.status!=='accepted')return false;
   if(ev.activity==='tasks'){
    const current=taskCount();const before=ev.acceptedDay===nowDay()?ev.beforeTasks:0;

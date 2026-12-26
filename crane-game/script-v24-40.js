@@ -1,6 +1,6 @@
-const HUB_SAVE_KEY = "duckHabitHubSave_v1";
+const HUB_SAVE_KEY = "dd-test:duckHabitHubSave_v1";
 const UFONO_MODE = new URLSearchParams(window.location.search).get("ufono") === "1";
-const CRANE_SAVE_KEY = "duckHabitHubCrane_v1";
+const CRANE_SAVE_KEY = "dd-test:duckHabitHubCrane_v1";
 
 const PLAY_COST = 10;
 const RESET_COST = 50;

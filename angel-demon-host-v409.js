@@ -3,7 +3,7 @@
  'use strict';
  function syncAngelReward(){
   try{
-   const latest=JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}');
+   const latest=JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}');
    if(!latest.unlockedDucks?.includes('angel-character-duck'))return;
    // In the parent Home Hub, `save` lives in app.js and otherwise stays in memory.
    if(typeof save!=='undefined' && save && !save.unlockedDucks.includes('angel-character-duck')){
@@ -20,5 +20,5 @@
   if(event.origin!==location.origin || !event.data || event.data.type!=='duckie-buddy:angel-duck-earned')return;
   syncAngelReward();
  });
- window.addEventListener('storage',event=>{if(event.key==='duckHabitHubSave_v1')syncAngelReward()});
+ window.addEventListener('storage',event=>{if(event.key==='dd-test:duckHabitHubSave_v1')syncAngelReward()});
 })();
