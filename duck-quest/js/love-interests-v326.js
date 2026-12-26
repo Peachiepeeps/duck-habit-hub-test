@@ -1,7 +1,7 @@
 (function(){
   "use strict";
 
-  const SAVE_KEY = "duckHabitHubSave_v1";
+  const SAVE_KEY = "dd-test:duckHabitHubSave_v1";
   const SHARED_CHANCE = 0.05;
   const HEART_SRC = "assets/love-interests/lukio/Pixel-heart.png";
   const MIKO_IDLE_1 = "assets/characters/miko/base/idle-1.webp";
@@ -1898,7 +1898,7 @@ kiri: {
   function chooseScene(ids, data){
     const focus=luvBirdieFocus(data);
     let redTarget=null;
-    try{const buff=JSON.parse(localStorage.getItem('duckieRedStringV412')||'null');if(buff&&Number(buff.expiresAt)>Date.now()&&Number(buff.multiplier)===3&&ids.includes(buff.target))redTarget=buff.target}catch(e){}
+    try{const buff=JSON.parse(localStorage.getItem('dd-test:duckieRedStringV412')||'null');if(buff&&Number(buff.expiresAt)>Date.now()&&Number(buff.multiplier)===3&&ids.includes(buff.target))redTarget=buff.target}catch(e){}
     if(redTarget){
       const weighted=[];
       ids.forEach(id=>{const base=focus&&id===focus.characterId?Math.max(1,Number(focus.weight)||3):1;const weight=base*(id===redTarget?3:1);for(let n=0;n<weight;n++)weighted.push(id)});

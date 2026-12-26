@@ -1,5 +1,5 @@
 // Duck Quest game-v67 — polished battle UI + six-Lil Guy battle switching
-const HUB_SAVE_KEY = "duckHabitHubSave_v1";
+const HUB_SAVE_KEY = "dd-test:duckHabitHubSave_v1";
 window.DUCKIE_DAYS_QUEST_FLOW='24.225-next-level-and-start-picker';
 const MAX_LEVEL = 999;
 const AREA_CONFIG = Object.freeze({
@@ -94,7 +94,7 @@ const QUEST_NPC_HEROES = Object.freeze({"lukio":{"name":"Lukio","idle":["assets/
 const QUEST_NPC_IDS = Object.freeze(Object.keys(QUEST_NPC_HEROES));
 function npcQuestEncounterCount(id){return id==="demon"?Math.max(0,Number(hubSave?.angelDemonReunion?.totalEncounters)||0):Math.max(0,Number(hubSave?.loveInterests?.[id]?.duckQuestEncountersV412)||0);}
 function npcQuestUnlocked(id){return Boolean(QUEST_NPC_HEROES[id] && npcQuestEncounterCount(id)>=10);}
-function taskBuddyHappiness(id){try{return Math.max(0,Math.min(100,Number(JSON.parse(localStorage.getItem('duckieTaskBuddyRoom_v7')||'{}')?.buddyProgress?.[id]?.happiness)||0));}catch(_){return 0;}}
+function taskBuddyHappiness(id){try{return Math.max(0,Math.min(100,Number(JSON.parse(localStorage.getItem('dd-test:duckieTaskBuddyRoom_v7')||'{}')?.buddyProgress?.[id]?.happiness)||0));}catch(_){return 0;}}
 const QUEST_CHARACTER_IDS = Object.freeze(["peep","miko","io","miho","annika","shiyu","angel","momoko",...QUEST_NPC_IDS]);
 const QUEST_CHARACTER_NAMES = Object.freeze({peep:"Peep",miko:"Miko",io:"Io",miho:"Miho",annika:"Annika",shiyu:"Shiyu",angel:"Angel",momoko:"Momoko",...Object.fromEntries(Object.entries(QUEST_NPC_HEROES).map(([id,v])=>[id,v.name]))});
 window.DUCKIE_UI_THEME_CORE='24.211-expanded-theme-catalog';

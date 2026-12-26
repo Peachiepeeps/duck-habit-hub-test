@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const SAVE_KEY='duckHabitHubSave_v1';
+  const SAVE_KEY='dd-test:duckHabitHubSave_v1';
   const GLITTER='../assets/ingredients/Sparkle.webp';
   let lastBuddyId=null;
 

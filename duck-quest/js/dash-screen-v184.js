@@ -4,7 +4,7 @@
   'use strict';
   window.DUCKIE_DASH_SCREEN_SURFACE='24.184-lower-ready-cost-below-preview';
 
-  const BEST_COINS_KEY='duckieDashBestCoins_v1';
+  const BEST_COINS_KEY='dd-test:duckieDashBestCoins_v1';
   const OC_NAMES={peep:'Peep',miko:'Miko',io:'Io',miho:'Miho',annika:'Annika',shiyu:'Shiyu'};
   let dashRunOc=null;
   let dashScreenOpen=false;
@@ -76,7 +76,7 @@
       if(typeof activeCharacterId!=='undefined' && OC_NAMES[activeCharacterId]) return activeCharacterId;
     }catch(error){}
     try{
-      const save=JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}');
+      const save=JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}');
       const id=String(save?.duckQuest?.activeCharacter||save?.selectedCharacter||'peep');
       return OC_NAMES[id]?id:'peep';
     }catch(error){ return 'peep'; }
@@ -90,7 +90,7 @@
       }
     }catch(error){}
     try{
-      const save=JSON.parse(localStorage.getItem('duckHabitHubSave_v1')||'{}');
+      const save=JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}');
       const unlocked=Array.isArray(save?.unlockedCharacters)?save.unlockedCharacters:['peep'];
       return ['peep','miko','io','miho','annika','shiyu'].filter(id=>unlocked.includes(id));
     }catch(error){ return ['peep']; }
