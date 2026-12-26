@@ -20,6 +20,24 @@
   let skillCtx=null;
   let counterKill=false;
   let emergencyMessage="";
+  let enemyMove=null;
+  function applyNemuSleep(nemu,enemy,run,positive){
+    if(currentRun!==run||currentEnemy!==enemy||!(run.hp>0)||!(enemy.hpNow>0))return;
+    const rolled=A.rollSleep({nemu,positiveDirectDamage:positive,alreadyAsleep:enemy.nemuSleepTurns>0},Math.random);
+    if(rolled.slept){
+      enemy.nemuSleepTurns=rolled.duration;
+      setMessage(`Nemu-Nemu put ${enemy.name} to sleep for ${rolled.duration} ${rolled.duration===1?"move":"moves"}!`);
+    }
+  }
+  // The engine's explicit multi-hit enemy move is one companion opportunity.
+  window.DuckieMomokoEnemyMove={
+    begin(){if(activeCharacterId==="momoko")enemyMove={run:currentRun,enemy:currentEnemy,attempted:false,prevented:false,positive:false};},
+    stopped(){return !!enemyMove?.prevented;},
+    end(){
+      const move=enemyMove;enemyMove=null;
+      if(move)applyNemuSleep(companion("nemunemu"),move.enemy,move.run,move.positive);
+    }
+  };
 
   const oldStats=peepStats;
   peepStats=function(){
@@ -44,10 +62,13 @@
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
     const para=companion("parapara"),renji=companion("renji"),nemu=companion("nemunemu");
     if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
+    const firstHit=!enemyMove||!enemyMove.attempted;
+    if(enemyMove)enemyMove.attempted=true;
     let dodgeFailed=true;
-    if(para.active){
+    if(firstHit&&para.active){
       const roll=A.rollDodge(0,para,Math.random);
       if(roll.dodged){
+        if(enemyMove)enemyMove.prevented=true;
         const refs=activeEnemyUi();
         setMessage(label||`${currentEnemy.name} attacks!`);
         refs.sprite?.classList.add("attack-pop");await sleep(300);refs.sprite?.classList.remove("attack-pop");
@@ -63,7 +84,8 @@
       }
       dodgeFailed=true;
     }
-    if(A.rollCounterattack({renji,hp:currentRun.hp,maxHp:currentRun.maxHp,dodgeFailed,directDamaging:true},Math.random)){
+    if(firstHit&&A.rollCounterattack({renji,hp:currentRun.hp,maxHp:currentRun.maxHp,dodgeFailed,directDamaging:true},Math.random)){
+      if(enemyMove)enemyMove.prevented=true;
       const refs=activeEnemyUi();
       setMessage(label||`${currentEnemy.name} attacks!`);
       refs.sprite?.classList.add("attack-pop");await sleep(300);
@@ -85,13 +107,9 @@
     const result=await oldAttack.apply(this,arguments);
     // Sleep is an incoming direct-damage reaction, not an offensive proc.
     // An ally taking damage, a missed/guard move, dodge or counter cannot earn it.
-    if(currentRun===run&&currentEnemy===attackedEnemy&&run.hp>0&&attackedEnemy.hpNow>0){
-      const rolled=A.rollSleep({nemu,positiveDirectDamage:Number(result)>0&&run.hp<hpBefore,alreadyAsleep:attackedEnemy.nemuSleepTurns>0},Math.random);
-      if(rolled.slept){
-        attackedEnemy.nemuSleepTurns=rolled.duration;
-        setMessage(`Nemu-Nemu put ${attackedEnemy.name} to sleep for ${rolled.duration} ${rolled.duration===1?"move":"moves"}!`);
-      }
-    }
+    const positive=Number(result)>0&&run.hp<hpBefore;
+    if(enemyMove)enemyMove.positive=enemyMove.positive||positive;
+    else applyNemuSleep(nemu,attackedEnemy,run,positive);
     if(emergencyMessage&&currentRun?.hp>0){
       setMessage(emergencyMessage);emergencyMessage="";
       await sleep(900);
@@ -128,36 +146,30 @@
     return oldEnemyTurn.apply(this,arguments);
   };
 
-  const oldHurt=hurtEnemy;
-  hurtEnemy=async function(dmg){
-    if(!skillCtx||!currentEnemy) return oldHurt.apply(this,arguments);
-    let amount=dmg;
-    const para=companion("parapara");
-    const fx=runFx();
-    if(fx.momentum&&para.active&&!skillCtx.momentumApplied){
+  // Called only after the original dodge/guard/shell calculations.
+  window.DuckieMomokoMomentum={
+    damage(amount){
+      const ctx=skillCtx,para=companion("parapara");
+      if(!ctx||ctx.closed||!ctx.ready||!para.active||!(amount>0))return amount;
       const pct=A.swiftMomentumBonus(para.affection);
-      amount=A.applyMomentumDamage(Math.max(1,Math.round(dmg)),pct);
-      skillCtx.momentumApplied=true;
-      setMessage(`Swift Momentum increased Momoko's damage by ${pct}%!`);
-      await sleep(400);
+      if(!ctx.landed)setMessage(`Swift Momentum increased Momoko's damage by ${pct}%!`);
+      ctx.landed=true;
+      return A.applyMomentumDamage(amount,pct);
     }
-    const dealt=await oldHurt.call(this,amount);
-    if(dealt>0) skillCtx.landed=true;
-    return dealt;
   };
-
+  function finishMomentumMove(ctx=skillCtx){
+    if(!ctx||ctx.closed)return;
+    ctx.closed=true;
+    if(ctx.landed)ctx.fx.momentum=false;
+  }
   function wrapSkill(name,fn){
-    return async function(){
-      if(activeCharacterId!=="momoko"||skillCtx) return fn.apply(this,arguments);
-      const fx=runFx();
-      if(fx.momentum&&!companion("parapara").active) fx.momentum=false;
-      const ctx=skillCtx={landed:false,momentumApplied:false};
-      try{
-        return await fn.apply(this,arguments);
-      }finally{
-        skillCtx=null;
-        if(ctx.momentumApplied&&ctx.landed) fx.momentum=false;
-      }
+    return async function(skill){
+      if(activeCharacterId!=="momoko"||skillCtx||!heroSkillDealsDamage(skill))return fn.apply(this,arguments);
+      const fx=runFx(),para=companion("parapara");
+      if(fx.momentum&&!para.active)fx.momentum=false;
+      const ctx=skillCtx={fx,ready:!!fx.momentum&&para.active,landed:false,closed:false};
+      try{return await fn.apply(this,arguments);}
+      finally{finishMomentumMove(ctx);skillCtx=null;}
     };
   }
   const oldUseSkill=useSkill;useSkill=wrapSkill("useSkill",oldUseSkill);
@@ -165,6 +177,7 @@
 
   const oldSequence=enemyTurnSequence;
   enemyTurnSequence=async function(){
+    finishMomentumMove();
     const result=await oldSequence.apply(this,arguments);
     const mimori=companion("mimori");
     if(mimori.active&&currentRun?.hp>0&&currentEnemy&&currentEnemy.hpNow>0){
@@ -185,6 +198,7 @@
       const fx=runFx();
       if(!fx.emergencyUsed){
         fx.emergencyUsed=true;
+        if(enemyMove)enemyMove.prevented=true;
         const hp=Math.min(currentRun.maxHp,A.emergencyAmount(currentRun.maxHp,mimori.affection));
         currentRun.hp=hp;
         Object.assign(skillState,{heroMissTurns:0,heroMissChance:0,heroAttackDownTurns:0,heroAttackDownMultiplier:1,heroStunTurns:0,heroSleepTurns:0,heroParalysisMoves:0,heroParalysisFailChance:0});
@@ -219,13 +233,17 @@
   }
   function showMushiBox(lines){window.DuckieCompanionNotes?.mushi(lines);}
 
+  window.DuckieMushiReward={
+    exp(amount){
+      const mushi=mushiState();
+      return mushi.active&&pendingChest?.enemy&&amount>0?A.mushiBoost(amount,mushi.affection):null;
+    }
+  };
   const oldApplyRewards=applyRewards;
   applyRewards=function(rewards){
     const mushi=mushiState();
     if(!mushi.active||!pendingChest?.enemy||!rewards||!(Number(rewards.exp)>0)) return oldApplyRewards.apply(this,arguments);
     const shiyuCapped=activeHeroProgress().level>=MAX_LEVEL;
-    const base=Math.max(0,Number(rewards.exp)||0);
-    rewards.exp=A.mushiBoost(base,mushi.affection);
     const result=oldApplyRewards.apply(this,arguments);
     const boosted=Math.max(0,Number(rewards.exp)||0);
     // The existing normal boosted EXP is independent of the fixed sharing roll.
@@ -254,6 +272,7 @@
 
   const oldDefeated=enemyDefeated;
   enemyDefeated=async function(){
+    finishMomentumMove();
     const was=currentEnemy;
     const result=await oldDefeated.apply(this,arguments);
     if(was&&was.boss&&currentRun){

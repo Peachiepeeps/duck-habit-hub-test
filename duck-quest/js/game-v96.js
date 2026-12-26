@@ -2658,10 +2658,14 @@ async function tryEnemySpecialVariantMove(){
   if(power.type==="double-hit"){
     setMessage(`${currentEnemy.name} used ${power.name}`); await sleep(220);
     const hits=Math.max(2,Number(power.hits)||2);
-    for(let i=0;i<hits && currentRun?.hp>0;i++){
-      await performEnemyAttack(Number(power.multiplier)||1.25,`${power.name} Hit ${i+1}!`);
-      if(i<hits-1 && currentRun?.hp>0) await sleep(120);
-    }
+    window.DuckieMomokoEnemyMove?.begin();
+    try{
+      for(let i=0;i<hits && currentRun?.hp>0;i++){
+        await performEnemyAttack(Number(power.multiplier)||1.25,`${power.name} Hit ${i+1}!`);
+        if(window.DuckieMomokoEnemyMove?.stopped())break;
+        if(i<hits-1 && currentRun?.hp>0) await sleep(120);
+      }
+    }finally{window.DuckieMomokoEnemyMove?.end();}
     return true;
   }
   if(power.type==="recoil-attack"){
@@ -7189,6 +7193,7 @@ async function hurtEnemyNonLethal(dmg=1) {
     currentEnemy.variantGuardHitsRemaining=Math.max(0,Number(currentEnemy.variantGuardHitsRemaining||0)-1);
     setMessage(`${currentEnemy.variantGuardName||"Special Guard"} reduced the damage!`);
   }
+  finalDmg=window.DuckieMomokoMomentum?.damage(finalDmg)??finalDmg;
   currentEnemy.hpNow=Math.max(1,before-finalDmg);
   const dealt=Math.max(0,before-currentEnemy.hpNow);
   const refs=activeEnemyUi();
@@ -7227,6 +7232,7 @@ async function hurtEnemy(dmg) {
     currentEnemy.shellHitsRemaining--;
     setMessage(`${currentEnemy.name}'s Harden Shell reduced the damage!`);
   }
+  if(currentEnemy.hpNow>0)finalDmg=window.DuckieMomokoMomentum?.damage(finalDmg)??finalDmg;
   currentEnemy.hpNow=Math.max(0,currentEnemy.hpNow-finalDmg);
   const refs=activeEnemyUi();
   if(refs.sprite){refs.sprite.src=currentEnemy.hurt; refs.sprite.classList.add("hurt-pop");}
@@ -8063,7 +8069,9 @@ function applyRewards(rewards) {
   ensureCurrentRunRewardCollections();
   const affectionMultiplier=affectionRewardMultiplier();
   rewards.coins=Math.max(0,Math.round((Number(rewards.coins)||0)*affectionMultiplier));
-  rewards.exp=Math.max(0,Math.round((Number(rewards.exp)||0)*affectionMultiplier));
+  const potentialExp=Math.max(0,(Number(rewards.exp)||0)*affectionMultiplier);
+  rewards.exp=window.DuckieMushiReward?.exp(potentialExp)??Math.round(potentialExp);
+  window.DuckiePeepersReward?.adjust(rewards);
   // Lucky Fluff is a flat +5–12 coin bonus, so charms/affection do not inflate it.
   if(rewards.luckyFluffBonus) rewards.coins+=Math.max(0,Math.round(Number(rewards.luckyFluffBonus)||0));
   hubSave.coins=Math.max(0,Number(hubSave.coins)||0)+rewards.coins;

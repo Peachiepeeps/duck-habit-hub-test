@@ -87,8 +87,18 @@
     if(currentRun&&state().active){runFx();currentBoost();renderBanner();}
     return result;
   };
+  function rotateForNextStage(){
+    const fx=runFx();
+    if(fx?.rotateAfterBoss){fx.rotateAfterBoss=false;fx.cycle++;currentBoost();}
+  }
+  // Endless generates the next encounter before startEncounter.
+  if(typeof makeEndlessEncounter==="function"){
+    const oldEndless=makeEndlessEncounter;
+    makeEndlessEncounter=function(){rotateForNextStage();return oldEndless.apply(this,arguments);};
+  }
   const oldStart=startEncounter;
   startEncounter=function(){
+    rotateForNextStage();
     const result=oldStart.apply(this,arguments);
     currentBoost();
     renderBanner();
@@ -139,7 +149,7 @@
       hubSave.coins=Math.max(0,Number(hubSave.coins)||0)+result.coins;
       return result;
     }
-    const unlocked=Array.isArray(hubSave.unlockedCharacters)?hubSave.unlockedCharacters:[];
+    const unlocked=availableQuestCharacters();
     const others=unlocked.filter(id=>id!=="peep"&&questSave[id]&&typeof questSave[id]==="object")
       .map(id=>({id,room:levelRoom(questSave[id])}));
     const plan=A.distributeJackpotLevels({affection:st.affection,peepRoom:levelRoom(activeHeroProgress()),others},Math.random);
@@ -159,15 +169,25 @@
     return result;
   }
 
+  window.DuckiePeepersReward={
+    adjust(rewards){
+      const st=state();
+      if(!st.active||!pendingChest?.enemy)return;
+      const boost=currentBoost();
+      if(boost==="exp"&&rewards.exp>0)rewards.exp=Math.ceil(rewards.exp*(1+st.value/100)-1e-9);
+      if(boost==="coin"&&rewards.coins>0)rewards.coins=Math.ceil(rewards.coins*(1+st.value/100)-1e-9);
+    }
+  };
   const oldApply=applyRewards;
   applyRewards=function(rewards){
     const st=state();
-    const boost=st.active&&rewards?currentBoost():null;
+    const victory=!!pendingChest?.enemy;
+    const boss=!!pendingChest?.enemy?.boss;
+    const boost=st.active&&rewards&&victory?currentBoost():null;
     const fx=runFx();
-    if(boost==="exp"&&rewards.exp>0) rewards.exp=Math.ceil(rewards.exp*(1+st.value/100)-1e-9);
-    if(boost==="coin"&&rewards.coins>0) rewards.coins=Math.ceil(rewards.coins*(1+st.value/100)-1e-9);
     const result=oldApply.apply(this,arguments);
-    if(boost&&fx){
+    if(boss&&fx) fx.rotateAfterBoss=true;
+    if((boost==="exp"||boost==="coin")&&fx){
       fx.victories++;
       const key=`${fx.runId}:${fx.victories}`;
       if(st.rec.flags.processedKey!==key){
@@ -179,16 +199,6 @@
         if(jackpot.success) showCelebration(jackpot,false);
       }
     }
-    return result;
-  };
-
-  const oldDefeated=enemyDefeated;
-  enemyDefeated=async function(){
-    const was=currentEnemy;
-    const result=await oldDefeated.apply(this,arguments);
-    const fx=currentRun?.companionFx;
-    // The boost rotates when the next stage starts after a boss victory.
-    if(was&&was.boss&&fx&&currentRun?.hp>0) fx.cycle++;
     return result;
   };
 
