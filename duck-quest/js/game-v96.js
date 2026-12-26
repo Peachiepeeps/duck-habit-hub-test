@@ -3949,9 +3949,19 @@ function persistAll() {
 // separate script, while Duck Quest keeps an in-memory hubSave object. Merge
 // only the reward-bearing fields here so a subsequent persistAll() cannot
 // overwrite a freshly-earned duck, outfit, or Trading Card.
-window.DuckieQuestLoveRewardSync = function(incoming){
+window.DuckieQuestLoveRewardSync = function(incoming, options){
+  // Parent rewards are committed as one storage write. Isolate just the fields
+  // this bridge mutates so a failed write cannot leave phantom rewards in RAM.
+  let previousRewardFields=null;
   try{
     if(!incoming || typeof incoming!=="object") return false;
+    if(options?.parentTransaction===true){
+      const keys=["loveInterests","loveInterestPairs","characterUnlockedItems","companions","unlockedDucks","duckCollectionCounts","tradingCards"];
+      previousRewardFields=keys.map(key=>({key,had:Object.prototype.hasOwnProperty.call(hubSave,key),value:hubSave[key]}));
+      for(const entry of previousRewardFields){
+        if(entry.value!==undefined)hubSave[entry.key]=JSON.parse(JSON.stringify(entry.value));
+      }
+    }
 
     if(!hubSave.loveInterests || typeof hubSave.loveInterests!=="object") hubSave.loveInterests={};
     for(const [id,state] of Object.entries(incoming.loveInterests||{})){
@@ -4006,6 +4016,12 @@ window.DuckieQuestLoveRewardSync = function(incoming){
     persistAll();
     return true;
   }catch(error){
+    if(previousRewardFields){
+      for(const entry of previousRewardFields){
+        if(entry.had)hubSave[entry.key]=entry.value;
+        else delete hubSave[entry.key];
+      }
+    }
     console.warn("Love-interest reward sync failed:",error);
     return false;
   }

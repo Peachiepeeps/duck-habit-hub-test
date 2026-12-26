@@ -1082,8 +1082,13 @@ kiri: {
     catch (_) { return {}; }
   }
 
-  function save(data){
+  function save(data, parentTransaction=false){
     if (typeof window.DuckieQuestLoveRewardSync === "function") {
+      // Parent completion cannot fall back to a stale whole-save write after the live Quest bridge fails.
+      if (parentTransaction) {
+        if (window.DuckieQuestLoveRewardSync(data, {parentTransaction:true})) return;
+        throw new Error("Parent reward could not be saved");
+      }
       try {
         if (window.DuckieQuestLoveRewardSync(data)) return;
       } catch (_) {}
@@ -1507,7 +1512,24 @@ kiri: {
         if(!scene.parent) state.heart.classList.remove("hidden");
         const isParentScene = Boolean(scene.parent);
         const isRepeat = !isParentScene && !scene.id.includes("-") && Boolean(load().loveInterests?.[scene.id]?.encountered);
-        scene.reward();
+        if (isParentScene) {
+          try { scene.reward(); }
+          catch (error) {
+            // Keep the final dialogue open and allow the same completion to be retried.
+            // The Quest bridge rolls back its in-memory reward fields on a failed write.
+            console.warn("Parent scene reward save failed:", error);
+            next.disabled = false;
+            let notice = row.querySelector("[data-parent-save-error]");
+            if (!notice) {
+              notice = document.createElement("span");
+              notice.setAttribute("data-parent-save-error", "");
+              notice.setAttribute("role", "alert");
+              row.append(notice);
+            }
+            notice.textContent = "Could not save your rewards. Please try Finish again.";
+            return;
+          }
+        } else scene.reward();
          // V24.412: completed single-character conversations count toward playable unlock.
          // Do not count paired bonus scenes as two separate interactions.
          // Parent scenes deliberately do not count toward this counter.
@@ -1778,7 +1800,7 @@ kiri: {
       st.introCompleted = true;
       if (window.DuckieCompanions) window.DuckieCompanions.unlock(data, PARENT_SCRIPTS[parent].companion);
     }
-    save(data);
+    save(data, true);
   }
 
   // Trims the transparent border from the full-size PNG, then draws the creature centred in a square canvas.
