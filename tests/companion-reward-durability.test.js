@@ -121,3 +121,32 @@ test('failed reward commit reload retains pre-award save; same-page pending stag
  const f=fixture('peep');f.roll(0);f.failAt(1);assert.throws(()=>f.c.applyRewards(f.reward()));
  const g=fixture('peep','coin',{saved:f.save()});assert.equal(g.save().coins,200);assert.equal(g.next(),undefined);assert.equal(g.c.DuckieBattleRewardRetryInput(),null);assert.equal(g.files.get(g.live),'LIVE-SENTINEL');
 });
+
+test('Para direct-damage dodge still permits accompanying stun; status-only dodge remains separate',async()=>{
+ const f=fixture('momoko'),{c}=f;c.hubSave.companions.items.nemunemu.placement='placed';
+ c.currentEnemy.variantSpecial={type:'attack-stun',chance:1,stunChance:1,name:'TEST stun'};
+ f.roll(0,0,0);const hp=c.currentRun.hp;await c.tryEnemySpecialVariantMove();
+ assert.equal(c.currentRun.hp,hp);assert.equal(c.skillState.heroStunTurns,1);assert.equal(c.currentRun.companionFx.momentum,true);assert.equal(c.currentEnemy.nemuSleepTurns||0,0);assert.equal(f.calls(),3);
+});
+test('Renji counter prevents damage, not the accompanying paralysis; Nemu does not roll',async()=>{
+ const f=fixture('momoko'),{c}=f;c.hubSave.companions.items.parapara.placement='inventory';c.hubSave.companions.items.renji.placement='placed';c.hubSave.companions.items.nemunemu.placement='placed';
+ c.currentRun.hp=10;c.currentEnemy.variantSpecial={type:'attack-paralyze',chance:1,paralyzeChance:1,paralyzeMoves:5,name:'TEST paralysis'};
+ f.roll(0,0,.99,0);await c.tryEnemySpecialVariantMove();assert.equal(c.currentRun.hp,10);assert.ok(c.currentEnemy.hpNow<100);assert.equal(c.skillState.heroParalysisMoves,5);assert.equal(c.currentEnemy.nemuSleepTurns||0,0);assert.equal(f.calls(),4);
+});
+test('v313 Sugar Snare still applies accompanying statuses after a Para dodge',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;c.currentEnemy.variantSpecial={type:'attack-stun-weaken',chance:1,stunChance:1,heroAttackMultiplier:.8,name:'Sugar Snare!'};
+ f.roll(0,0,0);await c.tryEnemySpecialVariantMove();
+ assert.equal(c.currentRun.hp,42);assert.equal(c.skillState.heroNextAttackMultiplier,.8);assert.equal(c.skillState.heroStunTurns,1);
+});
+test('restored Jackpot acknowledgment cannot overwrite a newer independently saved balance',()=>{
+ const f=fixture('peep');f.roll(0);f.c.applyRewards(f.reward());
+ const g=fixture('peep','coin',{saved:f.save()});const newer=g.save();newer.coins+=123;newer.unrelated='newer';g.files.set(g.key,JSON.stringify(newer));
+ g.next().click();assert.equal(g.save().coins,newer.coins);assert.equal(g.save().unrelated,'newer');assert.equal(g.save().companions.items.peepers.flags.jackpot.acknowledged,false);assert.equal(g.writes(),0);
+ const h=fixture('peep','coin',{saved:g.save()});h.next().click();assert.equal(h.save().coins,newer.coins);assert.equal(h.save().companions.items.peepers.flags.jackpot.acknowledged,true);assert.equal(h.files.get(h.live),'LIVE-SENTINEL');
+});
+test('ordinary engine accuracy miss following a Para dodge cannot inherit status eligibility',async()=>{
+ const f=fixture('momoko'),{c}=f;c.currentEnemy.variantSpecial={type:'attack-stun',chance:1,maxUses:2,stunChance:1,name:'TEST stun'};
+ f.roll(0,0,0);await c.tryEnemySpecialVariantMove();assert.equal(c.skillState.heroStunTurns,1);
+ c.skillState.heroStunTurns=0;c.skillState.enemyAccuracyDownTurns=1;c.skillState.enemyMissChance=1;
+ f.roll(0,.99,0);await c.tryEnemySpecialVariantMove();assert.equal(c.skillState.heroStunTurns,0);assert.equal(c.currentRun.hp,42);
+});
