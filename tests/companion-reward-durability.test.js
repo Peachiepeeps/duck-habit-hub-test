@@ -9,20 +9,29 @@ function source(name){
  const re=new RegExp('^(?:async )?function '+name+'\\([^]*?^}', 'm');
  const m=engine.match(re);assert.ok(m,name);return m[0];
 }
-function fixture(hero, boost='coin'){
+function fixture(hero, boost='coin', options={}){
  const ids=['peep','momoko','shiyu','nico'], records={};
  for(const [id,owner] of [['peepers','peep'],['mushi','shiyu'],['parapara','momoko'],['renji','momoko'],['nemunemu','momoko'],['mimori','momoko']])records[id]={owner,unlocked:true,placement:'inventory',affection:0,flags:{}};
  records[hero==='peep'?'peepers':hero==='shiyu'?'mushi':'parapara'].placement='placed';
  records.peepers.flags.selection={boost,runId:'TEST-run',cycle:0};
- const questSave=Object.fromEntries(ids.map(id=>[id,{level:1,exp:0,areas:{meadow:{unlockedRank:1,lastRank:1}},lastArea:'meadow',iconBackground:'white'}]));
- const hubSave={coins:200,duckQuest:questSave,unlockedCharacters:ids.slice(0,3),companions:{items:records},unrelated:'preserve'};
+ let questSave=Object.fromEntries(ids.map(id=>[id,{level:1,exp:0,areas:{meadow:{unlockedRank:1,lastRank:1}},lastArea:'meadow',iconBackground:'white'}]));
+ let hubSave={coins:200,duckQuest:questSave,unlockedCharacters:ids.slice(0,3),companions:{items:records},unrelated:'preserve'};
+ if(options.saved){hubSave=JSON.parse(JSON.stringify(options.saved));questSave=hubSave.duckQuest;}
  const key='dd-test:duckHabitHubSave_v1', live='duckHabitHubSave_v1';let writes=0,fail=0;
  const files=new Map([[key,JSON.stringify(hubSave)],[live,'LIVE-SENTINEL']]);
- const elements=[]; function elem(tag){const e={tag,style:{},children:[],classList:{add(){},remove(){}},append(...v){this.children.push(...v)},addEventListener(k,f){this[k]=f},remove(){this.removed=true}};elements.push(e);return e}
+ const elements=[]; function elem(tag){const e={tag,style:{},children:[],classList:{add(){},remove(){}},append(...v){this.children.push(...v)},addEventListener(k,f){this[k]=f},remove(){this.removed=true;for(const child of this.children)child?.remove?.()}};elements.push(e);return e}
  let rolls=[],calls=0;const math=Object.create(Math);math.random=()=>{calls++;return rolls.length?rolls.shift():.99};
  const c={console,Math:math,MAX_LEVEL:999,HUB_SAVE_KEY:key,hubSave,questSave,activeCharacterId:hero,QUEST_CHARACTER_IDS:ids,QUEST_NPC_HEROES:{nico:{idle:['nico.png']}},QUEST_CHARACTER_NAMES:Object.fromEntries(ids.map(x=>[x,x])),npcQuestUnlocked:id=>id==='nico',currentRun:{mode:'stage',hp:42,maxHp:42,coinsEarned:0,expEarned:0,happinessEarned:0,companionFx:{runId:'TEST-run',cycle:0,victories:0}},currentEnemy:{name:'TEST Enemy',id:'strawbunny',hpNow:100,maxHp:100,attackNow:100},pendingChest:{enemy:{id:'strawbunny'}},skillState:{},modifiers:{},notes:[],localStorage:{getItem(k){return files.get(k)||null},setItem(k,v){assert.equal(k,key);writes++;if(fail&&writes===fail)throw Error('TEST write fault');files.set(k,v)}},document:{createElement:elem,createTextNode:x=>x,body:elem('body'),getElementById:id=>elements.find(e=>e.id===id&&!e.removed)},setTimeout(){},requestAnimationFrame(){},activeHeroProgress(){return c.questSave[c.activeCharacterId]},affectionRewardMultiplier(id=hero){return c.modifiers[id]||1},grantQuestHappiness:n=>n,unlockLevelIconBackgrounds:()=>[],renderMeta(){},renderBattleItems(){},renderPeepHp(){},renderEnemyHp(){},setMessage(){},showFloat(){},sleep:async()=>{},activeEnemyUi:()=>({sprite:elem('img')}),activeHeroVisual:()=>elem('img'),heroDisplayName:()=>hero,heroSkillDealsDamage:()=>true,peepStats:()=>({attack:10,defense:2,maxHp:42}),activeCharmByFamily:()=>null,setHeroFrame(){},heroHurtFrame(){},addHeroVisualClass(){},removeHeroVisualClass(){},restoreHeroIdleFrame(){},applyEnemyBurnTick:async()=>false,enemyTurn:async()=>{},useSkill:async()=>{},enemyTurnSequence:async()=>{},endRun(){},enemyDefeated:async()=>{},beginRun(){},startEncounter(){},DuckieCompanionAbilities:A,DuckieCompanionNotes:{mushi:lines=>c.notes.push(lines)}};
  c.window=c;vm.createContext(c);
  for(const n of ['persistAll','expNeeded','ensureCurrentRunRewardCollections','grantExp','availableQuestCharacters','applyRewards','tryEnemySpecialVariantMove','performEnemyAttack'])vm.runInContext(source(n),c);
+ if(options.v313){
+  // Load the exact production v313 move table and wrapper block before the
+  // companion wrappers, in the order used by Quest HTML. Unrelated UI/scene
+  // code is intentionally excluded, not rewritten as a mock combat algorithm.
+  const v=fs.readFileSync(path.join(root,'new-enemies-v313.js'),'utf8');
+  vm.runInContext(v.match(/^  const NORMAL_MOVES=Object.freeze\(\{[^]*?^  \}\);/m)[0],c);
+  vm.runInContext(v.slice(v.indexOf('  const previousTryEnemySpecialVariantMoveV313='),v.indexOf('  // Spawn new families')),c);
+ }
  for(const f of ['companion-combat.js','peepers-combat.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c);
  return {c,files,key,live,elements,save:()=>JSON.parse(files.get(key)),roll(...r){rolls=r;calls=0},calls:()=>calls,writes:()=>writes,failAt(n){fail=n},reward(exp=10,coins=100){return {exp,coins,items:[],happiness:0}},next(){return elements.find(e=>e.tag==='button'&&e.textContent==='Next'&&!e.removed)}};
 }
@@ -74,4 +83,41 @@ test('failed commit cannot overwrite a newer persisted save on retry',()=>{
 test('EXP Jackpot preserves fractional progress for recipients not capped',()=>{
  const f=fixture('peep','exp'),{c}=f;c.questSave.peep.level=999;c.questSave.momoko.level=10;c.questSave.momoko.exp=100;f.roll(0,0);c.applyRewards(f.reward(1,0));
  const p=f.save().duckQuest.momoko;assert.equal(p.level,60);assert.equal(p.exp,Math.floor(100/c.expNeeded(10)*c.expNeeded(60)));
+});
+test('v313 Sugar Snare: emergency cleanses and blocks same-attack weaken/stun, not later attacks',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;
+ c.hubSave.companions.items.parapara.placement='inventory';c.hubSave.companions.items.mimori.placement='placed';
+ c.currentEnemy.id='licorunt';c.currentEnemy.variantSpecial={type:'attack-stun-weaken',chance:1,maxUses:2,multiplier:.95,stunChance:1,heroAttackMultiplier:.8,name:'Sugar Snare!'};
+ c.currentRun.hp=1;c.skillState.heroNextAttackMultiplier=.7;c.skillState.heroSleepTurns=2;f.roll(0,.99,.99,0);
+ await c.tryEnemySpecialVariantMove();assert.ok(c.currentRun.hp>0);assert.equal(c.skillState.heroNextAttackMultiplier,1);assert.equal(c.skillState.heroStunTurns||0,0);assert.equal(c.skillState.heroSleepTurns,0);
+ c.currentRun.hp=42;c.currentEnemy.attackNow=5;f.roll(0,.99,.99,0);await c.tryEnemySpecialVariantMove();
+ assert.equal(c.skillState.heroNextAttackMultiplier,.8);assert.equal(c.skillState.heroStunTurns,1);
+});
+test('v313 Big Bump: emergency prevents new armor-break, and status-lethal emergency clears existing armor-break',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;
+ c.hubSave.companions.items.parapara.placement='inventory';c.hubSave.companions.items.mimori.placement='placed';
+ c.questSave.momoko.level=25;c.currentEnemy.id='chonk';c.currentRun.hp=1;
+ f.roll(0,.99,.99,0);await c.performEnemyAttack();assert.ok(c.currentRun.hp>0);
+ assert.equal(vm.runInContext('v313BattleState.heroArmorBreakHits',c),0);
+ c.currentRun.companionFx.emergencyUsed=false;c.currentRun.hp=42;c.currentEnemy.attackNow=5;
+ f.roll(0,.99,.99,0);await c.performEnemyAttack();assert.equal(vm.runInContext('v313BattleState.heroArmorBreakHits',c),1);
+ c.currentRun.hp=0;c.endRun(false);assert.ok(c.currentRun.hp>0);
+ assert.equal(vm.runInContext('v313BattleState.heroArmorBreakHits',c),0);
+ assert.equal(vm.runInContext('v313BattleState.heroArmorBreakMultiplier',c),1);
+});
+test('v313 normal weaken remains eligible when emergency is unavailable',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;c.hubSave.companions.items.parapara.placement='inventory';
+ c.hubSave.companions.items.mimori.placement='placed';c.currentRun.companionFx.emergencyUsed=true;
+ c.questSave.momoko.level=25;c.currentEnemy.id='feathertail';c.currentEnemy.attackNow=5;
+ f.roll(0,.99,.99,0);await c.performEnemyAttack();assert.equal(c.skillState.heroNextAttackMultiplier,.8);
+});
+test('committed Jackpot reload restores pending celebration without reward replay; acknowledgment survives another reload',()=>{
+ const f=fixture('peep');f.roll(0);f.c.applyRewards(f.reward());const saved=f.save();
+ const g=fixture('peep','coin',{saved});assert.ok(g.next());assert.equal(g.save().coins,saved.coins);assert.equal(g.calls(),0);assert.equal(g.writes(),0);
+ g.next().click();assert.equal(g.save().companions.items.peepers.flags.jackpot.acknowledged,true);
+ const h=fixture('peep','coin',{saved:g.save()});assert.equal(h.next(),undefined);assert.equal(h.save().coins,saved.coins);assert.equal(h.writes(),0);assert.equal(h.files.get(h.live),'LIVE-SENTINEL');
+});
+test('failed reward commit reload retains pre-award save; same-page pending stage is not a restored run',()=>{
+ const f=fixture('peep');f.roll(0);f.failAt(1);assert.throws(()=>f.c.applyRewards(f.reward()));
+ const g=fixture('peep','coin',{saved:f.save()});assert.equal(g.save().coins,200);assert.equal(g.next(),undefined);assert.equal(g.c.DuckieBattleRewardRetryInput(),null);assert.equal(g.files.get(g.live),'LIVE-SENTINEL');
 });
