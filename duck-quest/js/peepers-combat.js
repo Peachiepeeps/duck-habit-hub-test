@@ -179,7 +179,7 @@
     }
   };
   const oldApply=applyRewards;
-  applyRewards=function(rewards){
+  function applyCompanionBattleRewards(rewards){
     const st=state();
     const victory=!!pendingChest?.enemy;
     const boss=!!pendingChest?.enemy?.boss;
@@ -196,10 +196,63 @@
         st.rec.flags.jackpot=jackpot;
         persistAll();
         renderMeta();
-        if(jackpot.success) showCelebration(jackpot,false);
+        if(jackpot.success) window.DuckieBattleRewardAfterCommit(()=>showCelebration(record().flags.jackpot,false));
       }
     }
     return result;
+  };
+
+  // Synchronous eligible battle reward transaction. The prior reward chain
+  // writes the shared TEST/normal hub key several times; defer those writes
+  // until the complete award (including Mushi/Jackpot) is ready.
+  const battleCommits=new WeakMap();
+  let afterCommit=null;
+  const clone=value=>JSON.parse(JSON.stringify(value));
+  const replace=(target,data)=>{for(const key of Object.keys(target))delete target[key];Object.assign(target,clone(data));};
+  const snapshot=()=>({hub:clone(hubSave),quest:clone(questSave),run:clone(currentRun),pendingPick:pendingPick?clone(pendingPick):null});
+  function restore(s){
+    replace(hubSave,s.hub);replace(questSave,s.quest);hubSave.duckQuest=questSave;
+    replace(currentRun,s.run);pendingPick=s.pendingPick?clone(s.pendingPick):null;
+  }
+  window.DuckieBattleRewardAfterCommit=fn=>{if(afterCommit)afterCommit.push(fn);else fn();};
+  window.DuckieBattleRewardRetryInput=()=>{const tx=pendingChest&&battleCommits.get(pendingChest);return tx&&!tx.committed?clone(tx.input):null;};
+  function saveError(error){const e=new Error("Companion battle reward save failed; retry the same chest.");e.duckieBattleRewardRetry=true;e.cause=error;return e;}
+  function finishCommit(tx,rewards){
+    tx.committed=true;
+    replace(rewards,tx.output);
+    for(const fn of tx.notifications){try{fn();}catch(error){console.warn("Companion reward presentation failed",error);}}
+    tx.notifications=[];
+  }
+  applyRewards=function(rewards){
+    const chest=pendingChest;
+    if(!chest?.enemy||!currentRun||!rewards)return applyCompanionBattleRewards.apply(this,arguments);
+    let tx=battleCommits.get(chest);
+    if(tx?.committed){replace(rewards,tx.output);return;}
+    if(tx){
+      // Never replace newer persistent data while retrying a failed write.
+      if(localStorage.getItem(HUB_SAVE_KEY)!==tx.savedBefore)throw saveError(new Error("Save changed since reward attempt"));
+      const before=snapshot();
+      try{restore(tx.after);persistAll();}
+      catch(error){restore(before);throw saveError(error);}
+      finishCommit(tx,rewards);return;
+    }
+    const mushi=hubSave?.companions?.items?.mushi;
+    const eligible=state().active||(activeCharacterId==="shiyu"&&mushi?.unlocked===true&&mushi.placement==="placed"&&Number(rewards.exp)>0);
+    if(!eligible)return applyCompanionBattleRewards.apply(this,arguments);
+    const before=snapshot(),savedBefore=localStorage.getItem(HUB_SAVE_KEY),input=clone(rewards);
+    const realPersist=persistAll;
+    afterCommit=[];
+    try{
+      persistAll=()=>{};
+      applyCompanionBattleRewards.apply(this,arguments);
+      tx={savedBefore,input,after:snapshot(),output:clone(rewards),notifications:afterCommit,committed:false};
+      battleCommits.set(chest,tx);
+    }catch(error){
+      restore(before);replace(rewards,input);throw error;
+    }finally{persistAll=realPersist;afterCommit=null;}
+    try{realPersist();}
+    catch(error){restore(before);replace(rewards,input);throw saveError(error);}
+    finishCommit(tx,rewards);
   };
 
   // --- Celebration popup --------------------------------------------------------
@@ -244,9 +297,11 @@
     const next=document.createElement("button");
     next.type="button";next.textContent="Next";next.style.cssText="margin-top:10px;padding:8px 26px;font-size:16px;border-radius:12px;border:2px solid #e0b43c;background:#ffe9a0;cursor:pointer";
     next.addEventListener("click",()=>{
-      jackpot.acknowledged=true;
-      const rec=record();if(rec){rec.flags.jackpot=jackpot;}
-      persistAll();
+      const rec=record();if(!rec)return;
+      const previous=rec.flags.jackpot;
+      rec.flags.jackpot={...jackpot,acknowledged:true};
+      try{persistAll();}
+      catch(error){rec.flags.jackpot=previous;next.textContent="Next";setMessage("Could not save Jackpot acknowledgment. Please try Next again.");return;}
       wrap.remove();
     });
     card.append(next);

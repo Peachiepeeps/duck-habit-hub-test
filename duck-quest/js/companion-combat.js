@@ -20,6 +20,7 @@
   let skillCtx=null;
   let counterKill=false;
   let emergencyMessage="";
+  let emergencyTriggered=false;
   let enemyMove=null;
   function applyNemuSleep(nemu,enemy,run,positive){
     if(currentRun!==run||currentEnemy!==enemy||!(run.hp>0)||!(enemy.hpNow>0))return;
@@ -33,6 +34,17 @@
   window.DuckieMomokoEnemyMove={
     begin(){if(activeCharacterId==="momoko")enemyMove={run:currentRun,enemy:currentEnemy,attempted:false,prevented:false,positive:false};},
     stopped(){return !!enemyMove?.prevented;},
+    emergencyTriggered(){return emergencyTriggered;},
+    async dodgeStatus(label){
+      const para=companion("parapara");
+      if(!para.active||!A.rollDodge(0,para,Math.random).dodged)return false;
+      setMessage(label);
+      setMessage("Thanks to Para-Para, Momoko dodged the attack!");
+      await dodgeAnimation();
+      const fx=runFx();
+      if(!fx.momentum){fx.momentum=true;setMessage("Para-Para's Swift Momentum is ready!");}
+      return true;
+    },
     end(){
       const move=enemyMove;enemyMove=null;
       if(move)applyNemuSleep(companion("nemunemu"),move.enemy,move.run,move.positive);
@@ -60,6 +72,7 @@
 
   const oldAttack=performEnemyAttack;
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
+    emergencyTriggered=false;
     const para=companion("parapara"),renji=companion("renji"),nemu=companion("nemunemu");
     if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
     const firstHit=!enemyMove||!enemyMove.attempted;
@@ -198,10 +211,11 @@
       const fx=runFx();
       if(!fx.emergencyUsed){
         fx.emergencyUsed=true;
+        emergencyTriggered=true;
         if(enemyMove)enemyMove.prevented=true;
         const hp=Math.min(currentRun.maxHp,A.emergencyAmount(currentRun.maxHp,mimori.affection));
         currentRun.hp=hp;
-        Object.assign(skillState,{heroMissTurns:0,heroMissChance:0,heroAttackDownTurns:0,heroAttackDownMultiplier:1,heroStunTurns:0,heroSleepTurns:0,heroParalysisMoves:0,heroParalysisFailChance:0});
+        Object.assign(skillState,{heroMissTurns:0,heroMissChance:0,heroAttackDownTurns:0,heroAttackDownMultiplier:1,heroNextAttackMultiplier:1,heroStunTurns:0,heroSleepTurns:0,heroParalysisMoves:0,heroParalysisFailChance:0});
         renderPeepHp();showFloat(`+${hp}`,"heal","peep");
         emergencyMessage=`Mimori's Emergency Regeneration saved Momoko! She recovered ${hp} HP!`;
         setMessage(emergencyMessage);
@@ -247,7 +261,12 @@
     const result=oldApplyRewards.apply(this,arguments);
     const boosted=Math.max(0,Number(rewards.exp)||0);
     // The existing normal boosted EXP is independent of the fixed sharing roll.
-    if(!(boosted>0)||Math.random()>=0.5)return result;
+    const record=hubSave.companions.items.mushi;
+    if(!record.flags)record.flags={};
+    if(!(boosted>0)||Math.random()>=0.5){
+      record.flags.lastBattleReward={success:false,boostedExp:boosted,shiyuCappedBefore:shiyuCapped};
+      persistAll();return result;
+    }
     const lines=[];
     const unlocked=availableQuestCharacters();
     const recipients=unlocked.filter(id=>id!=="shiyu"&&questSave[id]&&typeof questSave[id]==="object").map(id=>{
@@ -265,8 +284,12 @@
       currentRun.coinsEarned+=out.coins;
       lines.push(`Received +${out.coins} Coins!`);
     }
+    record.flags.lastBattleReward={success:true,boostedExp:boosted,shiyuCappedBefore:shiyuCapped,...out};
     persistAll();renderMeta();
-    if(lines.length) showMushiBox(lines);
+    if(lines.length){
+      const notify=()=>showMushiBox(lines);
+      if(window.DuckieBattleRewardAfterCommit)window.DuckieBattleRewardAfterCommit(notify);else notify();
+    }
     return result;
   };
 

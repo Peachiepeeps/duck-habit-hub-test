@@ -175,8 +175,14 @@
       ui.chestSprite.src=v.open;
     }
 
-    const rewards=generateRewards(pendingChest);
-    applyRewards(rewards);
+    const rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
+    try{applyRewards(rewards);}
+    catch(error){
+      if(!error?.duckieBattleRewardRetry)throw error;
+      ui.openChest.disabled=false;actionLocked=false;
+      setMessage("Could not save battle rewards. Please tap Open to retry.");
+      return;
+    }
     if(currentRun){
       if(typeof refillActiveHeroHpV210==='function') refillActiveHeroHpV210();
       else { currentRun.hp=currentRun.maxHp; renderPeepHp(); }

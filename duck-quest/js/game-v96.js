@@ -2623,13 +2623,14 @@ async function tryEnemySpecialVariantMove(){
     await pop(); return true;
   }
   if(power.type==="hero-next-attack-down"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.75);
     setMessage(`${currentEnemy.name} used ${power.name} ${heroDisplayName()}'s next attack is weakened!`);
     await pop(); return true;
   }
   if(power.type==="attack-stun"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.25,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0 && Math.random()<Number(power.stunChance||.20)){
+    if(currentRun?.hp>0 && dealt>0 && !window.DuckieMomokoEnemyMove?.emergencyTriggered() && Math.random()<Number(power.stunChance||.20)){
       skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),1);
       setMessage(`${power.name} stunned ${heroDisplayName()}!`); await sleep(420);
     }
@@ -2637,7 +2638,7 @@ async function tryEnemySpecialVariantMove(){
   }
   if(power.type==="attack-paralyze"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.25,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0 && Math.random()<Number(power.paralyzeChance||.35)){
+    if(currentRun?.hp>0 && dealt>0 && !window.DuckieMomokoEnemyMove?.emergencyTriggered() && Math.random()<Number(power.paralyzeChance||.35)){
       skillState.heroParalysisMoves=Math.max(Number(skillState.heroParalysisMoves||0),Number(power.paralyzeMoves)||5);
       skillState.heroParalysisFailChance=Number(power.paralyzeFailChance)||.10;
       setMessage(`${heroDisplayName()} was paralyzed! For the next ${skillState.heroParalysisMoves} attacks, there is a 10% chance they can't attack.`);
@@ -2650,6 +2651,7 @@ async function tryEnemySpecialVariantMove(){
     return true;
   }
   if(power.type==="hero-attack-down"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     skillState.heroAttackDownTurns=Math.max(Number(skillState.heroAttackDownTurns||0),Number(power.duration)||2);
     skillState.heroAttackDownMultiplier=Math.min(Number(skillState.heroAttackDownMultiplier||1),Number(power.heroAttackMultiplier)||.80);
     setMessage(`${currentEnemy.name} used ${power.name} ${heroDisplayName()}'s Attack fell by ${Math.round((1-(Number(power.heroAttackMultiplier)||.80))*100)}% for ${Number(power.duration)||2} attacks.`);
@@ -2681,7 +2683,7 @@ async function tryEnemySpecialVariantMove(){
   }
   if(power.type==="attack-hero-next-down"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.30,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0){
+    if(currentRun?.hp>0 && dealt>0 && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
       skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.80);
       setMessage(`${power.name} weakened ${heroDisplayName()}'s next attack!`); await sleep(360);
     }
@@ -2699,12 +2701,14 @@ async function tryEnemySpecialVariantMove(){
     await pop(); return true;
   }
   if(power.type==="hero-stun-chance"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     const landed=Math.random()<Number(power.statusChance||.25);
     if(landed) skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),Number(power.stunTurns)||1);
     setMessage(`${currentEnemy.name} used ${power.name}${landed?` ${heroDisplayName()} is too dazed to attack next turn!`:" It sparkled harmlessly this time."}`);
     await pop(); return true;
   }
   if(power.type==="hero-sleep-chance"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     const landed=Math.random()<Number(power.statusChance||.25);
     if(landed) skillState.heroSleepTurns=Math.max(Number(skillState.heroSleepTurns||0),Number(power.sleepTurns)||2);
     setMessage(`${currentEnemy.name} used ${power.name}${landed?` ${heroDisplayName()} fell asleep for ${Number(power.sleepTurns)||2} turns!`:" ${heroDisplayName()} stayed awake!"}`);
