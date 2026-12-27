@@ -25,6 +25,7 @@ with sync_playwright() as p:
  ctx.route('**/*',route)
  page=ctx.new_page();page.set_default_timeout(8000);errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
+ page.on('console',lambda msg:print('DIRECT diagnostic:',msg.text,flush=True) if 'direct gimmick reward' in msg.text.lower() or 'direct reward acknowledgment' in msg.text.lower() or 'TEST legacy direct reward' in msg.text else None)
  def read():return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
  def rec(id):return read()['companions']['items'][id]
  def click(sel,frame=page):frame.locator(sel).wait_for(state='attached');frame.locator(sel).evaluate('(el)=>el.click()')
@@ -622,18 +623,20 @@ with sync_playwright() as p:
  # Incubation uses one original roll, shifting only the friendly/non-shiny
  # boundary; retain the two original shiny intervals.
  for roll,boost,want in [(.40,'attack','friendly'),(.40,'mimic','normal'),(.95,'mimic','egg'),(.98,'mimic','shiny')]:
+  page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,isolated_probe_save])
   quest('peep')
   egg=page.evaluate("""async ([roll,boost])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'gimmick',gimmick:'rotten-egg'};try{Math.random=()=>.99;startEncounter();const before=hubInventoryQty('shiny-egg');Math.random=()=>roll;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Incubate it!').click();await sleep(450);return currentEnemy?.id==='rotten-egg'?(currentEnemy.shiny?'shiny':'normal'):hubInventoryQty('shiny-egg')>before?'egg':'friendly'}finally{Math.random=r}}""",[roll,boost])
   check('actual Strange Egg incubation '+str(roll)+' '+boost+' preserves expected '+want,egg==want)
   if read().get('duckQuestGimmickRewardV1'):
    page.evaluate("()=>{const r=Math.random;Math.random=()=>.99;try{ui.continueButton.click()}finally{Math.random=r}}")
+   check('actual Strange Egg chosen direct result acknowledges once',not read().get('duckQuestGimmickRewardV1'))
 
 
  # Direct special rewards: actual button/defeat handlers, not a simulated grant.
  # Take an independent disposable snapshot; each case starts from those same
  # exact data, not a previous result or synthetic prepared receipt.
  DIRECT='duckQuestGimmickRewardV1'
- direct_fixture=page.evaluate('k=>localStorage.getItem(k)',SAVE)
+ direct_fixture=isolated_probe_save
  for kind,choice,selector,roll,want in [
   ('pippa','accept','Accept Letter',0,'letter'),
   ('ghost-girl','food:apple','Apple',0,'food'),
@@ -658,7 +661,7 @@ with sync_playwright() as p:
     else {const b=selector==='pond'?document.querySelector('.quack-pond-v356 button'):[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent.trim()===selector||b.textContent.trim().startsWith(selector+'×'));if(!b)throw Error('TEST direct action missing '+selector);b.click();await sleep(200);}
   }catch(e){console.warn('TEST legacy direct reward',e)}finally{Storage.prototype.setItem=old;Math.random=r}}""",[SAVE,kind,choice,selector,roll])
   receipt=read().get(DIRECT,{})
-  print('direct receipt',kind,choice,receipt.get('phase'),list(receipt.get('patch',{})),flush=True)
+  print('direct receipt',kind,choice,receipt.get('phase'),list(receipt.get('patch',{})),'prior direct',bool(before.get(DIRECT)),'prior ordinary',bool(before.get('duckQuestVictoryV1')),flush=True)
   check(kind+' '+choice+' prepared original reward without early payout',receipt.get('phase')=='prepared' and receipt.get('choice')==choice and all(read().get(k)==before.get(k) for k in ['coins','inventory','tradingCards','gimmicksV288','buddies','buddyBoxV265','duckCollectionCounts']))
   if receipt.get('phase')!='prepared':continue
   outcome=receipt['outcome']['message'];patch=receipt['patch']
@@ -693,8 +696,31 @@ with sync_playwright() as p:
  for area,counts in plan_results['result'].items():
   base,boost=counts['base'],counts['boost'];n=plan_results['N']
   check(area+' actual first-stage rare budget within 2.5 points of approved +20',abs((boost['rare']-base['rare'])/n-.20)<.025)
-  check(area+' mandatory boss and protected categories remain unchanged',base['bosses']==boost['bosses']==n and all(abs(base['types'].get(k,0)-boost['types'].get(k,0))/n<.012 for k in set(base['types'])|set(boost['types']) if k not in ['enemy','gimmick']))
+  check(area+' mandatory boss and protected categories remain unchanged',base['bosses']==boost['bosses']==n and base['duplicates']==boost['duplicates']==0 and all(abs(base['types'].get(k,0)-boost['types'].get(k,0))/n<.012 for k in set(base['types'])|set(boost['types']) if k not in ['enemy','gimmick']))
   if area=='cooldown':check('active cooldown excludes rare gimmicks from first-stage bonus',not base['gimmicks'] and not boost['gimmicks'])
+
+ # Independent preparation failure and newer-save guard for an actual Pippa action.
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+ quest('peep')
+ pippa=page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem;Math.random=()=>.99;try{hubSave.companions.items.peepers.placement='inventory';currentRun.plan[0]={type:'gimmick',gimmick:'pippa'};persistAll();startEncounter();const initial=localStorage.getItem(k);Math.random=()=>0;Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestGimmickRewardV1?.phase==='prepared')throw Error('TEST first direct prepare');return old.call(this,key,v)};[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Accept Letter').click();const unchanged=localStorage.getItem(k)===initial;Storage.prototype.setItem=old;const d=JSON.parse(initial);d.coins+=4321;d.directNewerTest='keep';localStorage.setItem(k,JSON.stringify(d));const newer=localStorage.getItem(k);Math.random=()=>.99;[...ui.eventChoiceActions.querySelectorAll('button')].find(b=>b.textContent==='Retry reward')?.click();const protectedSave=localStorage.getItem(k)===newer;localStorage.setItem(k,initial);[...ui.eventChoiceActions.querySelectorAll('button')].find(b=>b.textContent==='Retry reward')?.click();const after=JSON.parse(localStorage.getItem(k));return {unchanged,protectedSave,phase:after.duckQuestGimmickRewardV1?.phase,letter:after.inventory['love-letter-peep']-(JSON.parse(initial).inventory['love-letter-peep']||0),card:(after.tradingCards?.owned?.['r-gimmick-pippa']||0)-(JSON.parse(initial).tradingCards?.owned?.['r-gimmick-pippa']||0)}}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ print('first direct prepare conflict',pippa,flush=True)
+ check('Pippa first preparation failure preserves selected card across conflict and opposite RNG',pippa=={'unchanged':True,'protectedSave':True,'phase':'committed','letter':1,'card':1})
+
+ # Original cross-fixture anomaly: independent ordinary victory after the direct
+ # reward state, with warning causes captured, not just a write-count fault.
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+ quest('peep')
+ cross=page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem,warn=console.warn,diagnostics=[];console.warn=(...args)=>{diagnostics.push(args.map(x=>String(x?.cause||x)).join(' '));warn.apply(console,args)};try{Math.random=()=>.99;const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='committed')throw Error('TEST cross award commit');return old.call(this,key,v)};await openPendingChest();Storage.prototype.setItem=old;const data=JSON.parse(localStorage.getItem(k));data.coins+=123;data.crossFixtureNewer='keep';localStorage.setItem(k,JSON.stringify(data));const newer=localStorage.getItem(k);await openPendingChest();return {phase:data.duckQuestVictoryV1?.phase,unchanged:localStorage.getItem(k)===newer,unopened:!pendingChest?.opened,diagnostics}}finally{Math.random=r;Storage.prototype.setItem=old;console.warn=warn}}""",SAVE)
+ print('cross-fixture direct then ordinary conflict',cross,flush=True)
+ check('independent ordinary conflict after direct fixture preserves newer save',cross['unchanged'] and cross['unopened'] and cross['phase']=='prepared')
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+ quest('peep')
+ # Actual wardrobe pool eligibility via the production compatibility helper.
+ wardrobe=page.evaluate("""()=>{const G=DuckieGimmickRare,S=DuckieSockFashionShared,r=Math.random;const before=JSON.parse(JSON.stringify(hubSave));const cd=G.cooldown();function pool(){const seen={};for(let i=0;i<100;i++){Math.random=()=>i/100;const e=G.roll();seen[e.gimmick]=(seen[e.gimmick]||0)+1;}return Object.keys(seen).sort()}try{hubSave.universalClothingV311={copies:{}};for(const id of Object.keys(hubSave.inventory))if(id.startsWith('uclothes-'))delete hubSave.inventory[id];const unavailable=S.achievable(hubSave,'peep'),without=pool();hubSave.universalClothingV311={copies:{glasses:[{id:'TEST-glasses',familyId:'glasses'}]}};hubSave.inventory['uclothes-r-bow']=1;const available=S.achievable(hubSave,'peep'),withWardrobe=pool();return {unavailable,without,available,withWardrobe}}finally{for(const k of Object.keys(hubSave))delete hubSave[k];Object.assign(hubSave,before);hubSave.duckQuest=questSave;Math.random=r;G.setCooldown(cd)}}""")
+ check('actual gimmick selector excludes unavailable fashion and includes both eligible wanderers',not wardrobe['unavailable'] and wardrobe['available'] and len(wardrobe['without'])==8 and len(wardrobe['withWardrobe'])==10 and {'sock-gremlin','bownny'}==set(wardrobe['withWardrobe'])-set(wardrobe['without']))
+ # Equipped real Shimmer tiers are retained under the additive Shiny Boost.
+ shimmer=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.affection=1000;const state=charmState(),rows=[];for(const id of ['shimmer-bronze','shimmer-silver','shimmer-gold','shimmer-rose-gold']){state.owned[id]=true;state.equippedByCharacter.peep=[id];c.flags.selection={boost:'attack',runId:fx.runId,cycle:fx.cycle};const base=currentShinyRate();c.flags.selection.boost='shiny';rows.push([base,currentShinyRate()]);}return rows}""")
+ check('all four actual Shimmer charm tiers retain original rate plus 20 points',all(abs(a-base)<1e-9 and abs(b-base-.20)<1e-9 for (a,b),base in zip(shimmer,[1/400,1/300,1/200,1/100])))
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
