@@ -9895,7 +9895,7 @@ setInterval(()=>{
       ui.chestSprite.src=chestVariant.disguiseOpen;
     }
 
-    const rewards=generateRewards(pendingChest);
+    const rewards=(pendingChest.eventType&&window.DuckieBattleRewardRetryInput?.())||generateRewards(pendingChest);
     applyRewards(rewards);
 
     const textParts=[];
