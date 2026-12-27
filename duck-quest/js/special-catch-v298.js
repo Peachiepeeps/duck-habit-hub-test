@@ -8,14 +8,14 @@
     catch(error){return Math.max(0,Math.floor(Number(hubSave?.inventory?.[id])||0));}
   }
 
-  function offer({container,enemy,onComplete,attempted:wasAttempted=false,resultText:savedText="",onAttempt}){
+  function offer({container,enemy,onComplete,attempted:wasAttempted=false,resultText:savedText="",onAttempt,resolveAttempt}){
     if(!container||!enemy||typeof onComplete!=="function") return;
     let attempted=Boolean(wasAttempted),done=false,resultText=savedText||"";
     const section=document.createElement("section");
     section.className="special-catch-v298";
     container.append(section);
 
-    function finish(){if(done)return;done=true;onComplete();}
+    function finish(){if(done)return;done=true;if(onComplete()===false)done=false;}
     function render(){
       section.innerHTML="";
       const title=document.createElement("strong");
@@ -36,12 +36,29 @@
           if(attempted||safeQty(pon.id)<=0)return;
           attempted=true;
           section.querySelectorAll("button").forEach(x=>x.disabled=true);
-          if(!consumeHubItem(pon.id,1)){attempted=false;render();return;}
-          try{onAttempt?.("");}catch(error){}
+          if(!resolveAttempt){
+            if(!consumeHubItem(pon.id,1)){attempted=false;render();return;}
+            try{onAttempt?.("");}catch(error){}
+          }
           try{animateBuddyPon(pon);}catch(error){}
           setMessage(`${heroDisplayName()} threw a ${pon.name}!`);
           await sleep(760);
           const success=rate>=1||Math.random()<rate;
+          if(resolveAttempt){
+            const commit=()=>{
+              try{resultText=resolveAttempt(pon,success,enemy);}
+              catch(error){
+                console.warn("Could not save special catch",error);
+                section.innerHTML="";
+                const retry=document.createElement("button");retry.type="button";retry.className="pixel-button primary";retry.textContent="Retry catch save";
+                retry.onclick=()=>{retry.disabled=true;commit();};section.append(retry);
+                setMessage("Could not save catch. Please retry.");return;
+              }
+              try{renderBuddyHomeCount();}catch(error){}
+              setMessage(resultText);render();
+            };
+            commit();return;
+          }
           if(success){
             const buddy=captureBuddy(enemy);renderBuddyHomeCount();
             resultText=`Caught! ${enemy.name}${enemy.shiny?" ✨":""} became your Buddy. Owned ×${buddy.quantity}.`;
@@ -58,7 +75,7 @@
       section.append(choices);
       const next=document.createElement("button");next.type="button";next.className="pixel-button primary special-catch-continue-v298";
       next.textContent=currentRun?.mode==="endless"?"Next Floor":"Continue";
-      next.addEventListener("click",finish,{once:true});section.append(next);
+      next.addEventListener("click",finish);section.append(next);
     }
     render();
   }

@@ -274,6 +274,7 @@
         const j=hubSave[VICTORY];
         if(options.captured&&j?.phase==="defeated"&&j.runId===currentRun?.victoryRunId&&j.chest.enemy.id===pendingChest.enemy.id)
           pendingChest.victoryId=j.id;
+        if(stagedCapture?.j?.id&&stagedCapture.j.id===pendingChest.victoryId)return finished;
         checkpointDefeat(pendingChest);
       }
       catch(error){console.warn("Could not save unopened victory; retry Open in this page",error);setMessage("Could not save this victory yet. Tap Open to retry.");}
@@ -293,7 +294,8 @@
     if(chest.eventType||!ordinaryFoe(chest.enemy))return false;
     if(chest.kind==="normal")
       return !chest.enemy.boss&&!chest.doubleTrouble&&(
-        encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&(ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id)||chest.enemy.id==="plushbun")||
+        encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&(ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id)||chest.enemy.id==="plushbun"||chest.enemy.id==="porcupin"&&chest.enemy._cozyDropV298&&typeof chest.cozyDropV298==="string")||
+        encounter?.type==="gift-box"&&chest.enemy.id==="gift-mimic"&&!chest.enemy.victoryCaptured&&["regular","lucky","shiny"].includes(chest.enemy.giftStyle)&&chest.giftReward&&JSON.stringify(chest.giftReward)===JSON.stringify(chest.enemy.giftReward)||
         chest.enemy.id==="mimic"&&(
           encounter?.type==="mimic"&&chest.enemy.mimicChestStyle==="regular"||
           encounter?.type==="rare-chest"&&chest.enemy.mimicChestStyle==="lucky"||
@@ -341,11 +343,12 @@
     data[VICTORY]=receipt;
     localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));
     replace(hubSave,data);replace(questSave,data.duckQuest);hubSave.duckQuest=questSave;
+    if(j.phase==="defeat-prepared")replace(currentRun,j.run);
     stagedCapture=null;
   }
   function prepareCapture(tx){
     const {raw,data}=diskState();
-    if(data[VICTORY]?.id===tx.j.id&&data[VICTORY].phase==="capture-prepared"){
+    if(data[VICTORY]?.id===tx.j.id&&data[VICTORY].phase===tx.j.phase){
       if(JSON.stringify(data[VICTORY])!==JSON.stringify(tx.j))throw saveError(new Error("Catch receipt changed"));
       commitCapture(tx.j);return;
     }
@@ -402,10 +405,29 @@
       return {pending:true};
     }
   };
+  // Select Porcupin's existing separate cozy award once at completed defeat.
+  window.DuckiePorcupinDefeat=(defeated,rollDrop)=>{
+    if(!(state().active||mushiActive())||currentRun?.mode!=="normal"||
+       currentRun.plan?.[currentRun.index]?.type!=="enemy"||currentRun.plan[currentRun.index].enemyId!=="porcupin"||
+       defeated.id!=="porcupin"||defeated.victoryCaptured||defeated.specialAssistV385||defeated.boss||
+       pendingChest?.kind!=="normal"||pendingChest.doubleTrouble||diskState().data[VICTORY]||typeof crypto?.randomUUID!=="function")return false;
+    const {raw,data}=diskState();currentRun.victoryRunId ||= crypto.randomUUID();
+    const before=snapshot(),realPersist=persistAll;let after,reward;
+    try{persistAll=()=>{};reward=rollDrop(defeated);after=snapshot();}
+    finally{persistAll=realPersist;restore(before);}
+    pendingChest.cozyDropV298=reward;
+    pendingChest.victoryId=currentRun.victoryRunId+":"+currentRun.index;
+    const j={version:1,phase:"defeat-prepared",id:pendingChest.victoryId,runId:currentRun.victoryRunId,hero:activeCharacterId,
+      base:withoutVictory(data),run:after.run,chest:clone(pendingChest),patch:capturePatch(before,after)};
+    stagedCapture={j,raw};
+    try{prepareCapture(stagedCapture);setMessage(`Porcupin left behind ${reward}! ♡`);ui.chestCaption.textContent="Porcupin's Cozy Drop!";}
+    catch(error){console.warn("Could not save cozy reward",error);setMessage("Could not save cozy reward. Tap Open to retry.");}
+    return true;
+  };
   window.DuckieVictoryBegin=chest=>{
     try{
       if(stagedCapture&&stagedCapture.j.id===chest?.victoryId)prepareCapture(stagedCapture);
-      else if(matchingVictory(chest)?.phase==="capture-prepared")commitCapture(matchingVictory(chest));
+      else if(["capture-prepared","defeat-prepared"].includes(matchingVictory(chest)?.phase))commitCapture(matchingVictory(chest));
     }catch(error){throw saveError(error);}
 
     const existing=matchingVictory(chest);
@@ -580,7 +602,7 @@
   function restoreVictory(){
     const {raw,data}=diskState(),j=data[VICTORY];
     if(!j||j.version!==1||j.hero!==activeCharacterId||!["peep","shiyu"].includes(j.hero)||
-       !["capture-prepared","defeated","prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run,j.hero)||
+       !["capture-prepared","defeat-prepared","defeated","prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run,j.hero)||
        j.run?.victoryRunId!==j.runId||j.chest.victoryId!==j.id||j.id!==j.runId+":"+j.run.index)return;
     if(j.phase!=="committed"&&withoutVictory(data)!==j.base){
       console.warn("Saved victory conflicts with newer save; not replayed.");return;

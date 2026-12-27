@@ -204,6 +204,7 @@
     // Do not fail (or overwrite a newer save) on a redundant second write.
     // Legacy and non-transactional chests retain their original save behavior.
     if(!window.DuckieBattleRewardCommitted?.(pendingChest))persistAll();
+    else window.DuckieGiftMimicRenderReward?.(rewards);
   }
 
   window.DuckieVictoryRenderOpened=rewards=>{
@@ -214,6 +215,7 @@
     setMessage(parts.length ? `Rewards: ${parts.join(' · ')}` : 'The chest was empty.');
     ui.openChest.textContent='Continue';ui.openChest.disabled=false;
     pendingChest.opened=true;actionLocked=false;
+    window.DuckieGiftMimicRenderReward?.(rewards);
   };
 
   // Replace the global handler directly — no window.* bridge and no stacked wrappers.
