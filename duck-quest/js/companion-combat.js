@@ -75,11 +75,22 @@
   }
 
   const oldAttack=performEnemyAttack;
+  // v313 selects its normal move (including non-damaging Guard) inside an
+  // earlier wrapper. Defer companion reactions until that move is selected.
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
+    if(!label&&window.DuckieV313HasNormalMove?.()){
+      emergencyTriggered=false;
+      preventedDamage=null;
+      return oldAttack.apply(this,arguments);
+    }
+    return resolveDirectAttack.call(this,oldAttack,multiplier,label,lifeDrainHeal);
+  };
+  window.DuckieMomokoEnemyMove.resolveDirectAttack=resolveDirectAttack;
+  async function resolveDirectAttack(original,multiplier,label,lifeDrainHeal){
     emergencyTriggered=false;
     preventedDamage=null;
     const para=companion("parapara"),renji=companion("renji"),nemu=companion("nemunemu");
-    if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
+    if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return original.call(this,multiplier,label,lifeDrainHeal);
     const firstHit=!enemyMove||!enemyMove.attempted;
     if(enemyMove)enemyMove.attempted=true;
     let dodgeFailed=true;
@@ -124,7 +135,7 @@
     }
     emergencyMessage="";
     const attackedEnemy=currentEnemy,run=currentRun,hpBefore=run.hp;
-    const result=await oldAttack.apply(this,arguments);
+    const result=await original.call(this,multiplier,label,lifeDrainHeal);
     // Sleep is an incoming direct-damage reaction, not an offensive proc.
     // An ally taking damage, a missed/guard move, dodge or counter cannot earn it.
     const positive=Number(result)>0&&run.hp<hpBefore;
@@ -135,7 +146,7 @@
       await sleep(900);
     }
     return result;
-  };
+  }
 
   // The engine calls this right after every enemy attack, so it is where a
   // Renji kill can end the enemy turn cleanly.

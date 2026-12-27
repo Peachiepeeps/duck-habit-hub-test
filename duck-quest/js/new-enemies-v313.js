@@ -365,6 +365,7 @@
   };
 
   const previousPerformEnemyAttackV313=performEnemyAttack;
+  window.DuckieV313HasNormalMove=()=>!!(currentEnemy&&NORMAL_MOVES[currentEnemy.id]);
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
     let effectiveMultiplier=Number(multiplier)||1;
     if(v313BattleState.heroArmorBreakHits>0){
@@ -397,14 +398,14 @@
 
       const crit=move.critChance && Math.random()<Number(move.critChance);
       const moveMultiplier=(Number(move.multiplier)||1)*(crit?(Number(move.critMultiplier)||1.5):1);
-      const dealt=await previousPerformEnemyAttackV313(
-        effectiveMultiplier*moveMultiplier,
-        `${currentEnemy.name} used ${move.name}`,
-        lifeDrainHeal
-      );
+      const attackArgs=[effectiveMultiplier*moveMultiplier,`${currentEnemy.name} used ${move.name}`,lifeDrainHeal];
+      const resolve=window.DuckieMomokoEnemyMove?.resolveDirectAttack;
+      const dealt=resolve
+        ? await resolve.call(this,previousPerformEnemyAttackV313,...attackArgs)
+        : await previousPerformEnemyAttackV313(...attackArgs);
 
-      if(currentRun?.hp>0 && dealt>0){
-        if(crit){
+      if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.())){
+        if(crit&&dealt>0){
           setMessage(`${currentEnemy.name}'s ${move.name} landed a CRITICAL hit!`);
           await sleep(260);
         }
