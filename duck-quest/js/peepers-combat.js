@@ -228,7 +228,7 @@
   }
   window.DuckieBattleRewardAfterCommit=(fn,presentation)=>{if(afterCommit)afterCommit.push({fn,presentation});else fn();};
   // Bounded saved-victory journal: ordinary single-enemy Peep/Shiyu
-  // companion victories, beginning at Open. All phases share the authoritative save key.
+  // companion victories, from completed defeat through Open. All phases share the authoritative save key.
   // Explicit normal families from v313, spooky v354, shared v356 and extra v359
   // pools: no rare/gimmick families, even when a rare encounter uses type enemy.
   const ORDINARY_VICTORY_FAMILIES=new Set([
@@ -251,37 +251,84 @@
   let observedVictoryRaw=null;
   function diskState(){const raw=localStorage.getItem(HUB_SAVE_KEY);return {raw,data:JSON.parse(raw||"{}")};}
   function withoutVictory(data){const copy={...data};delete copy[VICTORY];return JSON.stringify(copy);}
+  const BOSS_VICTORY_FAMILIES=new Set([
+    "mushroom-cat","tree-squirrel","scarrie","vampire-squid","jellybun","bottle-fairy",
+    "gummy-shark","cream-fox","aries","cherub-duck","three-mice-trench-coat","stoplight-owl","lil-king",
+    "miss-wick","spider-maid","pumpkin-knight","pancake-ray"
+  ]);
   const beforeVictoryDefeat=enemyDefeated;
   enemyDefeated=async function(options={}){
     if(options.captured&&currentEnemy)currentEnemy.victoryCaptured=true;
-    return beforeVictoryDefeat.apply(this,arguments);
+    const finished=await beforeVictoryDefeat.apply(this,arguments);
+    if(finished===true&&pendingChest?.enemy){
+      try{checkpointDefeat(pendingChest);}
+      catch(error){console.warn("Could not save unopened victory; retry Open in this page",error);setMessage("Could not save this victory yet. Tap Open to retry.");}
+    }
+    return finished;
   };
-  function eligibleVictory(chest,run=currentRun){
-    return run?.mode==="normal" && Number.isInteger(run.index) &&
-      run.plan?.[run.index]?.type==="enemy" && run.plan[run.index].enemyId===chest?.enemy?.id &&
-      chest.kind==="normal" && chest.enemy._defeated===true && !chest.enemy.shiny &&
-      !chest.enemy.boss && !chest.enemy.victoryCaptured && !chest.doubleTrouble && !chest.revealMimic && !chest.eventType &&
-      !chest.mystery && !chest.specialAssistV385 && !chest.enemy.specialAssistV385 &&
-      ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id);
+  function ordinaryFoe(enemy){
+    return enemy?._defeated===true&&!enemy.shiny&&!enemy.victoryCaptured&&!enemy.specialAssistV385;
+  }
+  function eligibleVictory(chest,run=currentRun,hero=activeCharacterId){
+    if(run?.mode!=="normal"||!Number.isInteger(run.index)||!ordinaryFoe(chest?.enemy)||
+       chest.revealMimic||chest.eventType||chest.mystery||chest.specialAssistV385)return false;
+    const encounter=run.plan?.[run.index];
+    if(chest.kind==="normal")
+      return encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&!chest.enemy.boss&&!chest.doubleTrouble&&ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id);
+    // A fully defeated two-enemy ordinary encounter only, with slot identities
+    // matching the plan. A partial double battle never creates a victory receipt.
+    if(chest.kind==="double-trouble"&&chest.doubleTrouble&&encounter?.type==="double-enemy"){
+      const foes=chest.enemies;
+      return Array.isArray(foes)&&foes.length===2&&encounter.enemyIds?.length===2&&
+        foes.every(e=>ordinaryFoe(e)&&!e.boss&&ORDINARY_VICTORY_FAMILIES.has(e.id)&&[0,1].includes(e._doubleSlot)&&encounter.enemyIds[e._doubleSlot]===e.id)&&
+        new Set(foes.map(e=>e._doubleSlot)).size===2&&foes.some(e=>e._doubleSlot===chest.enemy._doubleSlot&&e.id===chest.enemy.id);
+    }
+    // Peep only for this bounded boss continuation; Shiyu may have a reunion
+    // scene before the final run result and needs a separate transaction.
+    return hero==="peep"&&run.index===3&&chest.kind==="boss"&&encounter?.type==="boss"&&
+      encounter.enemyId===chest.enemy.id&&chest.enemy.boss&&!chest.doubleTrouble&&BOSS_VICTORY_FAMILIES.has(chest.enemy.id);
   }
   function matchingVictory(chest){
     const j=hubSave[VICTORY];
     return j&&chest?.victoryId===j.id&&currentRun?.victoryRunId===j.runId?j:null;
   }
   window.DuckieVictoryBegin=chest=>{
+    const existing=matchingVictory(chest);
+    if(existing?.phase==="defeated"){
+      const {data}=diskState();
+      if(!(state().active||mushiActive())||JSON.stringify(data[VICTORY])!==JSON.stringify(existing)||withoutVictory(data)!==existing.base)
+        throw saveError(new Error("Saved defeat conflicts with newer save"));
+      return;
+    }
     if(!(state().active||mushiActive())||!eligibleVictory(chest)||typeof globalThis.crypto?.randomUUID!=="function"||
        (typeof befriendAttempted!=="undefined"&&befriendAttempted))return;
     const {data}=diskState();
     if(data[VICTORY]){
       if(data[VICTORY].id!==chest.victoryId)throw saveError(new Error("Another victory is pending"));
+      if(data[VICTORY].phase==="defeated"&&withoutVictory(data)!==data[VICTORY].base)
+        throw saveError(new Error("Saved defeat conflicts with newer save"));
       return;
     }
     currentRun.victoryRunId ||= crypto.randomUUID();
     chest.victoryId ||= currentRun.victoryRunId+":"+currentRun.index;
   };
+  function checkpointDefeat(chest){
+    window.DuckieVictoryBegin(chest);
+    if(!chest.victoryId)return;
+    const {data}=diskState();
+    if(data[VICTORY])return;
+    const j={version:1,phase:"defeated",id:chest.victoryId,runId:currentRun.victoryRunId,
+      hero:activeCharacterId,base:withoutVictory(data),run:clone(currentRun),chest:clone(chest)};
+    data[VICTORY]=j;
+    try{localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));}
+    catch(error){throw saveError(error);}
+    hubSave[VICTORY]=j;
+  }
   function prepareVictory(chest,tx){
     const {raw,data}=diskState();
-    if(raw!==tx.savedBefore||data[VICTORY])throw saveError(new Error("Save changed since reward selection"));
+    const previous=data[VICTORY];
+    if(raw!==tx.savedBefore||(previous&&(previous.phase!=="defeated"||previous.id!==chest.victoryId||previous.base!==withoutVictory(data)||JSON.stringify(previous)!==JSON.stringify(matchingVictory(chest)))))
+      throw saveError(new Error("Save changed since reward selection"));
     const base=withoutVictory(data),patch={};
     const a=tx.after.hub,b=tx.before.hub;
     // Only fields actually changed by the production reward chain are replayed.
@@ -321,6 +368,33 @@
     if(tx)finishCommit(tx,rewards);
     else{replace(rewards,j.output);renderMeta();showSavedMushiNotice(receipt);restorePending();}
   }
+  let stagedBossFinish=null;
+  window.DuckieVictoryFinishBoss=chest=>{
+    const j=matchingVictory(chest);
+    if(!j||j.phase!=="committed"||j.chest.kind!=="boss"||j.hero!=="peep"||j.run.index!==3)return false;
+    const {raw,data}=diskState();
+    if(raw!==observedVictoryRaw||data[VICTORY]?.id!==j.id)
+      throw saveError(new Error("Boss continuation conflicts with newer save"));
+    const before=snapshot(),realPersist=persistAll;
+    try{
+      if(stagedBossFinish?.id===j.id&&stagedBossFinish.raw===raw){
+        restore(stagedBossFinish.after);persistAll=()=>{};
+        renderMeta();renderResult(true);showScreen("result");
+      }else{
+        delete hubSave[VICTORY];
+        persistAll=()=>{};
+        nextEncounter();
+        if(!currentRun?.bossWon)throw Error("Expected completed Peep boss run");
+        stagedBossFinish={id:j.id,raw,after:snapshot()};
+      }
+      persistAll=realPersist;realPersist();
+    }catch(error){
+      persistAll=realPersist;restore(before);restoreVictory();
+      throw saveError(error);
+    }finally{persistAll=realPersist;}
+    pendingChest=null;observedVictoryRaw=null;stagedBossFinish=null;
+    return true;
+  };
   window.DuckieVictoryAcknowledge=chest=>{
     const j=matchingVictory(chest);
     if(!j)return;
@@ -335,16 +409,16 @@
   };
   window.DuckieBattleRewardRetryInput=()=>{
     const j=matchingVictory(pendingChest);
-    if(j)return clone(j.phase==="prepared"?j.input:j.output);
+    if(j&&j.phase!=="defeated")return clone(j.phase==="prepared"?j.input:j.output);
     const tx=pendingChest&&battleCommits.get(pendingChest);return tx&&!tx.committed?clone(tx.input):null;
   };
   window.DuckieBattleRewardCommitted=chest=>!!(matchingVictory(chest)?.phase==="committed"||chest&&battleCommits.get(chest)?.committed);
   function restoreVictory(){
     const {raw,data}=diskState(),j=data[VICTORY];
     if(!j||j.version!==1||j.hero!==activeCharacterId||!["peep","shiyu"].includes(j.hero)||
-       !["prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run)||
+       !["defeated","prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run,j.hero)||
        j.run?.victoryRunId!==j.runId||j.chest.victoryId!==j.id||j.id!==j.runId+":"+j.run.index)return;
-    if(j.phase==="prepared"&&withoutVictory(data)!==j.base){
+    if(j.phase!=="committed"&&withoutVictory(data)!==j.base){
       console.warn("Saved victory conflicts with newer save; not replayed.");return;
     }
     hubSave[VICTORY]=j;observedVictoryRaw=raw;
@@ -373,6 +447,7 @@
     if(!chest?.enemy||!currentRun||!rewards)return applyCompanionBattleRewards.apply(this,arguments);
     let tx=battleCommits.get(chest);
     const journal=matchingVictory(chest);
+    if(journal?.phase==="defeated")window.DuckieVictoryBegin(chest);
     if(journal?.phase==="committed"){replace(rewards,journal.output);return;}
     if(journal?.phase==="prepared"){commitVictory(journal,tx,rewards);return;}
     if(tx&&!tx.committed&&chest.victoryId){

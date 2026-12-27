@@ -118,7 +118,7 @@
     if(!pendingChest || ui.chestLayer.classList.contains('hidden')) return;
 
     if(pendingChest.opened){
-      try{window.DuckieVictoryAcknowledge?.(pendingChest);}
+      try{if(window.DuckieVictoryFinishBoss?.(pendingChest))return;window.DuckieVictoryAcknowledge?.(pendingChest);}
       catch(error){if(!error?.duckieBattleRewardRetry)throw error;setMessage("Could not save victory continuation. Please reopen Duck Quest or retry Continue.");return;}
       pendingChest=null;
       ui.openChest.disabled=true;
