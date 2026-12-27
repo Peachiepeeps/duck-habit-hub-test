@@ -107,9 +107,124 @@
     return m;
   }
   function button(parent,label,fn,cls=''){const b=document.createElement('button');b.type='button';b.className=`pixel-button ${cls}`.trim();b.textContent=label;b.addEventListener('click',fn);parent.querySelector('.gimmick-actions-v288')?.append(b);return b;}
-  function finish(message){
+  // Only a completed, explicitly selected direct reward in a normal stage is
+  // recoverable. No recreation of an unselected gimmick or a partial battle.
+  const DIRECT="duckQuestGimmickRewardV1";
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const replace=(target,data)=>{for(const key of Object.keys(target))delete target[key];Object.assign(target,clone(data));};
+  const readDirect=()=>JSON.parse(localStorage.getItem(HUB_SAVE_KEY)||"{}");
+  const directBase=data=>{const copy={...data};delete copy[DIRECT];return JSON.stringify(copy);};
+  let stagedDirect=null, observedDirect=null, directPresentation=null;
+  function directIdentity(kind,run=currentRun,hero=activeCharacterId){
+    return run?.mode==="normal"&&Number.isInteger(run.index)&&run.index>=0&&run.index<3&&
+      run.plan?.[run.index]?.type==="gimmick"&&run.plan[run.index].gimmick===kind&&run.victoryRunId&&
+      typeof hero==="string"?run.victoryRunId+":"+run.index+":"+kind+":"+hero:null;
+  }
+  function installDirect(data,run){
+    replace(hubSave,data);replace(questSave,data.duckQuest);hubSave.duckQuest=questSave;
+    if(run)replace(currentRun,run);
+    observedDirect=localStorage.getItem(HUB_SAVE_KEY);
+  }
+  function prepareDirect(receipt){
+    const data=readDirect();
+    if(data[DIRECT]||directBase(data)!==receipt.base)throw Error("Direct gimmick save changed before preparation");
+    data[DIRECT]=receipt;
+    localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));hubSave[DIRECT]=receipt;
+  }
+  function commitDirect(receipt){
+    const data=readDirect();
+    if(directBase(data)!==receipt.base||!same(data[DIRECT],receipt))throw Error("Direct gimmick reward conflicts with newer save");
+    for(const [key,change] of Object.entries(receipt.patch)){
+      if(change.remove)delete data[key];else data[key]=change.value;
+    }
+    data[DIRECT]={...receipt,phase:"committed"};
+    localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));installDirect(data,receipt.afterRun);
+    stagedDirect=null;return data[DIRECT];
+  }
+  function presentDirect(receipt,present){
+    if(present){present(receipt.outcome);return;}
+    finish(receipt.outcome.message,false);
+    if(receipt.outcome.friend)showHatchedFriendV352(receipt.outcome.friend);
+  }
+  function retryDirect(){
+    try{
+      const data=readDirect();let receipt=data[DIRECT];
+      if(!receipt){
+        if(!stagedDirect)throw Error("No recorded direct reward");
+        receipt=stagedDirect;prepareDirect(receipt);
+      }
+      if(receipt.phase==="prepared")receipt=commitDirect(receipt);
+      else if(receipt.phase!=="committed"||localStorage.getItem(HUB_SAVE_KEY)!==observedDirect)throw Error("Direct reward changed");
+      presentDirect(receipt,directPresentation);
+    }catch(error){directRetryUI(error);}
+  }
+  function directRetryUI(error){
+    console.warn("Could not save direct gimmick reward",error);actionLocked=true;
+    setMessage("Could not save this reward. Please retry.");
+    ui.postFloorActions?.classList.add("hidden");
+    const holder=ui.eventChoiceActions;holder.innerHTML="";holder.classList.remove("hidden");
+    const retry=document.createElement("button");retry.type="button";retry.className="pixel-button primary";retry.textContent="Retry reward";
+    retry.onclick=retryDirect;holder.append(retry);
+    // A failed pick may have detached its old pond; use result-only UI on retry.
+    directPresentation=null;
+  }
+  function selectDirect(kind,choice,select,present=null){
+    if(currentRun?.mode!=="normal"||currentRun.plan?.[currentRun.index]?.gimmick!==kind||typeof crypto?.randomUUID!=="function"){
+      const outcome=select();if(outcome){if(present)present(outcome);else {finish(outcome.message);if(outcome.friend)showHatchedFriendV352(outcome.friend);}}return;
+    }
+    currentRun.victoryRunId ||= crypto.randomUUID();
+    const id=directIdentity(kind);
+    if(!id){const outcome=select();if(outcome){if(present)present(outcome);else finish(outcome.message);}return;}
+    try{
+      const data=readDirect();
+      if(data[DIRECT]||data.duckQuestVictoryV1||stagedDirect)throw Error("A reward is already pending");
+      const base=directBase(data),before=clone(hubSave),quest=clone(questSave),run=clone(currentRun),realPersist=persistAll;
+      let prepared;
+      try{
+        persistAll=()=>{};
+        const outcome=select();
+        if(!outcome)return;
+        const patch={};
+        for(const key of new Set([...Object.keys(before),...Object.keys(hubSave)])){
+          if(key!==DIRECT&&!same(before[key],hubSave[key])){
+            if(!same(before[key],data[key]))throw Error("Direct gimmick reward fields changed");
+            patch[key]=Object.hasOwn(hubSave,key)?{value:clone(hubSave[key])}:{remove:true};
+          }
+        }
+        prepared={version:1,phase:"prepared",id,kind,hero:activeCharacterId,choice,base,patch,run,afterRun:clone(currentRun),outcome:clone(outcome)};
+      }finally{persistAll=realPersist;replace(hubSave,before);replace(questSave,quest);hubSave.duckQuest=questSave;replace(currentRun,run);}
+      stagedDirect=prepared;directPresentation=present;prepareDirect(prepared);const receipt=commitDirect(prepared);
+      presentDirect(receipt,present);
+    }catch(error){directRetryUI(error);}
+  }
+  function restoreDirect(){
+    const data=readDirect(),receipt=data[DIRECT];
+    if(data.duckQuestVictoryV1||!receipt||receipt.version!==1||receipt.hero!==activeCharacterId||receipt.id!==directIdentity(receipt.kind,receipt.run,receipt.hero)||
+       !["prepared","committed"].includes(receipt.phase))return;
+    if(receipt.phase==="prepared"&&directBase(data)!==receipt.base){console.warn("Saved direct gimmick reward conflicts with newer save");return;}
+    currentRun=clone(receipt.phase==="prepared"?receipt.run:receipt.afterRun);
+    selectedArea=currentRun.area;selectedRank=currentRun.rank;
+    showScreen("battle");prep(currentRun.plan[currentRun.index]);
+    observedDirect=localStorage.getItem(HUB_SAVE_KEY);
+    directPresentation=null;
+    retryDirect();
+  }
+  const directNext=nextEncounter;
+  nextEncounter=function(){
+    const data=readDirect(),receipt=data[DIRECT];
+    if(receipt&&receipt.id===directIdentity(receipt.kind)){
+      try{
+        if(receipt.phase!=="committed"||localStorage.getItem(HUB_SAVE_KEY)!==observedDirect)throw Error("Direct reward acknowledgment conflicts with newer save");
+        delete data[DIRECT];localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));installDirect(data);
+      }catch(error){console.warn("Could not acknowledge direct gimmick reward",error);setMessage("Could not save Continue. Please retry.");return;}
+    }
+    return directNext.apply(this,arguments);
+  };
+
+  function finish(message,save=true){
     clearScene();ui.chestLayer?.classList.add('hidden');ui.openChest?.classList.add('hidden');ui.enemyCombatant?.classList.add('hidden');ui.enemyCombatant2?.classList.add('hidden');ui.buddyCombatant?.classList.add('hidden');ui.commandGrid?.classList.add('hidden');setMessage(message);
-    if(currentRun?.mode==='endless')markEndlessFloorComplete();ui.continueButton.textContent=currentRun?.mode==='endless'?"Next Floor":"Continue";ui.postFloorActions?.classList.remove('hidden');ui.leaveEndlessButton?.classList.toggle('hidden',currentRun?.mode!=='endless');try{setPostFloorLayout(true);}catch{}actionLocked=false;activeBattle=null;persistAll();try{renderMeta();renderBuddyHomeCount();refreshFeatureBadges();}catch{}
+    if(currentRun?.mode==='endless')markEndlessFloorComplete();ui.continueButton.textContent=currentRun?.mode==='endless'?"Next Floor":"Continue";ui.postFloorActions?.classList.remove('hidden');ui.leaveEndlessButton?.classList.toggle('hidden',currentRun?.mode!=='endless');try{setPostFloorLayout(true);}catch{}actionLocked=false;activeBattle=null;if(save)persistAll();try{renderMeta();renderBuddyHomeCount();refreshFeatureBadges();}catch{}
   }
   function beginBattle(enemyId,variantId,forceShiny,kind){
     document.querySelector('#eggFriendRevealV352')?.remove();
@@ -135,23 +250,23 @@
   function rottenEgg(){
     ui.chestCaption.textContent='A strange egg is sitting here...';ui.chestSprite.src='assets/eggs/Common-egg.png';ui.chestSprite.classList.remove('gimmick-art-v288');ui.chestSprite.classList.add('gimmick-egg-art-v288');
     setMessage('There is an egg sitting all by itself. It feels... a little suspicious.');const m=menu('A Strange Egg','Do you want to incubate it right now, or leave it alone and take a regular egg with you?');
-    button(m,'Incubate it!',async()=>{m.querySelectorAll('button').forEach(b=>b.disabled=true);const r=Math.random();if(r<.50-(window.DuckiePeepersMimic?.full()||0)){const got=grantFriendlyBuddy();finish(got?`The egg hatched instantly! ${got.entry.name} emerged, and a Lil Pon befriended them!`:'The egg gave a little wiggle... but nothing happened.');if(got)showHatchedFriendV352(got);return;}if(r<.94){const variant=Math.random()<.20?'rare':'base';beginBattle('rotten-egg',variant,false,'rotten-egg');return;}if(r<.97){addInventory('shiny-egg',1);finish('The egg glowed brilliantly... You found a Shiny Egg! ✨ It will hatch a guaranteed random Shiny Buddy after 24 hours.');return;}beginBattle('rotten-egg','base',true,'rotten-egg');});
-    button(m,'Leave it!',()=>{addInventory('common-egg',1);finish('You decide not to risk it. A Common Egg was safely added to your inventory.');});
+    button(m,'Incubate it!',async()=>{m.querySelectorAll('button').forEach(b=>b.disabled=true);const r=Math.random();if(r<.50-(window.DuckiePeepersMimic?.full()||0)){selectDirect('rotten-egg','incubate-friendly',()=>{const got=grantFriendlyBuddy();return {message:got?`The egg hatched instantly! ${got.entry.name} emerged, and a Lil Pon befriended them!`:'The egg gave a little wiggle... but nothing happened.',friend:got||null};});return;}if(r<.94){const variant=Math.random()<.20?'rare':'base';beginBattle('rotten-egg',variant,false,'rotten-egg');return;}if(r<.97){selectDirect('rotten-egg','incubate-shiny-item',()=>{addInventory('shiny-egg',1);return {message:'The egg glowed brilliantly... You found a Shiny Egg! ✨ It will hatch a guaranteed random Shiny Buddy after 24 hours.'};});return;}beginBattle('rotten-egg','base',true,'rotten-egg');});
+    button(m,'Leave it!',()=>selectDirect('rotten-egg','leave',()=>{addInventory('common-egg',1);return {message:'You decide not to risk it. A Common Egg was safely added to your inventory.'};}));
   }
   function luckyCat(){
     const shiny=Math.random()<currentShinyRate(),variant=shiny?'shiny':pick(NORMAL_VARIANTS['lucky-cat']);const path=shiny?'shiny':variant;animateScene([`assets/gimmicks/lucky-cat/${path}/idle-1.png`,`assets/gimmicks/lucky-cat/${path}/idle-2.png`]);ui.chestCaption.textContent=shiny?'Shiny Lucky Cat ✨':'Lucky Cat';setMessage('A Lucky Cat blocks the way and jingles a coin at you.');const m=menu(shiny?'A Shiny Lucky Cat!':'Lucky Cat','Battle it for a random coin reward, try to befriend it in battle, or hand over 10 Pink Coins for a luck gamble.');
     button(m,'Battle!',()=>beginBattle('lucky-cat',shiny?'base':variant,shiny,'lucky-cat'));
-    const gamble=button(m,'Give 10 Coins',()=>{if((Number(hubSave.coins)||0)<10)return;hubSave.coins-=10;const r=Math.random(),won=r<.55?10:r<.85?50:r<.99?100:1000;addCoins(won);const card=maybeGrantCard('lucky-cat',shiny?'r-gimmick-lucky-cat-shiny':`u-gimmick-lucky-cat-${variant}`);finish(`Lucky Cat accepts your coins... and gives you ${won.toLocaleString()} Pink Coins!${won===1000?' JACKPOT!! ✨':''}${cardText(card)}`);});gamble.disabled=(Number(hubSave.coins)||0)<10;
+    const gamble=button(m,'Give 10 Coins',()=>{if((Number(hubSave.coins)||0)<10)return;selectDirect('lucky-cat','gamble',()=>{hubSave.coins-=10;const r=Math.random(),won=r<.55?10:r<.85?50:r<.99?100:1000;addCoins(won);const card=maybeGrantCard('lucky-cat',shiny?'r-gimmick-lucky-cat-shiny':`u-gimmick-lucky-cat-${variant}`);return {message:`Lucky Cat accepts your coins... and gives you ${won.toLocaleString()} Pink Coins!${won===1000?' JACKPOT!! ✨':''}${cardText(card)}`};});});gamble.disabled=(Number(hubSave.coins)||0)<10;
     button(m,'Leave',()=>finish('Lucky Cat waves its paw as you continue on.'));
   }
   function foodCardChance(food){const p=Number(food?.price)||50;return p>=125?.20:p>=75?.10:.05;}
   function ghostGirl(){
     animateScene(['assets/gimmicks/ghost-girl/idle-1.png','assets/gimmicks/ghost-girl/idle-2.png']);ui.chestCaption.textContent='Hungry Ghost Girl';setMessage('A hungry Ghost Girl drifts closer and stares at your snacks...');const m=menu('Ghost Girl','She looks hungry. Choose any Food item from your inventory to share with her. Better treats have a better chance of earning her Rare card.');const owned=FOODS.filter(f=>qty(f.id)>0);const a=m.querySelector('.gimmick-actions-v288');
-    if(!owned.length){const note=document.createElement('small');note.className='gimmick-empty-v288';note.textContent='You do not have any food right now.';a.append(note);}else{const grid=document.createElement('div');grid.className='gimmick-item-grid-v288';owned.forEach(food=>{const b=document.createElement('button');b.type='button';b.className='gimmick-item-v288';b.innerHTML=`<img src="${food.image}" alt=""><span>${food.name}</span><small>×${qty(food.id)}</small>`;b.addEventListener('click',()=>{if(!removeInventory(food.id,1))return;const reward=pick(FOODS);addInventory(reward.id,1);ui.chestSprite.src='assets/gimmicks/ghost-girl/happy.png';const card=maybeGrantCard('ghost-girl','r-gimmick-ghost-girl',foodCardChance(food));finish(`Ghost Girl happily eats the ${food.name}! She gives you ${reward.name} in return.${cardText(card)}`);});grid.append(b);});a.append(grid);}
+    if(!owned.length){const note=document.createElement('small');note.className='gimmick-empty-v288';note.textContent='You do not have any food right now.';a.append(note);}else{const grid=document.createElement('div');grid.className='gimmick-item-grid-v288';owned.forEach(food=>{const b=document.createElement('button');b.type='button';b.className='gimmick-item-v288';b.innerHTML=`<img src="${food.image}" alt=""><span>${food.name}</span><small>×${qty(food.id)}</small>`;b.addEventListener('click',()=>{if(qty(food.id)<1)return;selectDirect('ghost-girl','food:'+food.id,()=>{if(!removeInventory(food.id,1))return;const reward=pick(FOODS);addInventory(reward.id,1);ui.chestSprite.src='assets/gimmicks/ghost-girl/happy.png';const card=maybeGrantCard('ghost-girl','r-gimmick-ghost-girl',foodCardChance(food));return {message:`Ghost Girl happily eats the ${food.name}! She gives you ${reward.name} in return.${cardText(card)}`};});});grid.append(b);});a.append(grid);}
     button(m,'Leave',()=>finish('Ghost Girl gives a tiny wave as you continue.'));
   }
   function pippa(){
-    animateScene(['assets/gimmicks/pippa/idle-1.png','assets/gimmicks/pippa/idle-2.png']);ui.chestCaption.textContent='Pippa';const name=CHAR_NAMES[activeCharacterId]||heroDisplayName();setMessage(`Pippa rushes over with a letter addressed to ${name}!`);const m=menu('Special Delivery! ',`Pippa has brought ${name} a Love Letter. Give it to ${name} back at the Hub for +50 Happiness.`);button(m,'Accept Letter',()=>{addInventory(`love-letter-${activeCharacterId}`,1);ui.chestSprite.src='assets/gimmicks/pippa/delivered.png';const card=maybeGrantCard('pippa','r-gimmick-pippa');finish(`Pippa delivered ${name}'s Love Letter! 💌${cardText(card)}`);},'primary');button(m,'Leave',()=>finish('Pippa keeps the letter safe for another time.'));
+    animateScene(['assets/gimmicks/pippa/idle-1.png','assets/gimmicks/pippa/idle-2.png']);ui.chestCaption.textContent='Pippa';const name=CHAR_NAMES[activeCharacterId]||heroDisplayName();setMessage(`Pippa rushes over with a letter addressed to ${name}!`);const m=menu('Special Delivery! ',`Pippa has brought ${name} a Love Letter. Give it to ${name} back at the Hub for +50 Happiness.`);button(m,'Accept Letter',()=>selectDirect('pippa','accept',()=>{addInventory(`love-letter-${activeCharacterId}`,1);ui.chestSprite.src='assets/gimmicks/pippa/delivered.png';const card=maybeGrantCard('pippa','r-gimmick-pippa');return {message:`Pippa delivered ${name}'s Love Letter! 💌${cardText(card)}`};}),'primary');button(m,'Leave',()=>finish('Pippa keeps the letter safe for another time.'));
   }
   function ordinaryRecolorForms(enemyId){return BUDDY_CATALOG.filter(e=>e.enemyId===enemyId&&!e.shiny&&!SPECIAL_BUDDY_IDS.has(e.enemyId));}
   function boxEntries(){return Array.isArray(hubSave.buddyBoxV265?.entries)?hubSave.buddyBoxV265.entries:[];}
@@ -166,7 +281,7 @@
     persistAll();return true;
   }
   function artistInspiration(m){
-    m.querySelector('p').textContent='Give Artist Friend one regular item from the Hub Shop Supplies category for inspiration. Dash Carts are not accepted. They will give you 3 random Paints!';const owned=SUPPLIES.filter(s=>!String(s.id).startsWith('dash-cart-')&&qty(s.id)>0);const a=m.querySelector('.gimmick-actions-v288');a.innerHTML='';if(!owned.length){const n=document.createElement('small');n.className='gimmick-empty-v288';n.textContent='You do not have any Supplies right now.';a.append(n);}else{const grid=document.createElement('div');grid.className='gimmick-item-grid-v288';owned.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='gimmick-item-v288';b.innerHTML=`<img src="${s.image}" alt=""><span>${s.name}</span><small>×${qty(s.id)}</small>`;b.addEventListener('click',()=>{if(!removeInventory(s.id,1))return;const rewards=[pick(PAINTS),pick(PAINTS),pick(PAINTS)];rewards.forEach(p=>addInventory(p.id,1));ui.chestSprite.src='assets/gimmicks/artist-friend/happy.png';const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');finish(`Artist Friend is inspired! You received ${rewards.map(x=>x.name).join(', ')}.${cardText(card)}`);});grid.append(b);});a.append(grid);}const leave=document.createElement('button');leave.type='button';leave.className='pixel-button';leave.textContent='Leave';leave.addEventListener('click',()=>finish('Artist Friend waves goodbye, still thinking about colors.'));a.append(leave);
+    m.querySelector('p').textContent='Give Artist Friend one regular item from the Hub Shop Supplies category for inspiration. Dash Carts are not accepted. They will give you 3 random Paints!';const owned=SUPPLIES.filter(s=>!String(s.id).startsWith('dash-cart-')&&qty(s.id)>0);const a=m.querySelector('.gimmick-actions-v288');a.innerHTML='';if(!owned.length){const n=document.createElement('small');n.className='gimmick-empty-v288';n.textContent='You do not have any Supplies right now.';a.append(n);}else{const grid=document.createElement('div');grid.className='gimmick-item-grid-v288';owned.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='gimmick-item-v288';b.innerHTML=`<img src="${s.image}" alt=""><span>${s.name}</span><small>×${qty(s.id)}</small>`;b.addEventListener('click',()=>{if(qty(s.id)<1)return;selectDirect('artist-friend','supply:'+s.id,()=>{if(!removeInventory(s.id,1))return;const rewards=[pick(PAINTS),pick(PAINTS),pick(PAINTS)];rewards.forEach(p=>addInventory(p.id,1));ui.chestSprite.src='assets/gimmicks/artist-friend/happy.png';const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');return {message:`Artist Friend is inspired! You received ${rewards.map(x=>x.name).join(', ')}.${cardText(card)}`};});});grid.append(b);});a.append(grid);}const leave=document.createElement('button');leave.type='button';leave.className='pixel-button';leave.textContent='Leave';leave.addEventListener('click',()=>finish('Artist Friend waves goodbye, still thinking about colors.'));a.append(leave);
   }
   function artistRecolor(m){
     m.querySelector('p').textContent='Artist Friend can recolor one ordinary enemy or boss Buddy. Shinies and special Buddies are never eligible.';
@@ -219,13 +334,12 @@
           coin.disabled=(Number(hubSave.coins)||0)<75;
           coin.addEventListener('click',()=>{
             if((Number(hubSave.coins)||0)<75)return;
-            hubSave.coins-=75;
-            if(!recolorInstance(entry,target)){
-              hubSave.coins+=75;
-              return;
-            }
-            const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');
-            finish(`Artist Friend recolored your Buddy into ${target.name}!${cardText(card)}`);
+            selectDirect('artist-friend','recolor-coins:'+entry.id+':'+target.key,()=>{
+              hubSave.coins-=75;
+              if(!recolorInstance(entry,target)){hubSave.coins+=75;return;}
+              const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');
+              return {message:`Artist Friend recolored your Buddy into ${target.name}!${cardText(card)}`};
+            });
           });
           actions.append(coin);
 
@@ -237,13 +351,13 @@
             pb.textContent=`Use ${paint.name} (×${qty(paint.id)})`;
             pb.disabled=qty(paint.id)<1;
             pb.addEventListener('click',()=>{
-              if(!removeInventory(paint.id,1))return;
-              if(!recolorInstance(entry,target)){
-                addInventory(paint.id,1);
-                return;
-              }
-              const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');
-              finish(`Artist Friend used ${paint.name} to recolor your Buddy into ${target.name}!${cardText(card)}`);
+              if(qty(paint.id)<1)return;
+              selectDirect('artist-friend','recolor-paint:'+entry.id+':'+target.key,()=>{
+                if(!removeInventory(paint.id,1))return;
+                if(!recolorInstance(entry,target)){addInventory(paint.id,1);return;}
+                const card=maybeGrantCard('artist-friend','r-gimmick-artist-friend');
+                return {message:`Artist Friend used ${paint.name} to recolor your Buddy into ${target.name}!${cardText(card)}`};
+              });
             });
             actions.append(pb);
           }else{
@@ -326,7 +440,7 @@
       const img=document.createElement('img');img.src=src;img.alt=i===golden?'Golden duck':'Floating duck';b.append(img);
       b.addEventListener('click',()=>{
         if(picked)return;picked=true;pond.querySelectorAll('button').forEach(x=>x.disabled=true);
-        let reward='';
+        selectDirect('quackers','pick:'+i,()=>{let reward='';
         if(i===golden){
           const owned=Math.max(0,Number(TC?.ensureState?.(hubSave)?.owned?.['r-gimmick-quackers']||0));
           addCoins(150);
@@ -343,10 +457,11 @@
           const card=maybeGrantCard('quackers','r-gimmick-quackers');
           if(card) reward+=cardText(card);
         }
-        summary.textContent=`✨ ${reward}!`;
+        return {message:`Quackers: A lucky duck indeed! You won ${reward}!`,reward};
+        },outcome=>{const reward=outcome.reward;summary.textContent=`✨ ${reward}!`;
         const next=document.createElement('button');next.type='button';next.className='pixel-button primary';next.textContent='Continue';
-        next.addEventListener('click',()=>finish(`Quackers: A lucky duck indeed! You won ${reward}!`),{once:true});
-        controls.append(next);persistAll();
+        next.addEventListener('click',()=>finish(outcome.message,false),{once:true});
+        controls.append(next);if(!hubSave[DIRECT])persistAll();});
       },{once:true});pond.append(b);
     });
     controls.append(pond,summary);
@@ -370,11 +485,12 @@
   if(typeof updateEncounterHeader==='function'){const old=updateEncounterHeader;updateEncounterHeader=function(encounter=currentEncounterData()){old.apply(this,arguments);if(encounter?.type==='gimmick')ui.encounterLabel.textContent+=' · SPECIAL ENCOUNTER';};}
   if(typeof startEncounter==='function'){const old=startEncounter;startEncounter=function(){const encounter=currentRun?.mode==='endless'?currentRun?.endlessEncounter:currentRun?.plan?.[currentRun?.index||0];if(encounter?.type==='gimmick'){show(encounter);return;}return old.apply(this,arguments);};}
   if(typeof enemyDefeated==='function'){
-    const old=enemyDefeated;enemyDefeated=async function(options={}){if(!activeBattle||!currentEnemy||currentEnemy.id!==activeBattle.enemyId)return old.apply(this,arguments);const defeated=currentEnemy;clearInterval(idleTimer);const refs=enemyUiFor(defeated);defeated._defeated=true;defeated.hpNow=0;refs.combatant?.classList.add('hidden');ui.commandGrid?.classList.add('hidden');try{closeCommandWindow();}catch{}setMessage(options.captured?`${defeated.name}${defeated.shiny?' ✨':''} was befriended!`:`${defeated.name}${defeated.shiny?' ✨':''} was defeated!`);await sleep(options.captured?320:420);let msg='';const cardId=cardForBattle(defeated),family=activeBattle.kind;let card=null;
+    const old=enemyDefeated;enemyDefeated=async function(options={}){if(!activeBattle||!currentEnemy||currentEnemy.id!==activeBattle.enemyId)return old.apply(this,arguments);const defeated=currentEnemy;clearInterval(idleTimer);const refs=enemyUiFor(defeated);defeated._defeated=true;defeated.hpNow=0;refs.combatant?.classList.add('hidden');ui.commandGrid?.classList.add('hidden');try{closeCommandWindow();}catch{}setMessage(options.captured?`${defeated.name}${defeated.shiny?' ✨':''} was befriended!`:`${defeated.name}${defeated.shiny?' ✨':''} was defeated!`);await sleep(options.captured?320:420);const kind=activeBattle.kind;const award=()=>{let msg='';const cardId=cardForBattle(defeated),family=kind;let card=null;
       if(activeBattle.kind==='lucky-cat'){const coins=addCoins(randInt(20,80));card=maybeGrantCard('lucky-cat',cardId);msg=`Lucky Cat leaves you ${coins} Pink Coins.${cardText(card)}`;}
       else if(activeBattle.kind==='rotten-egg'){const eggId=defeated.shiny?'shiny-egg':String(defeated.gimmickVariant||'base')==='rare'?'rare-egg':'common-egg';addInventory(eggId,1);card=maybeGrantCard('rotten-egg',cardId);msg=`${defeated.name} settles down and leaves you a ${eggId==='shiny-egg'?'Shiny':eggId==='rare-egg'?'Rare':'Common'} Egg.${eggId==='shiny-egg'?' It will hatch a guaranteed Shiny Buddy in 24 hours! ✨':''}${cardText(card)}`;}
       else if(activeBattle.kind==='angy-duck'){card=maybeGrantCard('angy-duck',cardId);if(options.captured){msg=`Angy Duck calms down and joins your Buddy Box!${cardText(card)}`;}else{let pool=[...REGULAR_DUCKS];if(defeated.shiny){const unlockedSpecial=(hubSave.unlockedDucks||[]).filter(id=>SPECIAL_DUCK_IDS.has(id));pool=pool.concat(unlockedSpecial.map(id=>[id,SPECIAL_DUCK_NAMES[id]||id.replaceAll('-',' ')]));}const duck=pick(pool);addDuck(duck[0]);msg=`Angy Duck finally calms down and gives you ${duck[1]}! 🦆${cardText(card)}`;}}
-      finish(msg);return true;};
+      return {message:msg};};if(options.captured){finish(award().message);}else selectDirect(kind,'defeat:'+defeated.id+':'+(defeated.shiny?'shiny':defeated.gimmickVariant||'base'),award);return true;};
   }
+  setTimeout(restoreDirect,0);
   window.DUCKIE_GIMMICK_ENCOUNTERS_V288=VERSION;
 })();
