@@ -146,6 +146,68 @@ with sync_playwright() as p:
  page.reload(wait_until='domcontentloaded')
  check('acknowledged victory does not restore again',page.evaluate("()=>!pendingChest") and read()['coins']==commit['coins'])
 
+ # Actual non-shiny single-enemy victory receipts for every normal family in
+ # the six area pools, including v313/v354/v356/v359 additions.
+ quest('peep')
+ family_results=page.evaluate("""async k=>{const pools={meadow:['bee','cat-slime','flower','acorn-mouse','catterpillar','feathertail','strawbunny'],ocean:['cool-seagull','sea-turtle','seaunicorn','sea-star','catfish','puffer','shrimpie'],candy:['apple-baby','gummy-worm','pudding-pig','gingerlolly','candycane-deer','licorunt','pretzette','pudding-snatcher','jellybeanie'],cloud:['star-mouse','puff-fairy','asterfox','horse','tulipa','snoud','star-glider','cloud-bunny','lunar-moth','whispurr'],city:['chonk','skater-squirrel','bearista','cool-dee','traffic-cone-witch','trashcat'],spooky:['pumpkitty','vampire-bat','webby','voodoo-dollie','dizzy-mushie','nurse-boo-boo','flame-spirit']};
+ const rng=Math.random,out=[];try{Math.random=()=>.99;
+ for(const [area,ids] of Object.entries(pools))for(const id of ids){
+  currentRun.area=area;currentRun.index=0;currentRun.rank=1;currentRun.victoryRunId=crypto.randomUUID();currentRun.plan[0]={type:'enemy',enemyId:id};
+  const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.flags.selection={boost:'attack',runId:fx.runId,cycle:fx.cycle};
+  resetDoubleBattleUi();startEnemy(id,{suppressIntro:true,v313Variant:'base',sharedVariant:'base',extraVariant:'base'});await enemyDefeated();persistAll();
+  const before=hubSave.coins;await openPendingChest();const d=JSON.parse(localStorage.getItem(k)),j=d.duckQuestVictoryV1;
+  if(j?.phase!=='committed'||j.chest.enemy.id!==id||!pendingChest?.opened||d.coins<before)throw Error('ordinary family receipt '+area+'/'+id+' '+JSON.stringify({phase:j?.phase,chest:pendingChest?.kind,enemy:pendingChest?.enemy?.id,shiny:pendingChest?.enemy?.shiny}));
+  window.DuckieVictoryAcknowledge(pendingChest);
+  if(JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1)throw Error('receipt not cleared '+id);
+  out.push(id);
+ }
+ return out;}finally{Math.random=rng}}""",SAVE)
+ print('Ordinary family receipts:',family_results,flush=True)
+ check('all 46 ordinary families commit and clear real Open receipts',len(family_results)==46 and len(set(family_results))==46)
+
+ # Recover selected Mushi share (recipient, failed roll, no-recipient overflow)
+ # and both successful Jackpot flavors. Fault the award write after preparation.
+ for hero,mode,enemy in [('shiyu','share','puffer'),('shiyu','miss','licorunt'),('shiyu','overflow','trashcat'),('peep','coin','pumpkitty'),('peep','exp','star-glider')]:
+  quest(hero)
+  initial=page.evaluate("""async ([k,hero,mode,enemy])=>{const oldRng=Math.random,oldSet=Storage.prototype.setItem;let attempts=0;
+   try{Math.random=()=>.99;currentRun.plan[currentRun.index]={type:'enemy',enemyId:enemy};resetDoubleBattleUi();startEnemy(enemy,{suppressIntro:true,v313Variant:'base',sharedVariant:'base',extraVariant:'base'});await enemyDefeated();
+   for(const id of availableQuestCharacters()){questSave[id].level=MAX_LEVEL;questSave[id].exp=0;}
+   if(mode==='share'||mode==='miss'){questSave.shiyu.level=1;questSave.momoko.level=1;}
+   if(mode==='exp')questSave.momoko.level=MAX_LEVEL-2;
+   if(hero==='shiyu'){hubSave.companions.items.mushi.placement='placed';}
+   else{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.flags.selection={boost:mode,runId:fx.runId,cycle:fx.cycle};}
+   persistAll();const before=JSON.parse(localStorage.getItem(k));Math.random=()=>mode==='miss'?.99:0;
+   Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===2)throw Error('TEST award fault');return oldSet.call(this,key,v)};
+   await openPendingChest();const d=JSON.parse(localStorage.getItem(k)),j=d.duckQuestVictoryV1;
+   const outcome=hero==='shiyu'?j?.patch?.companions?.value?.items?.mushi?.flags?.lastBattleReward:j?.patch?.companions?.value?.items?.peepers?.flags?.jackpot;
+   return {attempts,phase:j?.phase,id:j?.id,input:j?.input,output:j?.output,outcome,notice:j?.mushiNotice,patch:j?.patch,beforeCoins:before.coins,coins:d.coins,unopened:!pendingChest.opened,popup:!!document.getElementById('peepers-jackpot'),note:!!document.getElementById('companionNote')};
+   }finally{Math.random=oldRng;Storage.prototype.setItem=oldSet}}""",[SAVE,hero,mode,enemy])
+  print('Prepared',mode,{k:v for k,v in initial.items() if k not in ('patch','input','output')},flush=True)
+  check(mode+' original outcome is prepared before award, no phantom payout or notification',initial['phase']=='prepared' and initial['attempts']==2 and initial['coins']==initial['beforeCoins'] and initial['unopened'] and not initial['popup'] and not initial['note'])
+  outcome=initial['outcome']
+  if mode=='share':check('Mushi original recipient and positive EXP selected',outcome['success'] and outcome['recipient']=='momoko' and outcome['exp']>0 and len(initial['notice'])==1)
+  if mode=='miss':check('Mushi failed share records no notice',not outcome['success'] and initial['notice']==[])
+  if mode=='overflow':check('Mushi capped no-recipient share records exact coin overflow',outcome['success'] and outcome['shiyuCappedBefore'] and outcome['coins']==outcome['boostedExp'] and len(initial['notice'])==1)
+  if mode=='coin':check('successful Coin Jackpot original payout',outcome['success'] and outcome['coins']==250000)
+  if mode=='exp':check('successful EXP Jackpot original two levels plus overflow',outcome['success'] and outcome['grants'][0]['id']=='momoko' and outcome['grants'][0]['gained']==2 and outcome['overflowCoins']==240000)
+  page.reload(wait_until='domcontentloaded')
+  check(mode+' prepared chest restores original input and encounter',page.evaluate("""()=>({id:pendingChest?.victoryId,input:window.DuckieBattleRewardRetryInput()})""")=={'id':initial['id'],'input':initial['input']})
+  committed=page.evaluate("""async ([k,mode])=>{const r=Math.random,g=generateRewards;let generation=0;try{Math.random=()=>mode==='miss'?0:.99;generateRewards=()=>{generation++;throw Error('TEST reroll')};await openPendingChest();const d=JSON.parse(localStorage.getItem(k)),j=d.duckQuestVictoryV1;return {generation,phase:j?.phase,output:j?.output,notice:j?.mushiNotice,opened:!!pendingChest?.opened,popup:!!document.getElementById('peepers-jackpot'),note:document.getElementById('companionNote')?.textContent||'',coins:d.coins}}finally{Math.random=r;generateRewards=g}}""",[SAVE,mode])
+  d=read()
+  check(mode+' reload commits exactly original selected outcome and changed reward fields',committed['generation']==0 and committed['phase']=='committed' and committed['output']==initial['output'] and committed['notice']==initial['notice'] and committed['opened'] and all((key not in d if change.get('remove') else d.get(key)==change['value']) for key,change in initial['patch'].items()))
+  check(mode+' restored presentation matches saved result',committed['popup']==(hero=='peep') and all(line in committed['note'] for line in initial['notice']) and bool(committed['note'])==bool(initial['notice']))
+  page.reload(wait_until='domcontentloaded')
+  check(mode+' committed reload preserves award and restores presentation',read()['coins']==committed['coins'] and page.evaluate("()=>!!pendingChest?.opened") and page.locator('#peepers-jackpot').count()==(1 if hero=='peep' else 0) and all(line in page.locator('#companionNote').inner_text() for line in initial['notice']))
+  if hero=='peep':
+   page.locator('#peepers-jackpot').get_by_role('button',name='Next',exact=True).evaluate('(e)=>e.click()')
+   check(mode+' Jackpot Next dismisses only popup, leaves original chest',page.locator('#peepers-jackpot').count()==0 and page.evaluate("()=>!!pendingChest?.opened") and read()['coins']==committed['coins'])
+   page.reload(wait_until='domcontentloaded')
+   check(mode+' acknowledged popup never resurfaces',page.locator('#peepers-jackpot').count()==0 and read()['coins']==committed['coins'])
+  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+  check(mode+' Continue acknowledges only once','duckQuestVictoryV1' not in read() and read()['coins']==committed['coins'])
+  page.reload(wait_until='domcontentloaded')
+  check(mode+' acknowledged chest no longer restores',page.evaluate("()=>!pendingChest") and read()['coins']==committed['coins'])
+
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();persistAll();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}

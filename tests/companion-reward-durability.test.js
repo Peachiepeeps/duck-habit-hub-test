@@ -219,3 +219,26 @@ test('Peepers v313 Puffer Guard cannot be dodged; selected direct attack can',as
  f.roll(0,0);await c.performEnemyAttack();assert.equal(c.currentEnemy.variantGuardHitsRemaining,1);assert.equal(c.currentRun.hp,42);assert.equal(f.calls(),1);
  c.currentEnemy.variantGuardHitsRemaining=0;f.roll(.99,0);await c.performEnemyAttack();assert.equal(c.currentRun.hp,42);assert.equal(f.calls(),2);
 });
+
+
+test('Mushi prepared journal retains exact selected share and notification without duplicate',()=>{
+ const f=fixture('shiyu'),{c}=f;boundedVictory(f);f.roll(0,0);f.failAt(2);
+ assert.throws(()=>c.applyRewards(f.reward()),/save failed/);
+ const j=f.save().duckQuestVictoryV1;assert.equal(j.phase,'prepared');assert.deepEqual(j.mushiNotice,['peep gained +6 EXP!']);assert.equal(f.save().duckQuest.peep.exp,0);assert.equal(c.notes.length,0);
+ f.failAt(0);f.roll(.99);c.applyRewards(f.reward());assert.equal(f.calls(),0);assert.equal(f.save().duckQuest.peep.exp,6);
+ assert.deepEqual(f.save().duckQuestVictoryV1.mushiNotice,j.mushiNotice);assert.equal(c.notes.length,1);
+ c.applyRewards(f.reward());assert.equal(f.save().duckQuest.peep.exp,6);assert.equal(c.notes.length,1);
+});
+test('Mushi failed share stores an empty notification even following an earlier success',()=>{
+ const f=fixture('shiyu'),{c}=f;boundedVictory(f);c.hubSave.companions.items.mushi.flags.lastBattleReward={success:true,recipient:'peep',exp:7,coins:0};f.roll(.99);
+ c.applyRewards(f.reward());assert.equal(f.save().companions.items.mushi.flags.lastBattleReward.success,false);assert.deepEqual(f.save().duckQuestVictoryV1.mushiNotice,[]);assert.equal(c.notes.length,0);
+});
+test('normal family eligibility extends but protected enemy/encounter types remain excluded',()=>{
+ const f=fixture('peep'),{c}=f;boundedVictory(f);
+ for(const id of ['puffer','licorunt','star-glider','trashcat','pumpkitty','flame-spirit','pudding-snatcher']){
+   c.currentRun.plan[0]={type:'enemy',enemyId:id};c.pendingChest={kind:'normal',enemy:{id,_defeated:true}};c.DuckieVictoryBegin(c.pendingChest);assert.ok(c.pendingChest.victoryId,id);
+ }
+ for(const [id,flags,type] of [['porcupin',{},'enemy'],['plushbun',{},'enemy'],['mimic',{},'enemy'],['bee',{shiny:true},'enemy'],['bee',{boss:true},'enemy'],['bee',{victoryCaptured:true},'enemy'],['bee',{specialAssistV385:{}},'enemy'],['bee',{},'double-enemy'],['bee',{},'boss']]){
+   c.currentRun.plan[0]={type,enemyId:id};c.pendingChest={kind:'normal',enemy:{id,_defeated:true,...flags}};c.DuckieVictoryBegin(c.pendingChest);assert.equal(c.pendingChest.victoryId,undefined,id+' '+type);
+ }
+});
