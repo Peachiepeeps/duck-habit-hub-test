@@ -603,6 +603,18 @@ with sync_playwright() as p:
  check('Shiny current rate adds 20 points; removal restores original rate',abs(hooks['shiny']-hooks['baseline']-.20)<1e-9 and hooks['inactiveShiny']==hooks['baseline'])
  check('Mimic half and full earned bonuses are additive and inactive when removed',hooks['half']==.1 and hooks['full']==.2 and hooks['inactive']==0)
 
+ # Actual reveal boundaries in existing encounter handlers, not only hooks.
+ for kind,roll in [('rare-chest',.30),('healthy-chest',.25),('gift-box',.40)]:
+  quest('peep')
+  reveal=page.evaluate("""([kind,roll])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;function trial(boost){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:kind};Math.random=()=>roll;startEncounter();return Boolean(kind==='gift-box'?pendingChest?.revealGiftMimic:pendingChest?.revealMimic)}try{return {base:trial('attack'),boosted:trial('mimic')}}finally{Math.random=r}}""",[kind,roll])
+  check(kind+' actual protected reveal boundary shifts by approved points',reveal=={'base':False,'boosted':True})
+ # Incubation uses one original roll, shifting only the friendly/non-shiny
+ # boundary; retain the two original shiny intervals.
+ for roll,boost,want in [(.40,'attack','friendly'),(.40,'mimic','normal'),(.95,'mimic','egg'),(.98,'mimic','shiny')]:
+  quest('peep')
+  egg=page.evaluate("""async ([roll,boost])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'gimmick',gimmick:'rotten-egg'};try{Math.random=()=>.99;startEncounter();const before=hubInventoryQty('shiny-egg');Math.random=()=>roll;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Incubate it!').click();await sleep(450);return currentEnemy?.id==='rotten-egg'?(currentEnemy.shiny?'shiny':'normal'):hubInventoryQty('shiny-egg')>before?'egg':'friendly'}finally{Math.random=r}}""",[roll,boost])
+  check('actual Strange Egg incubation '+str(roll)+' '+boost+' preserves expected '+want,egg==want)
+
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
