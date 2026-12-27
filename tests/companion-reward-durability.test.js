@@ -150,3 +150,30 @@ test('ordinary engine accuracy miss following a Para dodge cannot inherit status
  c.skillState.heroStunTurns=0;c.skillState.enemyAccuracyDownTurns=1;c.skillState.enemyMissChance=1;
  f.roll(0,.99,0);await c.tryEnemySpecialVariantMove();assert.equal(c.skillState.heroStunTurns,0);assert.equal(c.currentRun.hp,42);
 });
+
+test('v313 Puffer selects guard before companion reactions; no dodge, counter, Sleep or Momentum',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;
+ c.questSave.momoko.level=25;c.currentEnemy.id='puffer';c.currentRun.hp=10;
+ c.hubSave.companions.items.renji.placement='placed';c.hubSave.companions.items.nemunemu.placement='placed';
+ f.roll(0,0,0,0);await c.performEnemyAttack();
+ assert.equal(c.currentEnemy.variantGuardHitsRemaining,1);
+ assert.equal(c.currentEnemy.hpNow,100);assert.equal(c.currentRun.hp,10);
+ assert.equal(!!c.currentRun.companionFx.momentum,false);assert.equal(c.currentEnemy.nemuSleepTurns||0,0);assert.equal(f.calls(),1);
+});
+test('v313 Tail Sweep is selected before Para dodge and still rolls its accompanying weaken',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;
+ c.questSave.momoko.level=25;c.currentEnemy.id='feathertail';
+ f.roll(0,0,0);await c.performEnemyAttack();
+ assert.equal(c.currentRun.hp,42);assert.equal(c.skillState.heroNextAttackMultiplier,.8);
+ assert.equal(c.currentRun.companionFx.momentum,true);assert.equal(f.calls(),3);
+});
+test('v313 Big Bump is selected before Renji counter and still rolls armor break',async()=>{
+ const f=fixture('momoko','coin',{v313:true}),{c}=f;
+ c.questSave.momoko.level=25;c.currentEnemy.id='chonk';c.currentRun.hp=10;
+ c.hubSave.companions.items.parapara.placement='inventory';c.hubSave.companions.items.renji.placement='placed';
+ c.hubSave.companions.items.nemunemu.placement='placed';
+ f.roll(0,0,.99,0);await c.performEnemyAttack();
+ assert.equal(c.currentRun.hp,10);assert.ok(c.currentEnemy.hpNow<100);
+ assert.equal(vm.runInContext('v313BattleState.heroArmorBreakHits',c),1);
+ assert.equal(c.currentEnemy.nemuSleepTurns||0,0);assert.equal(f.calls(),4);
+});
