@@ -513,9 +513,15 @@ with sync_playwright() as p:
  page.locator('.ufono-result-v298').wait_for(state='attached')
  check('UFONO same-page retry retains original card with opposite RNG',read()['ufonoChallengeV298']['reward']['kind']=='card' and read()['tradingCards']['owned']['r-ufono']==first_ufono.get('tradingCards',{}).get('owned',{}).get('r-ufono',0)+1)
  miss_before=read()
- page.evaluate("""async()=>{Math.random=()=>.99;[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes('Lil Pon')&&!b.textContent.includes('Super')&&!b.textContent.includes('Boss')).click();await sleep(1050)}""")
- check('UFONO optional miss spends one Pon with no catch or card',read()['ufonoChallengeV298']['catchAttempted'] and 'slipped out' in read()['ufonoChallengeV298']['catchResult'] and read()['inventory']['buddy-pon']==1 and read()['buddies']==miss_before['buddies'] and read()['tradingCards']==miss_before['tradingCards'])
- page.evaluate("()=>document.querySelector('.special-catch-continue-v298').click()")
+ miss_detail=page.evaluate("""async k=>{const warn=console.warn,r=Math.random,diagnostics=[];console.warn=(...args)=>{diagnostics.push(args.map(String).join(' '));warn.apply(console,args)};try{Math.random=()=>.99;const b=[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes('Lil Pon')&&!b.textContent.includes('Super')&&!b.textContent.includes('Boss'));const before={disabled:b.disabled,text:b.textContent,qty:hubInventoryQty('buddy-pon')};b.click();await sleep(1250);const c=JSON.parse(localStorage.getItem(k)).ufonoChallengeV298;return {before,attempted:!!c.catchAttempted,prepared:!!c.catchPrepared,diagnostics,buttons:[...document.querySelectorAll('.special-catch-v298 button')].map(b=>({text:b.textContent,disabled:b.disabled}))}}finally{console.warn=warn;Math.random=r}}""",SAVE)
+ print('UFONO miss diagnostic',miss_detail,flush=True)
+ miss_result=read()
+ check('UFONO optional miss spends one Pon with no catch or card',miss_result['ufonoChallengeV298'].get('catchAttempted') and 'slipped out' in miss_result['ufonoChallengeV298'].get('catchResult','') and miss_result['inventory'].get('buddy-pon')==1 and miss_result['buddies']==miss_before['buddies'] and miss_result['tradingCards']==miss_before['tradingCards'])
+ if miss_result['ufonoChallengeV298'].get('catchAttempted'):
+  page.evaluate("()=>document.querySelector('.special-catch-continue-v298').click()")
+ else:
+  # Only discard this disposable fixture so later independent cases can run.
+  page.evaluate("k=>{const d=JSON.parse(localStorage.getItem(k));delete d.ufonoChallengeV298;localStorage.setItem(k,JSON.stringify(d))}",SAVE)
 
  # Independently exercise the original shiny catch card mapping, not a new normal UFONO card rule.
  quest('peep')
@@ -524,10 +530,11 @@ with sync_playwright() as p:
  page.locator('.ufono-result-v298').wait_for(state='attached')
  shiny_before=read()
  page.evaluate("""async k=>{const old=Storage.prototype.setItem;try{Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).ufonoChallengeV298?.catchAttempted)throw Error('TEST shiny UFONO catch commit');return old.call(this,key,v)};[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes('Lil Pon')&&!b.textContent.includes('Super')&&!b.textContent.includes('Boss')).click();await sleep(1050)}finally{Storage.prototype.setItem=old}}""",SAVE)
- shiny=read()['ufonoChallengeV298']['catchPrepared']
- check('shiny UFONO prepares the original catch card without early payout',shiny['success'] and shiny['patch']['tradingCards']['value']['owned']['r-ufono']==shiny_before['tradingCards']['owned']['r-ufono']+1 and read()['tradingCards']==shiny_before['tradingCards'] and read()['inventory']==shiny_before['inventory'])
+ shiny=read()['ufonoChallengeV298'].get('catchPrepared',{})
+ print('shiny UFONO receipt',{'prepared':bool(shiny),'keys':list(shiny.get('patch',{}))},flush=True)
+ check('shiny UFONO prepares the original catch card without early payout',shiny.get('success') and shiny['patch'].get('tradingCards',{}).get('value',{}).get('owned',{}).get('r-ufono')==shiny_before['tradingCards']['owned']['r-ufono']+1 and read()['tradingCards']==shiny_before['tradingCards'] and read()['inventory']==shiny_before['inventory'])
  page.reload(wait_until='domcontentloaded');page.locator('.ufono-result-v298').wait_for(state='attached')
- check('shiny UFONO reload commits one Pon, buddy and original catch card',read()['ufonoChallengeV298']['catchAttempted'] and read()['tradingCards']==shiny['patch']['tradingCards']['value'] and read()['buddies']==shiny['patch']['buddies']['value'] and read()['inventory']['buddy-pon']==1)
+ check('shiny UFONO reload commits one Pon, buddy and original catch card',bool(shiny) and read()['ufonoChallengeV298'].get('catchAttempted') and read()['tradingCards']==shiny['patch']['tradingCards']['value'] and read()['buddies']==shiny['patch']['buddies']['value'] and read()['inventory']['buddy-pon']==1)
  page.evaluate("()=>document.querySelector('.special-catch-continue-v298').click()")
 
  # The prepared checkpoint must not overwrite a newer save from another tab.
