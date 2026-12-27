@@ -35,7 +35,7 @@ with sync_playwright() as p:
   page.evaluate('([k,id])=>{const d=JSON.parse(localStorage.getItem(k));d.duckQuest={...d.duckQuest,activeCharacter:id};localStorage.setItem(k,JSON.stringify(d))}',[SAVE,hero])
   page.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
   assert page.evaluate('()=>activeCharacterId')==hero
-  page.evaluate('()=>beginRun()')
+  page.evaluate('()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}')
  def select(id):
   page.evaluate('id=>switchToProfileCharacter(id)',id);page.wait_for_timeout(600)
  def profile(name):
@@ -89,19 +89,19 @@ with sync_playwright() as p:
  result=page.evaluate("""async()=>{const c=hubSave.companions.items.mushi;c.placement='placed';const r=Math.random;Math.random=()=>0;const original=affectionRewardMultiplier;affectionRewardMultiplier=(id=activeCharacterId)=>id==='shiyu'?1.1:1;try{
  for(const id of availableQuestCharacters())if(id!=='shiyu'){questSave[id].level=MAX_LEVEL;questSave[id].exp=0}
  const hero=activeHeroProgress();hero.level=MAX_LEVEL-1;hero.exp=expNeeded(hero.level)-1;
- async function reward(){startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();let before=hubSave.coins;const rewards={coins:0,exp:13,items:[],happiness:0};applyRewards(rewards);return {exp:rewards.exp,coins:hubSave.coins-before,level:activeHeroProgress().level}}
+ async function reward(){currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');let before=hubSave.coins;const rewards={coins:0,exp:13,items:[],happiness:0};applyRewards(rewards);return {exp:rewards.exp,coins:hubSave.coins-before,level:activeHeroProgress().level}}
  return {below:await reward(),capped:await reward(),cap:MAX_LEVEL}
  }finally{Math.random=r;affectionRewardMultiplier=original}}""")
  print(result,flush=True);check('Mushi rounds combined potential once, pre-cap 50%, later capped 100%, no-recipient coins',result['below']=={'exp':16,'coins':8,'level':result['cap']} and result['capped']=={'exp':16,'coins':16,'level':result['cap']})
  quest('peep')
  result=page.evaluate("""async()=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx; c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};const rng=Math.random;Math.random=()=>.99;try{
- startEnemy('strawbunny',{suppressIntro:true});currentEnemy.boss=true;let cycle=fx.cycle;await enemyDefeated();let afterDefeat=fx.cycle;let rewards={coins:100,exp:10,items:[],happiness:0};applyRewards(rewards);
+ currentRun.plan[currentRun.index]={type:'boss',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});currentEnemy.boss=true;let cycle=fx.cycle;await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected boss victory chest');let afterDefeat=fx.cycle;let rewards={coins:100,exp:10,items:[],happiness:0};applyRewards(rewards);
  let bossCoins=rewards.coins,afterReward=fx.cycle,oldKey=c.flags.processedKey; c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};showChest({kind:'normal',enemy:null});rewards={coins:100,exp:10,items:[],happiness:0};applyRewards(rewards);return {cycle,afterDefeat,afterReward,bossCoins,otherCoins:rewards.coins,oldKey,newKey:c.flags.processedKey,expected:Math.ceil(Math.round(100*affectionRewardMultiplier())*1.10-1e-9),base:Math.round(100*affectionRewardMultiplier())}
  }finally{Math.random=rng}}""")
  print(result,flush=True)
  check('Peepers boss victory retains pre-rotation Coin boost',result['cycle']==result['afterDefeat']==result['afterReward'] and result['bossCoins']==result['expected'])
  check('Peepers nonbattle chest does not boost or process Jackpot',result['otherCoins']==result['base'] and result['oldKey']==result['newKey'])
- result=page.evaluate("""async()=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;let cycle=fx.cycle;startEncounter();const after=fx.cycle;startEncounter();const twice=fx.cycle;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();const before=hubSave.coins;const r=Math.random;Math.random=()=>0;try{const rewards={coins:100,exp:10,items:[],happiness:0};applyRewards(rewards);return {cycle,after,twice,delta:hubSave.coins-before,reward:rewards.coins,jackpot:c.flags.jackpot}}finally{Math.random=r}}""")
+ result=page.evaluate("""async()=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;let cycle=fx.cycle;startEncounter();const after=fx.cycle;startEncounter();const twice=fx.cycle;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');const before=hubSave.coins;const r=Math.random;Math.random=()=>0;try{const rewards={coins:100,exp:10,items:[],happiness:0};applyRewards(rewards);return {cycle,after,twice,delta:hubSave.coins-before,reward:rewards.coins,jackpot:c.flags.jackpot}}finally{Math.random=r}}""")
  print(result,flush=True)
  check('Peepers rotates once upon next stage and Coin Jackpot adds exact unmodified amount',result['after']==result['cycle']+1==result['twice'] and result['delta']==result['reward']+250000 and result['jackpot']['success'])
  before=read()['coins'];page.reload(wait_until='domcontentloaded');wait('#peepers-jackpot')
@@ -113,7 +113,7 @@ with sync_playwright() as p:
 
  # Actual Open handler fault/retry, with a real generated award and TEST-only save.
  quest('peep')
- result=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();
+ result=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');
  const oldRng=Math.random,oldSet=Storage.prototype.setItem,oldGenerate=generateRewards;let generated=0,attempts=0;
  const before=localStorage.getItem(k);generateRewards=function(){generated++;return oldGenerate.apply(this,arguments)};
  try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===1)throw new DOMException('TEST fault','QuotaExceededError');return oldSet.call(this,key,v)};
@@ -125,7 +125,7 @@ with sync_playwright() as p:
  check('actual victory Open failure rolls back, same-page retry keeps original reward without reroll',result['failed']=={'same':True,'unopened':True,'enabled':True,'locked':False,'staged':True} and result['generated']==1 and result['retryWrites']==1 and result['retryError'] is None and result['opened'] and result['coins']>result['prior'] and not result['popup'])
  # Deliberately interrupt a second victory, then reload a fresh page. No restore
  # is claimed until a durable adventure/encounter identity exists.
- result=page.evaluate("""async k=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();
+ result=page.evaluate("""async k=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');
  const old=Storage.prototype.setItem,rng=Math.random,before=localStorage.getItem(k);
  try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k)throw new DOMException('TEST fault','QuotaExceededError');return old.call(this,key,v)};await openPendingChest();return {before,staged:!!window.DuckieBattleRewardRetryInput(),unchanged:localStorage.getItem(k)===before};}
  finally{Storage.prototype.setItem=old;Math.random=rng}}""",SAVE)

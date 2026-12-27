@@ -35,7 +35,7 @@ with sync_playwright() as p:
   page.evaluate('([k,id])=>{const d=JSON.parse(localStorage.getItem(k));d.duckQuest={...d.duckQuest,activeCharacter:id};localStorage.setItem(k,JSON.stringify(d))}',[SAVE,hero])
   page.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
   assert page.evaluate('()=>activeCharacterId')==hero
-  page.evaluate('()=>beginRun()')
+  page.evaluate('()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}')
  def select(id):
   page.evaluate('id=>switchToProfileCharacter(id)',id);page.wait_for_timeout(600)
  def profile(name):
