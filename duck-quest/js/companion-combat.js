@@ -307,7 +307,7 @@
     persistAll();renderMeta();
     if(lines.length){
       const notify=()=>showMushiBox(lines);
-      if(window.DuckieBattleRewardAfterCommit)window.DuckieBattleRewardAfterCommit(notify);else notify();
+      if(window.DuckieBattleRewardAfterCommit)window.DuckieBattleRewardAfterCommit(notify,{kind:"mushi",lines});else notify();
     }
     return result;
   };

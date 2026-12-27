@@ -226,9 +226,27 @@
     replace(hubSave,s.hub);replace(questSave,s.quest);hubSave.duckQuest=questSave;
     replace(currentRun,s.run);pendingPick=s.pendingPick?clone(s.pendingPick):null;
   }
-  window.DuckieBattleRewardAfterCommit=fn=>{if(afterCommit)afterCommit.push(fn);else fn();};
-  // Bounded saved-victory journal: ordinary single-enemy Peep victories
-  // only, beginning at Open. All phases share the authoritative save key.
+  window.DuckieBattleRewardAfterCommit=(fn,presentation)=>{if(afterCommit)afterCommit.push({fn,presentation});else fn();};
+  // Bounded saved-victory journal: ordinary single-enemy Peep/Shiyu
+  // companion victories, beginning at Open. All phases share the authoritative save key.
+  // Explicit normal families from v313, spooky v354, shared v356 and extra v359
+  // pools: no rare/gimmick families, even when a rare encounter uses type enemy.
+  const ORDINARY_VICTORY_FAMILIES=new Set([
+    "bee","cat-slime","flower","acorn-mouse","catterpillar","feathertail","strawbunny",
+    "cool-seagull","sea-turtle","seaunicorn","sea-star","catfish","puffer","shrimpie",
+    "apple-baby","gummy-worm","pudding-pig","gingerlolly","candycane-deer","licorunt","pretzette","pudding-snatcher","jellybeanie",
+    "star-mouse","puff-fairy","asterfox","horse","tulipa","snoud","star-glider","cloud-bunny","lunar-moth","whispurr",
+    "chonk","skater-squirrel","bearista","cool-dee","traffic-cone-witch","trashcat",
+    "pumpkitty","vampire-bat","webby","voodoo-dollie","dizzy-mushie","nurse-boo-boo","flame-spirit"
+  ]);
+  function mushiActive(){
+    const rec=hubSave?.companions?.items?.mushi;
+    return activeCharacterId==="shiyu"&&rec?.unlocked===true&&rec.placement==="placed";
+  }
+  function showSavedMushiNotice(j){
+    if(j.hero==="shiyu"&&Array.isArray(j.mushiNotice)&&j.mushiNotice.length)
+      window.DuckieCompanionNotes?.mushi(j.mushiNotice);
+  }
   const VICTORY="duckQuestVictoryV1";
   let observedVictoryRaw=null;
   function diskState(){const raw=localStorage.getItem(HUB_SAVE_KEY);return {raw,data:JSON.parse(raw||"{}")};}
@@ -244,14 +262,14 @@
       chest.kind==="normal" && chest.enemy._defeated===true && !chest.enemy.shiny &&
       !chest.enemy.boss && !chest.enemy.victoryCaptured && !chest.doubleTrouble && !chest.revealMimic && !chest.eventType &&
       !chest.mystery && !chest.specialAssistV385 && !chest.enemy.specialAssistV385 &&
-      ["strawbunny","bee"].includes(chest.enemy.id);
+      ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id);
   }
   function matchingVictory(chest){
     const j=hubSave[VICTORY];
     return j&&chest?.victoryId===j.id&&currentRun?.victoryRunId===j.runId?j:null;
   }
   window.DuckieVictoryBegin=chest=>{
-    if(!state().active||!eligibleVictory(chest)||typeof globalThis.crypto?.randomUUID!=="function"||
+    if(!(state().active||mushiActive())||!eligibleVictory(chest)||typeof globalThis.crypto?.randomUUID!=="function"||
        (typeof befriendAttempted!=="undefined"&&befriendAttempted))return;
     const {data}=diskState();
     if(data[VICTORY]){
@@ -274,7 +292,8 @@
     if(JSON.stringify(tx.after.quest)!==JSON.stringify(tx.before.quest))patch.duckQuest={value:tx.after.quest};
     const j={version:1,phase:"prepared",id:chest.victoryId,runId:currentRun.victoryRunId,
       hero:activeCharacterId,base,patch,run:tx.before.run,chest:clone(chest),
-      afterRun:tx.after.run,input:tx.input,output:tx.output,pendingPick:tx.after.pendingPick};
+      afterRun:tx.after.run,input:tx.input,output:tx.output,pendingPick:tx.after.pendingPick,
+      mushiNotice:tx.notifications.find(n=>n.presentation?.kind==="mushi")?.presentation?.lines||[]};
     data[VICTORY]=j;
     try{localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));}
     catch(error){throw saveError(error);}
@@ -288,7 +307,7 @@
       throw saveError(new Error("Saved victory conflicts with newer save"));
     const before=snapshot();
     const receipt={version:1,phase:"committed",id:j.id,runId:j.runId,hero:j.hero,
-      run:j.afterRun,chest:j.chest,output:j.output};
+      run:j.afterRun,chest:j.chest,output:j.output,mushiNotice:j.mushiNotice||[]};
     try{
       for(const [key,change] of Object.entries(j.patch)){
         if(change.remove)delete data[key];else data[key]=change.value;
@@ -300,7 +319,7 @@
     }catch(error){restore(before);throw saveError(error);}
     observedVictoryRaw=localStorage.getItem(HUB_SAVE_KEY);
     if(tx)finishCommit(tx,rewards);
-    else{replace(rewards,j.output);renderMeta();restorePending();}
+    else{replace(rewards,j.output);renderMeta();showSavedMushiNotice(receipt);restorePending();}
   }
   window.DuckieVictoryAcknowledge=chest=>{
     const j=matchingVictory(chest);
@@ -312,6 +331,7 @@
     try{localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));}
     catch(error){throw saveError(error);}
     delete hubSave[VICTORY];observedVictoryRaw=null;
+    if(j.hero==="shiyu")window.DuckieCompanionNotes?.clear?.();
   };
   window.DuckieBattleRewardRetryInput=()=>{
     const j=matchingVictory(pendingChest);
@@ -321,7 +341,7 @@
   window.DuckieBattleRewardCommitted=chest=>!!(matchingVictory(chest)?.phase==="committed"||chest&&battleCommits.get(chest)?.committed);
   function restoreVictory(){
     const {raw,data}=diskState(),j=data[VICTORY];
-    if(!j||j.version!==1||j.hero!==activeCharacterId||j.hero!=="peep"||
+    if(!j||j.version!==1||j.hero!==activeCharacterId||!["peep","shiyu"].includes(j.hero)||
        !["prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run)||
        j.run?.victoryRunId!==j.runId||j.chest.victoryId!==j.id||j.id!==j.runId+":"+j.run.index)return;
     if(j.phase==="prepared"&&withoutVictory(data)!==j.base){
@@ -339,13 +359,13 @@
     renderPeepHp();startPeepIdle();renderMeta();showChest(clone(j.chest));
     // Do not select a new boost during restoration.
     if(record()?.flags?.selection?.runId===currentRun.companionFx?.runId)renderBanner();
-    if(j.phase==="committed")window.DuckieVictoryRenderOpened?.(j.output);
+    if(j.phase==="committed"){window.DuckieVictoryRenderOpened?.(j.output);showSavedMushiNotice(j);}
   }
   function saveError(error){const e=new Error("Companion battle reward save failed; retry the same chest.");e.duckieBattleRewardRetry=true;e.cause=error;return e;}
   function finishCommit(tx,rewards){
     tx.committed=true;
     replace(rewards,tx.output);
-    for(const fn of tx.notifications){try{fn();}catch(error){console.warn("Companion reward presentation failed",error);}}
+    for(const {fn} of tx.notifications){try{fn();}catch(error){console.warn("Companion reward presentation failed",error);}}
     tx.notifications=[];
   }
   applyRewards=function(rewards){
@@ -367,8 +387,7 @@
       catch(error){restore(before);throw saveError(error);}
       finishCommit(tx,rewards);return;
     }
-    const mushi=hubSave?.companions?.items?.mushi;
-    const eligible=state().active||(activeCharacterId==="shiyu"&&mushi?.unlocked===true&&mushi.placement==="placed"&&Number(rewards.exp)>0);
+    const eligible=state().active||(mushiActive()&&(Number(rewards.exp)>0||chest.victoryId));
     if(!eligible)return applyCompanionBattleRewards.apply(this,arguments);
     const before=snapshot(),savedBefore=localStorage.getItem(HUB_SAVE_KEY),input=clone(rewards);
     const realPersist=persistAll;
