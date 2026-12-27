@@ -32,12 +32,14 @@ jobs:
             /duck-quest/
             /bao-cafe/
             /tests/
+            /docs/duckie-days-update-1/
             !*.zip
             !*.png
             !*.webp
             !*.mp3
             !*.wav
       - name: Confirm exact revision
+        id: revision
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --version
@@ -45,11 +47,14 @@ jobs:
       - name: Node companion regressions
         run: node --test tests/companion-*.test.js
       - name: Install disposable browser
+        id: browser
+        if: ${{ !cancelled() && steps.revision.outcome == 'success' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/dd-test-venv"
           "$RUNNER_TEMP/dd-test-venv/bin/python" -m pip install playwright==1.62.0
           "$RUNNER_TEMP/dd-test-venv/bin/python" -m playwright install --with-deps chromium
       - name: Run all three browser suites with isolated local profiles
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: |
           result=0
           for suite in parent-progression-browser companion-integration-browser companion-combat-conformance-browser; do
