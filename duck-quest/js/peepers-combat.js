@@ -108,16 +108,26 @@
   };
 
   const oldAttack=performEnemyAttack;
-  performEnemyAttack=async function(){
+  async function peepersDirectAttack(original,multiplier,label,lifeDrainHeal){
     if(currentBoost()==="dodge"&&currentEnemy&&Math.random()<state().value/100){
       const refs=activeEnemyUi();
-      setMessage(`${currentEnemy.name} attacks!`);
+      setMessage(label||`${currentEnemy.name} attacks!`);
       refs.sprite?.classList.add("attack-pop");await sleep(300);refs.sprite?.classList.remove("attack-pop");
       setMessage("Peep dodged the attack!");
       await sleep(500);
       return 0;
     }
-    return oldAttack.apply(this,arguments);
+    return original.call(this,multiplier,label,lifeDrainHeal);
+  }
+  // Do not roll a dodge before v313 chooses between a direct hit and Guard.
+  performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
+    if(!label&&window.DuckieV313HasNormalMove?.())return oldAttack.apply(this,arguments);
+    return peepersDirectAttack.call(this,oldAttack,multiplier,label,lifeDrainHeal);
+  };
+  const selectedDirect=window.DuckieMomokoEnemyMove?.resolveDirectAttack;
+  if(selectedDirect)window.DuckieMomokoEnemyMove.resolveDirectAttack=function(original,multiplier,label,lifeDrainHeal){
+    const resolve=(m,l,h)=>selectedDirect.call(this,original,m,l,h);
+    return peepersDirectAttack.call(this,resolve,multiplier,label,lifeDrainHeal);
   };
 
   const oldSequence=enemyTurnSequence;
