@@ -359,6 +359,34 @@ with sync_playwright() as p:
  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
  check('captured chest Continue clears receipt','duckQuestVictoryV1' not in read())
 
+ # Fault during the original successful catch commit: no debit, buddy, or
+ # card before the prepared receipt is accepted, then exactly one of each.
+ quest('peep')
+ capture_fault=page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem;Math.random=()=>.99;try{
+ hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true,forceShiny:true});hubSave.inventory['boss-buddy-pon']=2;persistAll();
+ const key=buddyKeyForEnemy(currentEnemy),card=DuckieTradingCards.cardIdForEnemy(currentEnemy),before=JSON.parse(localStorage.getItem(k));
+ Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='defeated')throw Error('TEST atomic catch commit');return old.call(this,key,v)};
+ await attemptBattleCapture('boss-buddy-pon');return {key,card,before,shiny:currentEnemy.shiny};
+ }finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ catch_before=capture_fault['before']; prepared=read()['duckQuestVictoryV1']
+ check('shiny capture fault prepares same shiny identity without any partial debit/catch/card',capture_fault['shiny'] and prepared['phase']=='capture-prepared' and read()['inventory']==catch_before['inventory'] and read().get('buddies')==catch_before.get('buddies') and read().get('tradingCards')==catch_before.get('tradingCards'))
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""()=>{const old=captureBuddy;captureBuddy=()=>{throw Error('TEST catch replay')};try{DuckieVictoryBegin(pendingChest)}finally{captureBuddy=old}}""")
+ awarded=read(); key=capture_fault['key'];card=capture_fault['card']
+ check('shiny capture reload commits exactly original debit, buddy and trading card',awarded['duckQuestVictoryV1']['phase']=='defeated' and awarded['inventory']['boss-buddy-pon']==1 and awarded['buddies']['collection'][key]['quantity']==catch_before.get('buddies',{}).get('collection',{}).get(key,{}).get('quantity',0)+1 and awarded['tradingCards']['owned'][card]==catch_before.get('tradingCards',{}).get('owned',{}).get(card,0)+1)
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest();await openPendingChest()}finally{Math.random=r}}")
+ check('shiny captured chest acknowledges once','duckQuestVictoryV1' not in read())
+ # Actual regular Mimic and rare chest, not fabricated rewards.
+ for encounter,enemy in [('mimic','mimic'),('rare-chest',None)]:
+  quest('peep')
+  page.evaluate("""async args=>{const [type,id]=args,r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type};persistAll();startEncounter();if(id){await openPendingChest();await enemyDefeated()}}finally{Math.random=r}}""",[encounter,enemy])
+  receipt=read().get('duckQuestVictoryV1',{})
+  check(encounter+' actual pre-Open reward identity',receipt.get('phase')=='defeated' and (receipt['chest'].get('enemy') or {}).get('id')==enemy)
+  if receipt.get('phase')=='defeated':
+   page.reload(wait_until='domcontentloaded')
+   page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+   check(encounter+' reward opens following reload',read().get('duckQuestVictoryV1',{}).get('phase')=='committed')
+   page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
  # Actual event choice auto-opens the original Picnic/Fountain reward. No
  # companion battle credits or Jackpot/Sharing on nonbattle events.
  for event in ['lucky-picnic','wishing-fountain']:
@@ -377,6 +405,23 @@ with sync_playwright() as p:
   page.evaluate("()=>{const r=Math.random;Math.random=()=>.99;try{ui.continueButton.click()}finally{Math.random=r}}")
   check(event+' Continue clears receipt and advances once','duckQuestVictoryV1' not in read() and page.evaluate("()=>currentRun.index")==1)
 
+ # Recorded completed UFONO minigame, not a simulated reward implementation.
+ quest('peep')
+ page.evaluate("""()=>{hubSave.ufonoChallengeV298={version:'24.298',status:'return',createdAt:Date.now(),activeCharacterId:'peep',variant:'base',shiny:false,game:'memory',gameName:'Memory Match',run:JSON.parse(JSON.stringify(currentRun))};persistAll()}""")
+ ufono_before=read()
+ ctx.add_init_script("""()=>{if(!location.search.includes('ufono-return=1'))return;const old=Storage.prototype.setItem;const phase=sessionStorage.getItem('TEST-UFONO-phase');Math.random=()=>phase==='prepared'?0:.99;Storage.prototype.setItem=function(k,v){if(k==='dd-test:duckHabitHubSave_v1'&&phase!=='prepared'&&JSON.parse(v).ufonoChallengeV298?.rewardGranted){sessionStorage.setItem('TEST-UFONO-phase','prepared');throw Error('TEST UFONO award fault')}return old.call(this,k,v)}}""")
+ page.goto(URL+'/duck-quest/index.html?ufono-return=1',wait_until='domcontentloaded')
+ page.get_by_role('button',name='Retry reward').wait_for(state='attached')
+ ufono_prepared=read()['ufonoChallengeV298']['rewardPrepared']
+ check('UFONO selected minigame card remains ungranted at interrupted commit',ufono_prepared['reward']['kind']=='card' and read().get('tradingCards')==ufono_before.get('tradingCards'))
+ page.reload(wait_until='domcontentloaded')
+ page.locator('.ufono-result-v298').wait_for(state='attached')
+ ufono_after=read()
+ check('UFONO reload commits original card once despite changed RNG',ufono_after['ufonoChallengeV298']['reward']==ufono_prepared['reward'] and ufono_after['tradingCards']['owned']['r-ufono']==ufono_before.get('tradingCards',{}).get('owned',{}).get('r-ufono',0)+1)
+ page.reload(wait_until='domcontentloaded')
+ page.locator('.ufono-result-v298').wait_for(state='attached')
+ check('UFONO committed return does not duplicate the card',read()['tradingCards']==ufono_after['tradingCards'])
+ page.evaluate("()=>{delete hubSave.ufonoChallengeV298;persistAll()}")
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}

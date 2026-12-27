@@ -235,10 +235,10 @@ test('Mushi failed share stores an empty notification even following an earlier 
 });
 test('normal family eligibility extends but protected enemy/encounter types remain excluded',()=>{
  const f=fixture('peep'),{c}=f;boundedVictory(f);
- for(const id of ['puffer','licorunt','star-glider','trashcat','pumpkitty','flame-spirit','pudding-snatcher']){
+ for(const id of ['puffer','licorunt','star-glider','trashcat','pumpkitty','flame-spirit','pudding-snatcher','plushbun']){
    c.currentRun.plan[0]={type:'enemy',enemyId:id};c.pendingChest={kind:'normal',enemy:{id,_defeated:true}};c.DuckieVictoryBegin(c.pendingChest);assert.ok(c.pendingChest.victoryId,id);
  }
- for(const [id,flags,type] of [['porcupin',{},'enemy'],['plushbun',{},'enemy'],['mimic',{},'enemy'],['bee',{shiny:true},'enemy'],['bee',{boss:true},'enemy'],['bee',{victoryCaptured:true},'enemy'],['bee',{specialAssistV385:{}},'enemy'],['bee',{},'double-enemy'],['bee',{},'boss']]){
+ for(const [id,flags,type] of [['porcupin',{},'enemy'],['mimic',{},'enemy'],['bee',{boss:true},'enemy'],['bee',{victoryCaptured:true},'enemy'],['bee',{specialAssistV385:{}},'enemy'],['bee',{},'double-enemy'],['bee',{},'boss']]){
    c.currentRun.plan[0]={type,enemyId:id};c.pendingChest={kind:'normal',enemy:{id,_defeated:true,...flags}};c.DuckieVictoryBegin(c.pendingChest);assert.equal(c.pendingChest.victoryId,undefined,id+' '+type);
  }
 });
