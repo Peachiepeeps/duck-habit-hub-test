@@ -194,7 +194,10 @@
     pendingChest.opened=true;
     actionLocked=false;
     patchMimicBuddyAssets();
-    persistAll();
+    // The companion transaction already committed all reward-bearing fields.
+    // Do not fail (or overwrite a newer save) on a redundant second write.
+    // Legacy and non-transactional chests retain their original save behavior.
+    if(!window.DuckieBattleRewardCommitted?.(pendingChest))persistAll();
   }
 
   // Replace the global handler directly — no window.* bridge and no stacked wrappers.

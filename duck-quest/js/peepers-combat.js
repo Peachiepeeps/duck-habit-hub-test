@@ -216,6 +216,9 @@
   }
   window.DuckieBattleRewardAfterCommit=fn=>{if(afterCommit)afterCommit.push(fn);else fn();};
   window.DuckieBattleRewardRetryInput=()=>{const tx=pendingChest&&battleCommits.get(pendingChest);return tx&&!tx.committed?clone(tx.input):null;};
+  // The Open handler must not write the same committed reward a second time.
+  // Only the exact current chest's successful transaction may skip that write.
+  window.DuckieBattleRewardCommitted=chest=>!!(chest&&battleCommits.get(chest)?.committed);
   function saveError(error){const e=new Error("Companion battle reward save failed; retry the same chest.");e.duckieBattleRewardRetry=true;e.cause=error;return e;}
   function finishCommit(tx,rewards){
     tx.committed=true;
