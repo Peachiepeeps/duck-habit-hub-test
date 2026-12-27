@@ -337,7 +337,7 @@
     if(Math.random()>=Math.max(0,Math.min(1,Number(power.chance)||.30)))return false;
     currentEnemy.variantSpecialUses=Math.max(0,Number(currentEnemy.variantSpecialUses)||0)+1;
     const dealt=await performEnemyAttack(Number(power.multiplier)||.95,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0 && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
+    if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.()) && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
       skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.80);
       const stunned=Math.random()<Number(power.stunChance||.25);
       if(stunned)skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),1);

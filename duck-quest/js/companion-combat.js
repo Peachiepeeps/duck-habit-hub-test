@@ -22,6 +22,7 @@
   let emergencyMessage="";
   let emergencyTriggered=false;
   let enemyMove=null;
+  let preventedDamage=null;
   function applyNemuSleep(nemu,enemy,run,positive){
     if(currentRun!==run||currentEnemy!==enemy||!(run.hp>0)||!(enemy.hpNow>0))return;
     const rolled=A.rollSleep({nemu,positiveDirectDamage:positive,alreadyAsleep:enemy.nemuSleepTurns>0},Math.random);
@@ -35,6 +36,9 @@
     begin(){if(activeCharacterId==="momoko")enemyMove={run:currentRun,enemy:currentEnemy,attempted:false,prevented:false,positive:false};},
     stopped(){return !!enemyMove?.prevented;},
     emergencyTriggered(){return emergencyTriggered;},
+    // Only the immediately preceding damaging action may use this result.
+    // Companion prevention blocks direct damage, not accompanying statuses.
+    directDamagePrevented(){return !!preventedDamage&&preventedDamage.run===currentRun&&preventedDamage.enemy===currentEnemy;},
     async dodgeStatus(label){
       const para=companion("parapara");
       if(!para.active||!A.rollDodge(0,para,Math.random).dodged)return false;
@@ -73,6 +77,7 @@
   const oldAttack=performEnemyAttack;
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
     emergencyTriggered=false;
+    preventedDamage=null;
     const para=companion("parapara"),renji=companion("renji"),nemu=companion("nemunemu");
     if(!currentEnemy||!currentRun||(!para.active&&!renji.active&&!nemu.active&&!companion("mimori").active)) return oldAttack.apply(this,arguments);
     const firstHit=!enemyMove||!enemyMove.attempted;
@@ -81,6 +86,7 @@
     if(firstHit&&para.active){
       const roll=A.rollDodge(0,para,Math.random);
       if(roll.dodged){
+        preventedDamage={run:currentRun,enemy:currentEnemy};
         if(enemyMove)enemyMove.prevented=true;
         const refs=activeEnemyUi();
         setMessage(label||`${currentEnemy.name} attacks!`);
@@ -98,6 +104,7 @@
       dodgeFailed=true;
     }
     if(firstHit&&A.rollCounterattack({renji,hp:currentRun.hp,maxHp:currentRun.maxHp,dodgeFailed,directDamaging:true},Math.random)){
+      preventedDamage={run:currentRun,enemy:currentEnemy};
       if(enemyMove)enemyMove.prevented=true;
       const refs=activeEnemyUi();
       setMessage(label||`${currentEnemy.name} attacks!`);

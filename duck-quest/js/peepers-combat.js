@@ -294,10 +294,23 @@
     if(jackpot.coins>0) coinLine(jackpot.coins);
     if(jackpot.overflowCoins>0) coinLine(jackpot.overflowCoins,"Converted from unused Jackpot levels");
 
+    // A restored popup must never write an older in-memory Hub snapshot
+    // over newer data saved elsewhere while the popup was open.
+    const savedAtPresentation=localStorage.getItem(HUB_SAVE_KEY);
     const next=document.createElement("button");
     next.type="button";next.textContent="Next";next.style.cssText="margin-top:10px;padding:8px 26px;font-size:16px;border-radius:12px;border:2px solid #e0b43c;background:#ffe9a0;cursor:pointer";
+    let ackError=null;
     next.addEventListener("click",()=>{
       const rec=record();if(!rec)return;
+      if(localStorage.getItem(HUB_SAVE_KEY)!==savedAtPresentation){
+        if(!ackError){
+          ackError=document.createElement("p");
+          ackError.role="alert";
+          ackError.textContent="Save changed since this Jackpot opened. Reopen Duck Quest to continue with the saved rewards.";
+          card.append(ackError);
+        }
+        return;
+      }
       const previous=rec.flags.jackpot;
       rec.flags.jackpot={...jackpot,acknowledged:true};
       try{persistAll();}
