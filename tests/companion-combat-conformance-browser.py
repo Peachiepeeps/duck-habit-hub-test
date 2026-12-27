@@ -279,6 +279,93 @@ with sync_playwright() as p:
  page.reload(wait_until='domcontentloaded')
  check('completed boss cannot rerun or pay again',read()['duckQuest']['bossWins']==complete['duckQuest']['bossWins'] and read()['coins']==complete['coins'] and page.evaluate("()=>!pendingChest"))
 
+ # Independent Shiyu + Mushi complete double battle: original two foes,
+ # successful share, failed payout and reload with forbidden reroll.
+ quest('shiyu')
+ shdouble=page.evaluate("""async k=>{const r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.mushi.placement='placed';currentRun.plan[0]={type:'double-enemy',enemyIds:['bee','cat-slime'],defeatedEnemies:[]};startDoubleBattle(['bee','cat-slime']);persistAll();const before=JSON.parse(localStorage.getItem(k));const first=await enemyDefeated(),partial=JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1||null;await enemyDefeated();return {first,partial,j:JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1,battles:before.duckQuest.totalBattlesWon,coins:before.coins}}finally{Math.random=r}}""",SAVE)
+ check('Shiyu double stores only completed defeat and both slots',not shdouble['first'] and shdouble['partial'] is None and shdouble['j']['phase']=='defeated' and len(shdouble['j']['chest']['enemies'])==2)
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""async k=>{const rng=Math.random,old=Storage.prototype.setItem;let n=0;Math.random=()=>0;try{Storage.prototype.setItem=function(key,v){if(key===k&&++n===2)throw Error('TEST Mushi double award fault');return old.call(this,key,v)};await openPendingChest()}finally{Math.random=rng;Storage.prototype.setItem=old}}""",SAVE)
+ staged=read()['duckQuestVictoryV1']
+ check('Shiyu double prepares original successful sharing without early grant',staged['phase']=='prepared' and bool(staged['mushiNotice']) and read()['coins']==shdouble['coins'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""async()=>{const old=generateRewards,rng=Math.random;Math.random=()=>.99;generateRewards=()=>{throw Error('TEST Shiyu double reroll')};try{await openPendingChest()}finally{generateRewards=old;Math.random=rng}}""")
+ d=read()
+ check('Shiyu double restores original share and awards two battle credits',d['duckQuestVictoryV1']['output']==staged['output'] and d['duckQuestVictoryV1']['mushiNotice']==staged['mushiNotice'] and d['duckQuest']['totalBattlesWon']==shdouble['battles']+2)
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+ check('Shiyu double Continue advances exactly once','duckQuestVictoryV1' not in read() and page.evaluate("()=>currentRun.index")==1)
+
+ # Boss with actual Yukine reunion selected on original Continue roll. Run
+ # first and repeat scenes through existing buttons, fail Finish and result writes.
+ for repeat in [False,True]:
+  quest('shiyu')
+  shboss=page.evaluate("""async k=>{const r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.mushi.placement='placed';currentRun.index=3;currentRun.area='meadow';currentRun.plan[3]={type:'boss',enemyId:'mushroom-cat'};resetDoubleBattleUi();startEnemy('mushroom-cat',{suppressIntro:true});persistAll();const before=JSON.parse(localStorage.getItem(k));await enemyDefeated();return {j:JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1,before}}finally{Math.random=r}}""",SAVE)
+  check('Shiyu boss unopened identity persists',shboss['j']['phase']=='defeated')
+  page.reload(wait_until='domcontentloaded')
+  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+  chest=read();check('Shiyu boss chest committed before reunion',chest['duckQuestVictoryV1']['phase']=='committed')
+  page.evaluate("async()=>{const r=Math.random;Math.random=()=>0;try{await openPendingChest()}finally{Math.random=r}}")
+  selected=read()
+  check('Shiyu boss Continue retains selected Yukine reunion',selected['duckQuestVictoryV1']['reunion']=={'scene':'yukine','rewarded':False})
+  page.reload(wait_until='domcontentloaded')
+  check('Shiyu boss reload reopens selected Yukine dialogue without reward',page.locator('.love-interest-dialogue-actions button').inner_text()=='Next' and read()['coins']==chest['coins'])
+  for _ in range(12):
+   b=page.locator('.love-interest-dialogue-actions button')
+   if b.inner_text()=='Finish':break
+   b.evaluate('(b)=>b.click()')
+  before=read()
+  page.evaluate("""k=>{const old=Storage.prototype.setItem;try{Storage.prototype.setItem=function(key,v){if(key===k)throw Error('TEST Yukine Finish fault');return old.call(this,key,v)};document.querySelector('.love-interest-dialogue-actions button').click()}finally{Storage.prototype.setItem=old}}""",SAVE)
+  check('failed Yukine Finish leaves reward and interaction count unchanged',read()==before and page.locator('.love-interest-dialogue-actions button').is_enabled())
+  page.locator('.love-interest-dialogue-actions button').evaluate('(b)=>b.click()')
+  rewarded=read()
+  prior=before.get('loveInterests',{}).get('yukine',{}).get('duckQuestEncountersV412',0)
+  prior_ducks=before.get('duckCollectionCounts',{}).get('yukine-duck',0)
+  prior_cards=before.get('tradingCards',{}).get('owned',{}).get('r-love-yukine',0)
+  check('Yukine Finish commits original interaction, duck and repeat-card rewards',rewarded['duckQuestVictoryV1']['reunion']['rewarded'] and rewarded['duckQuestVictoryV1']['reunion']['repeat']==repeat and rewarded['loveInterests']['yukine']['duckQuestEncountersV412']==min(10,prior+1) and rewarded['duckCollectionCounts']['yukine-duck']==(max(1,prior_ducks)+1 if repeat else max(1,prior_ducks)) and rewarded['tradingCards']['owned'].get('r-love-yukine',0)==prior_cards+int(repeat))
+  page.reload(wait_until='domcontentloaded')
+  check('rewarded Yukine scene reload restores original popup without replay',page.locator('.love-interest-reward-popup-v290 button').inner_text()=='Continue' and read()['duckCollectionCounts']['yukine-duck']==rewarded['duckCollectionCounts']['yukine-duck'])
+  before=read()
+  page.evaluate("""k=>{const old=Storage.prototype.setItem;try{Storage.prototype.setItem=function(key,v){if(key===k)throw Error('TEST Shiyu final run fault');return old.call(this,key,v)};document.querySelector('.love-interest-reward-popup-v290 button').click()}finally{Storage.prototype.setItem=old}}""",SAVE)
+  check('Shiyu run-clear failure retains rewarded reunion and boss receipt',read()==before)
+  page.reload(wait_until='domcontentloaded')
+  page.locator('.love-interest-reward-popup-v290 button').evaluate('(b)=>b.click()')
+  complete=read()
+  check('Shiyu boss and reunion final Continue clears once without replay','duckQuestVictoryV1' not in complete and complete['duckQuest']['bossWins']==chest['duckQuest']['bossWins']+1 and complete['duckQuest']['completedRuns']==chest['duckQuest']['completedRuns']+1 and complete['coins']==chest['coins'] and complete['duckCollectionCounts']['yukine-duck']==rewarded['duckCollectionCounts']['yukine-duck'])
+
+ # Real successful ordinary capture. Catch grant is already durable before the
+ # recovery boundary; reopening the chest must not consume another Pon or catch.
+ quest('peep')
+ caught=page.evaluate("""async k=>{const r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});hubSave.inventory['boss-buddy-pon']=2;persistAll();const key=buddyKeyForEnemy(currentEnemy),before=hubSave.buddies?.collection?.[key]?.quantity||0;await attemptBattleCapture('boss-buddy-pon');const d=JSON.parse(localStorage.getItem(k));return {key,before,qty:d.buddies.collection[key].quantity,pons:d.inventory['boss-buddy-pon'],j:d.duckQuestVictoryV1,battles:d.duckQuest.totalBattlesWon,coins:d.coins}}finally{Math.random=r}}""",SAVE)
+ check('actual ordinary capture consumes one Pon and persists one catch and defeat',caught['qty']==caught['before']+1 and caught['pons']==1 and caught['j']['phase']=='defeated' and caught['j']['chest']['enemy']['victoryCaptureCommitted'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""async k=>{const rng=Math.random,old=Storage.prototype.setItem;let n=0;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&++n===2)throw Error('TEST capture award fault');return old.call(this,key,v)};await openPendingChest()}finally{Math.random=rng;Storage.prototype.setItem=old}}""",SAVE)
+ staged=read()['duckQuestVictoryV1']
+ check('capture payout failure retains prepared output and original catch',staged['phase']=='prepared' and read()['buddies']['collection'][caught['key']]['quantity']==caught['qty'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""async()=>{const old=generateRewards;generateRewards=()=>{throw Error('TEST capture reroll')};try{await openPendingChest()}finally{generateRewards=old}}""")
+ c=read()
+ check('capture reload grants original chest without another catch or Pon',c['duckQuestVictoryV1']['output']==staged['output'] and c['buddies']['collection'][caught['key']]['quantity']==caught['qty'] and c['inventory']['boss-buddy-pon']>=1 and c['duckQuest']['totalBattlesWon']==caught['battles']+1)
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+ check('captured chest Continue clears receipt','duckQuestVictoryV1' not in read())
+
+ # Actual event choice auto-opens the original Picnic/Fountain reward. No
+ # companion battle credits or Jackpot/Sharing on nonbattle events.
+ for event in ['lucky-picnic','wishing-fountain']:
+  quest('peep')
+  page.evaluate("""event=>{const r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:event};startEncounter();persistAll()}finally{Math.random=r}}""",event)
+  before=read()
+  page.evaluate("""async k=>{const rng=Math.random,old=Storage.prototype.setItem;let n=0;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&++n===3)throw Error('TEST event award fault');return old.call(this,key,v)};document.querySelector('.event-choice-button').click();await sleep(900)}finally{Math.random=rng;Storage.prototype.setItem=old}}""",SAVE)
+  staged=read()['duckQuestVictoryV1']
+  check(event+' selected reward durably prepared without payout',staged['phase']=='prepared' and staged['chest']['eventType']==event and read()['coins']==before['coins'])
+  page.reload(wait_until='domcontentloaded')
+  page.evaluate("""async()=>{const old=generateRewards;generateRewards=()=>{throw Error('TEST event reroll')};try{await openPendingChest()}finally{generateRewards=old}}""")
+  c=read()
+  check(event+' restores original choice and award without battle credit',c['duckQuestVictoryV1']['output']==staged['output'] and c['coins']==before['coins']+staged['output']['coins'] and c['duckQuest']['totalBattlesWon']==before['duckQuest']['totalBattlesWon'])
+  page.reload(wait_until='domcontentloaded')
+  check(event+' committed reload does not replay reward',read()['coins']==c['coins'] and page.evaluate("()=>!!pendingChest?.opened"))
+  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+  check(event+' Continue clears receipt','duckQuestVictoryV1' not in read())
+
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
