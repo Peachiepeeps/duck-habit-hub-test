@@ -177,3 +177,14 @@ test('v313 Big Bump is selected before Renji counter and still rolls armor break
  assert.equal(vm.runInContext('v313BattleState.heroArmorBreakHits',c),1);
  assert.equal(c.currentEnemy.nemuSleepTurns||0,0);assert.equal(f.calls(),4);
 });
+
+test('v207 committed companion victory does not perform a second fallible shared save',async()=>{
+ const f=fixture('peep'),{c}=f;
+ Object.assign(c,{actionLocked:false,ui:{chestLayer:{classList:{contains:()=>false}},openChest:{disabled:false,textContent:'Open'},chestSprite:{classList:{add(){}}}},
+  styleId:()=> 'normal',visual:()=>({open:'open.png'}),generateRewards:()=>f.reward(),rewardParts:()=>[],patchMimicBuddyAssets(){},refillActiveHeroHpV210(){},nextEncounter(){}});
+ const raw=fs.readFileSync(path.join(root,'quest-fixes-v207.js'),'utf8');
+ vm.runInContext(raw.match(/^  async function openPendingChestV207\([^]*?^  }/m)[0],c);
+ f.roll(0);f.failAt(2);await c.openPendingChestV207();
+ assert.equal(f.writes(),1);assert.equal(f.save().coins,250310);assert.equal(c.pendingChest.opened,true);
+ assert.equal(c.ui.openChest.textContent,'Continue');assert.equal(c.actionLocked,false);assert.ok(f.next());assert.equal(f.files.get(f.live),'LIVE-SENTINEL');
+});

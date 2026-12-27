@@ -118,10 +118,11 @@ with sync_playwright() as p:
  const before=localStorage.getItem(k);generateRewards=function(){generated++;return oldGenerate.apply(this,arguments)};
  try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===1)throw new DOMException('TEST fault','QuotaExceededError');return oldSet.call(this,key,v)};
  await openPendingChest();const failed={same:localStorage.getItem(k)===before,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled,locked:actionLocked,staged:!!window.DuckieBattleRewardRetryInput()};
- Storage.prototype.setItem=oldSet;Math.random=()=>0;await openPendingChest();return {failed,generated,opened:!!pendingChest.opened,coins:JSON.parse(localStorage.getItem(k)).coins,prior:JSON.parse(before).coins,popup:!!document.getElementById('peepers-jackpot')};
+ let retryWrites=0;Storage.prototype.setItem=function(key,v){if(key===k&&++retryWrites>1)throw new DOMException('TEST redundant write fault','QuotaExceededError');return oldSet.call(this,key,v)};
+ Math.random=()=>0;let retryError=null;try{await openPendingChest()}catch(error){retryError=String(error)}return {failed,generated,retryWrites,retryError,opened:!!pendingChest.opened,coins:JSON.parse(localStorage.getItem(k)).coins,prior:JSON.parse(before).coins,popup:!!document.getElementById('peepers-jackpot')};
  }finally{Math.random=oldRng;Storage.prototype.setItem=oldSet;generateRewards=oldGenerate}}""",SAVE)
  print(result,flush=True)
- check('actual victory Open failure rolls back, same-page retry keeps original reward without reroll',result['failed']=={'same':True,'unopened':True,'enabled':True,'locked':False,'staged':True} and result['generated']==1 and result['opened'] and result['coins']>result['prior'] and not result['popup'])
+ check('actual victory Open failure rolls back, same-page retry keeps original reward without reroll',result['failed']=={'same':True,'unopened':True,'enabled':True,'locked':False,'staged':True} and result['generated']==1 and result['retryWrites']==1 and result['retryError'] is None and result['opened'] and result['coins']>result['prior'] and not result['popup'])
  # Deliberately interrupt a second victory, then reload a fresh page. No restore
  # is claimed until a durable adventure/encounter identity exists.
  result=page.evaluate("""async k=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();
