@@ -537,6 +537,72 @@ with sync_playwright() as p:
  check('shiny UFONO reload commits one Pon, buddy and original catch card',bool(shiny) and read()['ufonoChallengeV298'].get('catchAttempted') and read()['tradingCards']==shiny['patch']['tradingCards']['value'] and read()['buddies']==shiny['patch']['buddies']['value'] and read()['inventory']['buddy-pon']==1)
  page.evaluate("()=>document.querySelector('.special-catch-continue-v298').click()")
 
+ # Mystery chest has already selected its non-Mimic outcome before this fault.
+ quest('peep')
+ before=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random,old=Storage.prototype.setItem;c.placement='placed';c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'mystery-chest'};persistAll();const before=JSON.parse(localStorage.getItem(k));Math.random=()=>.99;try{startEncounter();Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='committed')throw Error('TEST hidden treasure commit');return old.call(this,key,v)};await openPendingChest();return before}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ hidden=read().get('duckQuestVictoryV1',{})
+ check('hidden treasure chosen and reward prepared without early payout',hidden.get('phase')=='prepared' and hidden.get('chest',{}).get('hiddenTreasure') and read()['coins']==before['coins'])
+ if hidden.get('phase')=='prepared':
+  page.reload(wait_until='domcontentloaded')
+  page.evaluate("""async()=>{const old=generateRewards,r=Math.random;generateRewards=()=>{throw Error('TEST hidden treasure reroll')};Math.random=()=>0;try{await openPendingChest()}finally{generateRewards=old;Math.random=r}}""")
+  after=read()
+  check('hidden treasure restores original award without battle credit',after.get('duckQuestVictoryV1',{}).get('output')==hidden['output'] and after['coins']==before['coins']+hidden['output']['coins'] and after['duckQuest']['totalBattlesWon']==before['duckQuest']['totalBattlesWon'])
+  page.reload(wait_until='domcontentloaded')
+  check('hidden treasure committed reload remains result-only',read()['coins']==after['coins'] and page.evaluate("()=>!!pendingChest?.opened"))
+  page.evaluate("""async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}""")
+  check('hidden treasure Continue acknowledges exactly one floor','duckQuestVictoryV1' not in read() and page.evaluate("()=>currentRun.index")==1)
+
+ # Genuine recorded fashion judging return; deliberately interrupt reward/capture
+ # writes in the actual handlers, not a simulated grant.
+ ctx.add_init_script("""(()=>{if(!location.search.includes('sock-gremlin-return=1'))return;const old=Storage.prototype.setItem;Math.random=()=>sessionStorage.getItem('TEST-FASHION-fault')==='done'?.99:0;Storage.prototype.setItem=function(k,v){const c=k==='dd-test:duckHabitHubSave_v1'?JSON.parse(v).sockGremlinChallengeV297:null;if(c&&c.rewardGranted&&sessionStorage.getItem('TEST-FASHION-fault')==='commit'){sessionStorage.setItem('TEST-FASHION-fault','done');throw Error('TEST fashion commit')}return old.call(this,k,v)}})()""")
+ for source,shiny in [('sock-gremlin',False),('bownny',True)]:
+  quest('peep')
+  page.evaluate("""([source,shiny])=>{hubSave.sockGremlinChallengeV297={version:'24.298',status:'judging',createdAt:Date.now(),activeCharacterId:'peep',participantId:'peep',source,variant:shiny?'shiny':'base',shiny,score:3,criteria:[],run:JSON.parse(JSON.stringify(currentRun))};hubSave.inventory['buddy-pon']=2;hubSave.inventory['boss-buddy-pon']=2;sessionStorage.setItem('TEST-FASHION-fault','commit');persistAll()}""",[source,shiny])
+  before=read()
+  page.goto(URL+'/duck-quest/index.html?sock-gremlin-return=1',wait_until='domcontentloaded')
+  page.wait_for_timeout(450)
+  prepared=read().get('sockGremlinChallengeV297',{}).get('rewardPrepared',{})
+  check(source+' original reward prepared atomically',bool(prepared) and prepared.get('reward',{}).get('coins')==(195 if shiny else 130) and read()['coins']==before['coins'] and read()['inventory']==before['inventory'] and read().get('tradingCards')==before.get('tradingCards'))
+  if not prepared:continue
+  page.reload(wait_until='domcontentloaded')
+  page.locator('.sock-gremlin-judge-v297').wait_for(state='attached')
+  after=read()
+  check(source+' original clothing EXP candy coins and card committed despite opposite RNG',after['sockGremlinChallengeV297'].get('reward')==prepared['reward'] and after['coins']==before['coins']+prepared['reward']['coins'] and all(after.get(k)==v.get('value') for k,v in prepared['patch'].items() if not v.get('remove')) and after['tradingCards']['owned']['r-'+source]==before.get('tradingCards',{}).get('owned',{}).get('r-'+source,0)+1)
+  page.reload(wait_until='domcontentloaded')
+  page.locator('.sock-gremlin-judge-v297').wait_for(state='attached')
+  check(source+' repeated return does not duplicate reward',read()['coins']==after['coins'] and read()['inventory']==after['inventory'] and read()['tradingCards']==after['tradingCards'])
+  page.evaluate("""async ([k,shiny])=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>shiny?0:.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).sockGremlinChallengeV297?.catchAttempted)throw Error('TEST fashion catch commit');return old.call(this,key,v)};const b=[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes(shiny?'Boss Lil Pon':'Lil Pon')&&(shiny||!b.textContent.includes('Boss')&&!b.textContent.includes('Super')));b.click();await sleep(1250)}finally{Storage.prototype.setItem=old;Math.random=r}}""",[SAVE,shiny])
+  caught=read().get('sockGremlinChallengeV297',{}).get('catchPrepared',{})
+  check(source+' optional catch outcome prepared with no early debit',bool(caught) and caught.get('success')==shiny and read()['inventory']==after['inventory'] and read().get('buddies')==after.get('buddies') and read()['tradingCards']==after['tradingCards'])
+  if not caught:continue
+  page.reload(wait_until='domcontentloaded')
+  page.locator('.sock-gremlin-judge-v297').wait_for(state='attached')
+  result=read()
+  pon='boss-buddy-pon' if shiny else 'buddy-pon'
+  check(source+' missed or successful catch restores original patch exactly once',result['sockGremlinChallengeV297'].get('catchAttempted') and result['sockGremlinChallengeV297'].get('catchResult')==caught['resultText'] and result['inventory'][pon]==1 and all(result.get(k)==v.get('value') for k,v in caught['patch'].items() if not v.get('remove')) and (shiny or result['tradingCards']==after['tradingCards'] and result.get('buddies')==after.get('buddies')))
+  page.reload(wait_until='domcontentloaded')
+  page.locator('.sock-gremlin-judge-v297').wait_for(state='attached')
+  check(source+' committed catch is result-only',page.locator('.special-catch-choices-v298 button').count()==0 and read()['inventory']==result['inventory'] and read().get('buddies')==result.get('buddies') and read()['tradingCards']==result['tradingCards'])
+  ack=page.evaluate("""k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;const raw=localStorage.getItem(k),index=currentRun.index;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).sockGremlinChallengeV297)throw Error('TEST fashion acknowledge');return old.call(this,key,v)};document.querySelector('.special-catch-continue-v298').click();const failed=raw===localStorage.getItem(k)&&currentRun.index===index;Storage.prototype.setItem=old;document.querySelector('.special-catch-continue-v298').click();return {failed,advanced:currentRun.index===index+1,c:JSON.parse(localStorage.getItem(k)).sockGremlinChallengeV297||null}}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+  check(source+' interrupted Continue advances exactly once',ack=={'failed':True,'advanced':True,'c':None})
+
+ # Paired seeded sampling of the actual final generators (not formula-only).
+ quest('peep')
+ probabilities=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;const area=selectedArea,G=window.DuckieGimmickRare,cd=G.cooldown();c.placement='placed';c.affection=1000;const N=20000;function sample(boost,mode){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};const totals={rare:0,rareSingle:0,rareDouble:0,double:0,duplicates:0,protected:{},gimmicks:{}};for(let i=0;i<N;i++){let seed=Math.imul(i+1,0x9e3779b9)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};G.setCooldown(0);const e=mode==='endless'?buildEncounterFromPool([],'endless'):makeStageEncounter(['cool-seagull','sea-turtle','catfish','seaunicorn','sea-star','puffer','shrimpie']);if(e.type==='enemy'){if(['porcupin','plushbun'].includes(e.enemyId)){totals.rare++;totals.rareSingle++}}else if(e.type==='double-enemy'){totals.double++;if(new Set(e.enemyIds).size!==e.enemyIds.length)totals.duplicates++;if(e.enemyIds.includes('porcupin')){totals.rare++;totals.rareDouble++}}else if(e.type==='gimmick'){totals.rare++;totals.gimmicks[e.gimmick]=(totals.gimmicks[e.gimmick]||0)+1}else totals.protected[e.type]=(totals.protected[e.type]||0)+1}return totals}try{selectedArea='ocean';return {N,endlessBase:sample('attack','endless'),endlessRare:sample('rare','endless'),stageBase:sample('attack','stage'),stageRare:sample('rare','stage')}}finally{Math.random=r;selectedArea=area;G.setCooldown(cd)}}""")
+ print('Paired encounter counts',probabilities,flush=True)
+ n=probabilities['N'];base=probabilities['endlessBase'];boost=probabilities['endlessRare']
+ check('Endless Rare adds one 20 percentage point budget',abs((boost['rare']-base['rare'])/n-.20)<.015)
+ check('Endless rare budget includes Double Trouble proportionally',abs((boost['rareDouble']-base['rareDouble'])/n-.20*.20/.87)<.012)
+ check('Endless protected categories and distinct doubles unchanged',base['protected']==boost['protected'] and base['double']==boost['double'] and boost['duplicates']==0 and not boost['gimmicks'])
+ base=probabilities['stageBase'];boost=probabilities['stageRare']
+ check('Ocean stage Rare adds one shared budget, not per family',abs((boost['rare']-base['rare'])/n-.20)<.025)
+ check('Ocean stage Rare leaves protected categories unchanged',base['protected']==boost['protected'] and base['double']==boost['double'])
+
+ # Check current earned boost against real shiny rate and original Mimic half/full.
+ hooks=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;function set(boost){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle}}set('attack');const baseline=currentShinyRate();set('shiny');const shiny=currentShinyRate();set('mimic');const half=DuckiePeepersMimic.half(),full=DuckiePeepersMimic.full();c.placement='inventory';return {baseline,shiny,half,full,inactive:DuckiePeepersMimic.full(),inactiveShiny:currentShinyRate()}}""")
+ check('Shiny current rate adds 20 points; removal restores original rate',abs(hooks['shiny']-hooks['baseline']-.20)<1e-9 and hooks['inactiveShiny']==hooks['baseline'])
+ check('Mimic half and full earned bonuses are additive and inactive when removed',hooks['half']==.1 and hooks['full']==.2 and hooks['inactive']==0)
+
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
