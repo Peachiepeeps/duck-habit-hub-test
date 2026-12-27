@@ -188,7 +188,7 @@
         const patch={};
         for(const key of new Set([...Object.keys(before),...Object.keys(hubSave)])){
           if(key!==DIRECT&&!same(before[key],hubSave[key])){
-            if(!same(before[key],data[key]))throw Error("Direct gimmick reward fields changed");
+            if(!same(before[key],data[key]))throw Error("Direct gimmick reward field changed: "+key);
             patch[key]=Object.hasOwn(hubSave,key)?{value:clone(hubSave[key])}:{remove:true};
           }
         }
@@ -460,7 +460,7 @@
         return {message:`Quackers: A lucky duck indeed! You won ${reward}!`,reward};
         },outcome=>{const reward=outcome.reward;summary.textContent=`✨ ${reward}!`;
         const next=document.createElement('button');next.type='button';next.className='pixel-button primary';next.textContent='Continue';
-        next.addEventListener('click',()=>finish(outcome.message,false),{once:true});
+        next.addEventListener('click',()=>finish(outcome.message,!hubSave[DIRECT]),{once:true});
         controls.append(next);if(!hubSave[DIRECT])persistAll();});
       },{once:true});pond.append(b);
     });
