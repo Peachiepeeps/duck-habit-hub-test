@@ -327,10 +327,21 @@ with sync_playwright() as p:
   before=read()
   page.evaluate("""k=>{const old=Storage.prototype.setItem;try{Storage.prototype.setItem=function(key,v){if(key===k)throw Error('TEST Shiyu final run fault');return old.call(this,key,v)};document.querySelector('.love-interest-reward-popup-v290 button').click()}finally{Storage.prototype.setItem=old}}""",SAVE)
   check('Shiyu run-clear failure retains rewarded reunion and boss receipt',read()==before)
-  page.reload(wait_until='domcontentloaded')
+  if not repeat:page.reload(wait_until='domcontentloaded')
   page.locator('.love-interest-reward-popup-v290 button').evaluate('(b)=>b.click()')
   complete=read()
   check('Shiyu boss and reunion final Continue clears once without replay','duckQuestVictoryV1' not in complete and complete['duckQuest']['bossWins']==chest['duckQuest']['bossWins']+1 and complete['duckQuest']['completedRuns']==chest['duckQuest']['completedRuns']+1 and complete['coins']==chest['coins'] and complete['duckCollectionCounts']['yukine-duck']==rewarded['duckCollectionCounts']['yukine-duck'])
+
+ # Shiyu boss miss: first original roll is a miss and must not silently
+ # become a reunion after a failed run-clear write and opposite RNG.
+ quest('shiyu')
+ page.evaluate("""async()=>{const r=Math.random;Math.random=()=>.99;try{hubSave.companions.items.mushi.placement='placed';currentRun.index=3;currentRun.area='meadow';currentRun.plan[3]={type:'boss',enemyId:'mushroom-cat'};resetDoubleBattleUi();startEnemy('mushroom-cat',{suppressIntro:true});persistAll();await enemyDefeated();await openPendingChest()}finally{Math.random=r}}""")
+ boss_before=read()
+ page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem;let n=0;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&++n===2)throw Error('TEST no-reunion result fault');return old.call(this,key,v)};await openPendingChest()}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ check('Shiyu boss missed reunion is saved before failed final progression',read()['duckQuestVictoryV1']['reunion']=={'scene':None,'rewarded':False} and read()['duckQuest']['bossWins']==boss_before['duckQuest']['bossWins'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>0;try{await openPendingChest()}finally{Math.random=r}}")
+ check('Shiyu saved missed reunion never rerolls after reload','duckQuestVictoryV1' not in read() and read()['duckQuest']['bossWins']==boss_before['duckQuest']['bossWins']+1 and page.locator('.love-interest-dialogue-actions').count()==0)
 
  # Real successful ordinary capture. Catch grant is already durable before the
  # recovery boundary; reopening the chest must not consume another Pon or catch.
@@ -362,9 +373,9 @@ with sync_playwright() as p:
   c=read()
   check(event+' restores original choice and award without battle credit',c['duckQuestVictoryV1']['output']==staged['output'] and c['coins']==before['coins']+staged['output']['coins'] and c['duckQuest']['totalBattlesWon']==before['duckQuest']['totalBattlesWon'])
   page.reload(wait_until='domcontentloaded')
-  check(event+' committed reload does not replay reward',read()['coins']==c['coins'] and page.evaluate("()=>!!pendingChest?.opened"))
-  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
-  check(event+' Continue clears receipt','duckQuestVictoryV1' not in read())
+  check(event+' committed reload restores original post-floor Continue and does not replay reward',read()['coins']==c['coins'] and page.evaluate("()=>!!pendingChest?.opened&&!ui.postFloorActions.classList.contains('hidden')"))
+  page.evaluate("()=>{const r=Math.random;Math.random=()=>.99;try{ui.continueButton.click()}finally{Math.random=r}}")
+  check(event+' Continue clears receipt and advances once','duckQuestVictoryV1' not in read() and page.evaluate("()=>currentRun.index")==1)
 
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
