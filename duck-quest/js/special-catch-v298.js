@@ -12,14 +12,14 @@
     if(!container||!enemy||typeof onComplete!=="function") return;
     let attempted=Boolean(wasAttempted),done=false,resultText=savedText||"";
     const section=document.createElement("section");
-    section.className="special-catch-v298";
+    section.className=resolveAttempt?"special-catch-v298 special-catch-v314":"special-catch-v298";
     container.append(section);
 
     function finish(){if(done)return;done=true;if(onComplete()===false)done=false;}
     function render(){
       section.innerHTML="";
       const title=document.createElement("strong");
-      title.textContent=attempted?"Buddy Pon attempt complete!":"Want to befriend it?";
+      title.textContent=attempted?(resolveAttempt&&resultText.startsWith("Caught!")?"Caught! ♡":"Buddy Pon attempt complete!"):"Want to befriend it?";
       const copy=document.createElement("small");
       copy.textContent=resultText || (enemy.shiny
         ? "Shiny encounter! Any Buddy Pon is a guaranteed catch."
@@ -72,7 +72,8 @@
         },{once:true});
         choices.append(b);
       }
-      section.append(choices);
+      // Existing v314 presentation removes spent choices after a completed opt-in throw.
+      if(!resolveAttempt||!attempted)section.append(choices);
       const next=document.createElement("button");next.type="button";next.className="pixel-button primary special-catch-continue-v298";
       next.textContent=currentRun?.mode==="endless"?"Next Floor":"Continue";
       next.addEventListener("click",finish);section.append(next);
