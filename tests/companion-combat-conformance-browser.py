@@ -111,29 +111,34 @@ with sync_playwright() as p:
  check('acknowledged Jackpot does not resurface or pay again',page.locator('#peepers-jackpot').count()==0 and read()['coins']==before)
 
 
- # Actual Open handler fault/retry, with a real generated award and TEST-only save.
+ # Real victory, prepared receipt survives a failed award write and full reload.
  quest('peep')
  result=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');
- const oldRng=Math.random,oldSet=Storage.prototype.setItem,oldGenerate=generateRewards;let generated=0,attempts=0;
- const before=localStorage.getItem(k);generateRewards=function(){generated++;return oldGenerate.apply(this,arguments)};
- try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===1)throw new DOMException('TEST fault','QuotaExceededError');return oldSet.call(this,key,v)};
- await openPendingChest();const failed={same:localStorage.getItem(k)===before,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled,locked:actionLocked,staged:!!window.DuckieBattleRewardRetryInput()};
- let retryWrites=0;Storage.prototype.setItem=function(key,v){if(key===k&&++retryWrites>1)throw new DOMException('TEST redundant write fault','QuotaExceededError');return oldSet.call(this,key,v)};
- Math.random=()=>0;let retryError=null;try{await openPendingChest()}catch(error){retryError=String(error)}return {failed,generated,retryWrites,retryError,opened:!!pendingChest.opened,coins:JSON.parse(localStorage.getItem(k)).coins,prior:JSON.parse(before).coins,popup:!!document.getElementById('peepers-jackpot')};
+ persistAll();const oldRng=Math.random,oldSet=Storage.prototype.setItem,oldGenerate=generateRewards;let generated=0,attempts=0;
+ const before=JSON.parse(localStorage.getItem(k));generateRewards=function(){generated++;return oldGenerate.apply(this,arguments)};
+ try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===2)throw new DOMException('TEST final award fault','QuotaExceededError');return oldSet.call(this,key,v)};
+ await openPendingChest();const saved=JSON.parse(localStorage.getItem(k)),j=saved.duckQuestVictoryV1;
+ return {generated,attempts,phase:j?.phase,id:j?.id,runId:j?.runId,output:j?.output,input:j?.input,prior:before.coins,coins:saved.coins,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled,locked:actionLocked,staged:!!window.DuckieBattleRewardRetryInput()};
  }finally{Math.random=oldRng;Storage.prototype.setItem=oldSet;generateRewards=oldGenerate}}""",SAVE)
  print(result,flush=True)
- check('actual victory Open failure rolls back, same-page retry keeps original reward without reroll',result['failed']=={'same':True,'unopened':True,'enabled':True,'locked':False,'staged':True} and result['generated']==1 and result['retryWrites']==1 and result['retryError'] is None and result['opened'] and result['coins']>result['prior'] and not result['popup'])
- # Deliberately interrupt a second victory, then reload a fresh page. No restore
- # is claimed until a durable adventure/encounter identity exists.
- result=page.evaluate("""async k=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');
- const old=Storage.prototype.setItem,rng=Math.random,before=localStorage.getItem(k);
- try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k)throw new DOMException('TEST fault','QuotaExceededError');return old.call(this,key,v)};await openPendingChest();return {before,staged:!!window.DuckieBattleRewardRetryInput(),unchanged:localStorage.getItem(k)===before};}
- finally{Storage.prototype.setItem=old;Math.random=rng}}""",SAVE)
- check('interrupted precommit victory keeps durable save unchanged',result['staged'] and result['unchanged'])
+ check('actual Open saves original selected outcome before failed award write',result['generated']==1 and result['attempts']==2 and result['phase']=='prepared' and result['id'] and result['runId'] and result['coins']==result['prior'] and result['unopened'] and result['enabled'] and not result['locked'] and result['staged'])
  page.reload(wait_until='domcontentloaded')
- restored=page.evaluate("""k=>({save:localStorage.getItem(k),run:!!currentRun,chest:!!pendingChest,popup:!!document.getElementById('peepers-jackpot')})""",SAVE)
- check('fresh browser after failed reward does not create phantom payout',__import__('json').loads(restored['save'])['coins']==__import__('json').loads(result['before'])['coins'] and not restored['popup'])
- print('SAVED VICTORY RECOVERY PROBE: '+('restored' if restored['run'] and restored['chest'] else 'KNOWN GAP: run/chest not restored after precommit reload'),flush=True)
+ restored=page.evaluate("""()=>({run:currentRun?.victoryRunId,chest:pendingChest?.victoryId,opened:pendingChest?.opened||false,input:window.DuckieBattleRewardRetryInput()})""")
+ print(restored,flush=True)
+ check('prepared victory restores same run, encounter and original reward input',restored['run']==result['runId'] and restored['chest']==result['id'] and not restored['opened'] and restored['input']==result['input'])
+ commit=page.evaluate("""async k=>{const old=generateRewards,rng=Math.random;let generated=0;generateRewards=()=>{generated++;throw Error('TEST reroll')};Math.random=()=>0;try{await openPendingChest();const d=JSON.parse(localStorage.getItem(k)),j=d.duckQuestVictoryV1;return {generated,phase:j?.phase,id:j?.id,output:j?.output,coins:d.coins,opened:!!pendingChest?.opened,popup:!!document.getElementById('peepers-jackpot')}}finally{generateRewards=old;Math.random=rng}}""",SAVE)
+ print(commit,flush=True)
+ check('reload retry commits exact original reward once with opposite RNG',commit['generated']==0 and commit['phase']=='committed' and commit['id']==result['id'] and commit['output']==result['output'] and commit['coins']==result['prior']+result['output']['coins'] and commit['opened'] and not commit['popup'])
+ page.reload(wait_until='domcontentloaded')
+ check('committed victory reload presents Continue without replay',page.evaluate("()=>pendingChest?.opened&&ui.openChest.textContent==='Continue'") and read()['coins']==commit['coins'])
+ # Failed acknowledgement leaves receipt, and second reload still shows it.
+ ack=page.evaluate("""async k=>{const old=Storage.prototype.setItem;try{Storage.prototype.setItem=function(key,v){if(key===k)throw new DOMException('TEST ack fault','QuotaExceededError');return old.call(this,key,v)};await openPendingChest();return {opened:pendingChest?.opened,id:JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1?.id}}finally{Storage.prototype.setItem=old}}""",SAVE)
+ check('failed Continue acknowledgment retains committed receipt',ack['opened'] and ack['id']==result['id'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("async()=>{const old=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=old}}")
+ check('successful Continue clears receipt and next refresh cannot replay it','duckQuestVictoryV1' not in read() and read()['coins']==commit['coins'])
+ page.reload(wait_until='domcontentloaded')
+ check('acknowledged victory does not restore again',page.evaluate("()=>!pendingChest") and read()['coins']==commit['coins'])
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
