@@ -637,6 +637,7 @@ with sync_playwright() as p:
  # exact data, not a previous result or synthetic prepared receipt.
  DIRECT='duckQuestGimmickRewardV1'
  direct_fixture=isolated_probe_save
+ cross_fixture=direct_fixture
  for kind,choice,selector,roll,want in [
   ('pippa','accept','Accept Letter',0,'letter'),
   ('ghost-girl','food:apple','Apple',0,'food'),
@@ -652,7 +653,7 @@ with sync_playwright() as p:
  ]:
   page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
   quest('peep')
-  before=page.evaluate("""([k,kind])=>{const r=Math.random;Math.random=()=>.99;try{hubSave.coins=10000;hubSave.inventory.apple=3;hubSave.inventory.yarn=3;hubSave.companions.items.peepers.placement='inventory';currentRun.plan[0]={type:'gimmick',gimmick:kind};persistAll();startEncounter();return JSON.parse(localStorage.getItem(k))}finally{Math.random=r}}""",[SAVE,kind])
+  before=page.evaluate("""([k,kind])=>{const r=Math.random;Math.random=()=>kind==='angy-duck'||kind==='lucky-cat'?.01:.99;try{hubSave.coins=10000;hubSave.inventory.apple=3;hubSave.inventory.yarn=3;hubSave.companions.items.peepers.placement='inventory';currentRun.plan[0]={type:'gimmick',gimmick:kind};persistAll();startEncounter();return JSON.parse(localStorage.getItem(k))}finally{Math.random=r}}""",[SAVE,kind])
   page.evaluate("""async ([k,kind,choice,selector,roll])=>{const r=Math.random,old=Storage.prototype.setItem;try{
     if(choice.startsWith('defeat:')){Math.random=()=>kind==='rotten-egg'?.7:.99;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent===selector).click();}
     const before=localStorage.getItem(k);const errors=[];Math.random=()=>roll;
@@ -661,7 +662,7 @@ with sync_playwright() as p:
     else {const b=selector==='pond'?document.querySelector('.quack-pond-v356 button'):[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent.trim()===selector||b.textContent.trim().startsWith(selector+'×'));if(!b)throw Error('TEST direct action missing '+selector);b.click();await sleep(200);}
   }catch(e){console.warn('TEST legacy direct reward',e)}finally{Storage.prototype.setItem=old;Math.random=r}}""",[SAVE,kind,choice,selector,roll])
   receipt=read().get(DIRECT,{})
-  print('direct receipt',kind,choice,receipt.get('phase'),list(receipt.get('patch',{})),'prior direct',bool(before.get(DIRECT)),'prior ordinary',bool(before.get('duckQuestVictoryV1')),flush=True)
+  print('direct receipt',kind,choice,receipt.get('phase'),receipt.get('choice'),list(receipt.get('patch',{})),'prior direct',bool(before.get(DIRECT)),'prior ordinary',bool(before.get('duckQuestVictoryV1')),flush=True)
   check(kind+' '+choice+' prepared original reward without early payout',receipt.get('phase')=='prepared' and receipt.get('choice')==choice and all(read().get(k)==before.get(k) for k in ['coins','inventory','tradingCards','gimmicksV288','buddies','buddyBoxV265','duckCollectionCounts']))
   if receipt.get('phase')!='prepared':continue
   outcome=receipt['outcome']['message'];patch=receipt['patch']
@@ -687,6 +688,7 @@ with sync_playwright() as p:
   check(kind+' '+choice+' committed reload cannot replay or reselect',all(read().get(k)==after.get(k) for k in patch) and page.evaluate("()=>!ui.postFloorActions.classList.contains('hidden')&&!document.querySelector('#gimmickMenuV288')"))
   ack=page.evaluate("""k=>{const r=Math.random,old=Storage.prototype.setItem,raw=localStorage.getItem(k),index=currentRun.index;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).duckQuestGimmickRewardV1)throw Error('TEST direct acknowledge');return old.call(this,key,v)};ui.continueButton.click();const failed=localStorage.getItem(k)===raw&&currentRun.index===index;Storage.prototype.setItem=old;ui.continueButton.click();return {failed,advanced:currentRun.index===index+1,cleared:!JSON.parse(localStorage.getItem(k)).duckQuestGimmickRewardV1}}finally{Storage.prototype.setItem=old;Math.random=r}}""",SAVE)
   check(kind+' '+choice+' failed Continue refuses advance and retry clears receipt',ack=={'failed':True,'advanced':True,'cleared':True})
+  if want=='friendly' and ack['cleared']:cross_fixture=page.evaluate('k=>localStorage.getItem(k)',SAVE)
  # Actual plan wrapper order, including both late shared-family overwrites.
  # Force only the selected boost as a fixture, not the generator or its RNG.
  page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
@@ -708,7 +710,7 @@ with sync_playwright() as p:
 
  # Original cross-fixture anomaly: independent ordinary victory after the direct
  # reward state, with warning causes captured, not just a write-count fault.
- page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,cross_fixture])
  quest('peep')
  cross=page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem,warn=console.warn,diagnostics=[];console.warn=(...args)=>{diagnostics.push(args.map(x=>String(x?.cause||x)).join(' '));warn.apply(console,args)};try{Math.random=()=>.99;const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='committed')throw Error('TEST cross award commit');return old.call(this,key,v)};await openPendingChest();Storage.prototype.setItem=old;const data=JSON.parse(localStorage.getItem(k));data.coins+=123;data.crossFixtureNewer='keep';localStorage.setItem(k,JSON.stringify(data));const newer=localStorage.getItem(k);await openPendingChest();return {phase:data.duckQuestVictoryV1?.phase,unchanged:localStorage.getItem(k)===newer,unopened:!pendingChest?.opened,diagnostics}}finally{Math.random=r;Storage.prototype.setItem=old;console.warn=warn}}""",SAVE)
  print('cross-fixture direct then ordinary conflict',cross,flush=True)
@@ -719,7 +721,8 @@ with sync_playwright() as p:
  wardrobe=page.evaluate("""()=>{const G=DuckieGimmickRare,S=DuckieSockFashionShared,r=Math.random;const before=JSON.parse(JSON.stringify(hubSave));const cd=G.cooldown();function pool(){const seen={};for(let i=0;i<100;i++){Math.random=()=>i/100;const e=G.roll();seen[e.gimmick]=(seen[e.gimmick]||0)+1;}return Object.keys(seen).sort()}try{hubSave.universalClothingV311={copies:{}};for(const id of Object.keys(hubSave.inventory))if(id.startsWith('uclothes-'))delete hubSave.inventory[id];const unavailable=S.achievable(hubSave,'peep'),without=pool();hubSave.universalClothingV311={copies:{glasses:[{id:'TEST-glasses',familyId:'glasses'}]}};hubSave.inventory['uclothes-r-bow']=1;const available=S.achievable(hubSave,'peep'),withWardrobe=pool();return {unavailable,without,available,withWardrobe}}finally{for(const k of Object.keys(hubSave))delete hubSave[k];Object.assign(hubSave,before);hubSave.duckQuest=questSave;Math.random=r;G.setCooldown(cd)}}""")
  check('actual gimmick selector excludes unavailable fashion and includes both eligible wanderers',not wardrobe['unavailable'] and wardrobe['available'] and len(wardrobe['without'])==8 and len(wardrobe['withWardrobe'])==10 and {'sock-gremlin','bownny'}==set(wardrobe['withWardrobe'])-set(wardrobe['without']))
  # Equipped real Shimmer tiers are retained under the additive Shiny Boost.
- shimmer=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.affection=1000;const state=charmState(),rows=[];for(const id of ['shimmer-bronze','shimmer-silver','shimmer-gold','shimmer-rose-gold']){state.owned[id]=true;state.equippedByCharacter.peep=[id];c.flags.selection={boost:'attack',runId:fx.runId,cycle:fx.cycle};const base=currentShinyRate();c.flags.selection.boost='shiny';rows.push([base,currentShinyRate()]);}return rows}""")
+ shimmer=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx;c.placement='placed';c.affection=1000;const rows=[];for(const id of ['shimmer-bronze','shimmer-silver','shimmer-gold','shimmer-rose-gold']){const state=charmState();state.owned[id]=true;state.equippedByCharacter.peep=[id];c.flags.selection={boost:'attack',runId:fx.runId,cycle:fx.cycle};const base=currentShinyRate();c.flags.selection.boost='shiny';rows.push([base,currentShinyRate()]);}return rows}""")
+ print('actual shimmer rates',shimmer,flush=True)
  check('all four actual Shimmer charm tiers retain original rate plus 20 points',all(abs(a-base)<1e-9 and abs(b-base-.20)<1e-9 for (a,b),base in zip(shimmer,[1/400,1/300,1/200,1/100])))
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
