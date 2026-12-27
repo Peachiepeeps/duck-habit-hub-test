@@ -71,6 +71,17 @@ with sync_playwright() as p:
  # One eligible enemy action, not a separate roll per hit. First dodge prevents both hits.
  result=page.evaluate("""async()=>{const c=hubSave.companions.items;c.mimori.placement='inventory';c.parapara.placement='placed';startEnemy('strawbunny',{suppressIntro:true});currentRun.hp=currentRun.maxHp;currentRun.companionFx.momentum=false;currentEnemy.attackNow=5;currentEnemy.variantSpecial={type:'double-hit',name:'TEST Double Bonk',chance:1,hits:2,multiplier:1};const r=Math.random;let n=0;Math.random=()=>++n<=2?0:.99;try{let hp=currentRun.hp;await tryEnemySpecialVariantMove();return {hp,after:currentRun.hp,ready:currentRun.companionFx.momentum}}finally{Math.random=r}}""")
  print(result,flush=True);check('Para dodge prevents entire double-hit action',result['hp']==result['after'] and result['ready'])
+ # New v313 move-order regression through the actual browser wrapper chain.
+ result=page.evaluate("""async()=>{const c=hubSave.companions.items;const rng=Math.random;const level=activeHeroProgress().level;try{
+ activeHeroProgress().level=25;c.parapara.placement='placed';c.renji.placement='placed';c.nemunemu.placement='placed';c.mimori.placement='inventory';
+ startEnemy('puffer',{suppressIntro:true});currentEnemy.variantGuardHitsRemaining=0;currentRun.hp=1;currentRun.companionFx.momentum=false;
+ let before=currentEnemy.hpNow;Math.random=()=>0;await performEnemyAttack();const guard={hits:currentEnemy.variantGuardHitsRemaining,hp:currentRun.hp,enemyHp:currentEnemy.hpNow,before,ready:!!currentRun.companionFx.momentum,sleep:currentEnemy.nemuSleepTurns||0};
+ Math.random=rng;startEnemy('feathertail',{suppressIntro:true});currentRun.hp=currentRun.maxHp;currentRun.companionFx.momentum=false;skillState.heroNextAttackMultiplier=1;
+ before=currentRun.hp;Math.random=()=>0;await performEnemyAttack();return {guard,tail:{hp:currentRun.hp,before,ready:currentRun.companionFx.momentum,weaken:skillState.heroNextAttackMultiplier}};
+ }finally{Math.random=rng;activeHeroProgress().level=level;c.renji.placement='inventory';c.nemunemu.placement='inventory';skillState.heroNextAttackMultiplier=1}}""")
+ print(result,flush=True)
+ check('v313 Guard is not a dodge/counter/Sleep opportunity',result['guard']['hits']==1 and result['guard']['hp']==1 and result['guard']['enemyHp']==result['guard']['before'] and not result['guard']['ready'] and not result['guard']['sleep'])
+ check('v313 normal Tail Sweep selected before Para dodge, accompanying weaken retained',result['tail']['hp']==result['tail']['before'] and result['tail']['ready'] and result['tail']['weaken']==.8)
  # Actual AoE requires the live double-encounter model.
  result=page.evaluate("""async()=>{const r=Math.random;Math.random=()=>.99;try{const move=MOMOKO_SKILLS.find(s=>s.id==='momoko-tsunami');async function trial(ready){currentRun.plan[currentRun.index]={type:'double-enemy',enemyIds:['strawbunny','bee']};startDoubleBattle(['strawbunny','bee']);for(const e of doubleBattleEnemies){e.hpNow=e.maxHp=1000;e.attackNow=1}currentRun.hp=currentRun.maxHp;currentRun.companionFx.momentum=ready;await useSkill(move);return doubleBattleEnemies.map(e=>1000-e.hpNow)}return {base:await trial(false),boosted:await trial(true),ready:currentRun.companionFx.momentum}}finally{Math.random=r}}""")
  print(result,flush=True);check('actual Momoko Tsunami boosts both targets',result['boosted']==[math.ceil(x*1.25) for x in result['base']] and not result['ready'])
@@ -98,6 +109,30 @@ with sync_playwright() as p:
  page.locator('#peepers-jackpot').get_by_role('button',name='Next',exact=True).evaluate('(el)=>el.click()')
  page.reload(wait_until='domcontentloaded')
  check('acknowledged Jackpot does not resurface or pay again',page.locator('#peepers-jackpot').count()==0 and read()['coins']==before)
+
+
+ # Actual Open handler fault/retry, with a real generated award and TEST-only save.
+ quest('peep')
+ result=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();
+ const oldRng=Math.random,oldSet=Storage.prototype.setItem,oldGenerate=generateRewards;let generated=0,attempts=0;
+ const before=localStorage.getItem(k);generateRewards=function(){generated++;return oldGenerate.apply(this,arguments)};
+ try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++attempts===1)throw new DOMException('TEST fault','QuotaExceededError');return oldSet.call(this,key,v)};
+ await openPendingChest();const failed={same:localStorage.getItem(k)===before,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled,locked:actionLocked,staged:!!window.DuckieBattleRewardRetryInput()};
+ Storage.prototype.setItem=oldSet;Math.random=()=>0;await openPendingChest();return {failed,generated,opened:!!pendingChest.opened,coins:JSON.parse(localStorage.getItem(k)).coins,prior:JSON.parse(before).coins,popup:!!document.getElementById('peepers-jackpot')};
+ }finally{Math.random=oldRng;Storage.prototype.setItem=oldSet;generateRewards=oldGenerate}}""",SAVE)
+ print(result,flush=True)
+ check('actual victory Open failure rolls back, same-page retry keeps original reward without reroll',result['failed']=={'same':True,'unopened':True,'enabled':True,'locked':False,'staged':True} and result['generated']==1 and result['opened'] and result['coins']>result['prior'] and not result['popup'])
+ # Deliberately interrupt a second victory, then reload a fresh page. No restore
+ # is claimed until a durable adventure/encounter identity exists.
+ result=page.evaluate("""async k=>{const fx=currentRun.companionFx,c=hubSave.companions.items.peepers;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();
+ const old=Storage.prototype.setItem,rng=Math.random,before=localStorage.getItem(k);
+ try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k)throw new DOMException('TEST fault','QuotaExceededError');return old.call(this,key,v)};await openPendingChest();return {before,staged:!!window.DuckieBattleRewardRetryInput(),unchanged:localStorage.getItem(k)===before};}
+ finally{Storage.prototype.setItem=old;Math.random=rng}}""",SAVE)
+ check('interrupted precommit victory keeps durable save unchanged',result['staged'] and result['unchanged'])
+ page.reload(wait_until='domcontentloaded')
+ restored=page.evaluate("""k=>({save:localStorage.getItem(k),run:!!currentRun,chest:!!pendingChest,popup:!!document.getElementById('peepers-jackpot')})""",SAVE)
+ check('fresh browser after failed reward does not create phantom payout',__import__('json').loads(restored['save'])['coins']==__import__('json').loads(result['before'])['coins'] and not restored['popup'])
+ print('SAVED VICTORY RECOVERY PROBE: '+('restored' if restored['run'] and restored['chest'] else 'KNOWN GAP: run/chest not restored after precommit reload'),flush=True)
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
