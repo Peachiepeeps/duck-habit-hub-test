@@ -395,7 +395,7 @@
       const giftReward=pendingChest?.giftReward?{...pendingChest.giftReward}:null;
       lastGiftGrantV264=null;
       const result=await oldOpenChestV264();
-      if(giftReward&&lastGiftGrantV264){
+      if(giftReward&&lastGiftGrantV264&&pendingChest?.opened){
         showGiftRewardVisual(lastGiftGrantV264,giftReward);
         ui.chestCaption.textContent=lastGiftGrantV264.notes?.length?lastGiftGrantV264.notes.join(" · "):"Card reward collected!";
       }

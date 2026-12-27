@@ -81,6 +81,8 @@
   const previousStartEnemy=startEnemy;
   startEnemy=function(enemyId,options={}){
     const result=previousStartEnemy(enemyId,options);
+    // The forced Amethyst reveal already has its shiny stats/art. Retain only its exact chest identity.
+    if(enemyId==='mimic' && currentEnemy?.shiny && options.forceShiny && options.mimicChestStyle==='amethyst') currentEnemy.mimicChestStyle='amethyst';
     if(enemyId==='mimic' && currentEnemy && !options.forceShiny){
       const v=CHESTS[String(options.mimicChestStyle || currentEnemy.mimicChestStyle || 'regular')] || CHESTS.regular;
       currentEnemy.name=v.mimicName;

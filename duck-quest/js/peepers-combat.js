@@ -295,7 +295,7 @@
     if(chest.kind==="normal")
       return !chest.enemy.boss&&!chest.doubleTrouble&&(
         encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&(ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id)||chest.enemy.id==="plushbun"||chest.enemy.id==="porcupin"&&chest.enemy._cozyDropV298&&typeof chest.cozyDropV298==="string")||
-        encounter?.type==="gift-box"&&chest.enemy.id==="gift-mimic"&&!chest.enemy.victoryCaptured&&["regular","lucky","shiny"].includes(chest.enemy.giftStyle)&&chest.giftReward&&JSON.stringify(chest.giftReward)===JSON.stringify(chest.enemy.giftReward)||
+        encounter?.type==="enemy"&&encounter.enemyId==="gift-mimic"&&chest.enemy.id==="gift-mimic"&&!chest.enemy.victoryCaptured&&["regular","lucky","shiny"].includes(chest.enemy.giftStyle)&&chest.giftReward&&JSON.stringify(chest.giftReward)===JSON.stringify(chest.enemy.giftReward)||
         chest.enemy.id==="mimic"&&(
           encounter?.type==="mimic"&&chest.enemy.mimicChestStyle==="regular"||
           encounter?.type==="rare-chest"&&chest.enemy.mimicChestStyle==="lucky"||
