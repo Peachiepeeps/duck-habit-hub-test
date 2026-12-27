@@ -111,6 +111,12 @@ with sync_playwright() as p:
  check('acknowledged Jackpot does not resurface or pay again',page.locator('#peepers-jackpot').count()==0 and read()['coins']==before)
 
 
+ # Peepers' dodge must not intercept a non-damaging v313 Guard.
+ quest('peep')
+ result=page.evaluate("""async()=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'dodge',runId:fx.runId,cycle:fx.cycle};const hero=activeHeroProgress(),level=hero.level,rng=Math.random;try{hero.level=25;startEnemy('puffer',{suppressIntro:true});currentEnemy.variantGuardHitsRemaining=0;currentRun.hp=currentRun.maxHp;let calls=0;Math.random=()=>{calls++;return 0};await performEnemyAttack();const guard={hits:currentEnemy.variantGuardHitsRemaining,calls,hp:currentRun.hp};currentEnemy.variantGuardHitsRemaining=0;calls=0;Math.random=()=>++calls===1?.99:0;await performEnemyAttack();return {guard,direct:{hp:currentRun.hp,calls},max:currentRun.maxHp}}finally{Math.random=rng;hero.level=level}}""")
+ print(result,flush=True)
+ check('Peepers selected v313 Guard does not roll dodge; selected damaging move does',result['guard']=={'hits':1,'calls':1,'hp':result['max']} and result['direct']=={'hp':result['max'],'calls':2})
+
  # Real victory, prepared receipt survives a failed award write and full reload.
  quest('peep')
  result=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();if(!pendingChest?.enemy)throw Error('Expected victory chest');
@@ -139,6 +145,12 @@ with sync_playwright() as p:
  check('successful Continue clears receipt and next refresh cannot replay it','duckQuestVictoryV1' not in read() and read()['coins']==commit['coins'])
  page.reload(wait_until='domcontentloaded')
  check('acknowledged victory does not restore again',page.evaluate("()=>!pendingChest") and read()['coins']==commit['coins'])
+
+ # The prepared checkpoint must not overwrite a newer save from another tab.
+ quest('peep')
+ conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});await enemyDefeated();persistAll();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
+ const d=JSON.parse(localStorage.getItem(k));d.coins+=1234;d.newerTestField='keep';localStorage.setItem(k,JSON.stringify(d));const newer=localStorage.getItem(k);await openPendingChest();return {phase:d.duckQuestVictoryV1?.phase,unchanged:localStorage.getItem(k)===newer,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled}}""",SAVE)
+ check('prepared victory retry rejects newer persisted save without overwriting it',conflict=={'phase':'prepared','unchanged':True,'unopened':True,'enabled':True})
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors

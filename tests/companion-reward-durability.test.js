@@ -188,3 +188,34 @@ test('v207 committed companion victory does not perform a second fallible shared
  assert.equal(f.writes(),1);assert.equal(f.save().coins,250310);assert.equal(c.pendingChest.opened,true);
  assert.equal(c.ui.openChest.textContent,'Continue');assert.equal(c.actionLocked,false);assert.ok(f.next());assert.equal(f.files.get(f.live),'LIVE-SENTINEL');
 });
+
+function boundedVictory(f){
+ const {c}=f;c.crypto={randomUUID:()=>'TEST-unique-run'};
+ Object.assign(c.currentRun,{mode:'normal',index:0,area:'meadow',rank:1,plan:[{type:'enemy',enemyId:'strawbunny'}]});
+ c.pendingChest={kind:'normal',enemy:{id:'strawbunny',_defeated:true,hpNow:0}};
+ c.DuckieVictoryBegin(c.pendingChest);
+ assert.equal(c.pendingChest.victoryId,'TEST-unique-run:0');
+}
+test('bounded prepared victory cannot overwrite a newer saved balance or unrelated state',()=>{
+ const f=fixture('peep'),{c}=f;boundedVictory(f);f.roll(.99);f.failAt(2);
+ assert.throws(()=>c.applyRewards(f.reward()),/save failed/);
+ const staged=f.save();assert.equal(staged.duckQuestVictoryV1.phase,'prepared');assert.equal(staged.coins,200);
+ staged.coins=777;staged.unrelated='newer';f.files.set(f.key,JSON.stringify(staged));
+ f.failAt(0);f.roll(0);assert.throws(()=>c.applyRewards(f.reward()),/save failed/);
+ assert.equal(f.calls(),0);assert.equal(f.save().coins,777);assert.equal(f.save().unrelated,'newer');
+ assert.equal(f.save().duckQuestVictoryV1.phase,'prepared');assert.equal(f.files.get(f.live),'LIVE-SENTINEL');
+});
+test('failed journal preparation retains selected outcome in RAM; retry stores and awards exactly once',()=>{
+ const f=fixture('peep'),{c}=f;boundedVictory(f);f.roll(0);f.failAt(1);
+ assert.throws(()=>c.applyRewards(f.reward()),/save failed/);
+ assert.equal(f.save().coins,200);assert.equal(f.save().duckQuestVictoryV1,undefined);
+ f.failAt(0);f.roll(.99);c.applyRewards(f.reward());
+ assert.equal(f.calls(),0);assert.equal(f.save().coins,250310);
+ assert.equal(f.save().duckQuestVictoryV1.phase,'committed');assert.ok(f.next());
+ c.applyRewards(f.reward());assert.equal(f.save().coins,250310);assert.equal(f.writes(),3);
+});
+test('Peepers v313 Puffer Guard cannot be dodged; selected direct attack can',async()=>{
+ const f=fixture('peep','dodge',{v313:true}),{c}=f;c.questSave.peep.level=25;c.currentEnemy.id='puffer';
+ f.roll(0,0);await c.performEnemyAttack();assert.equal(c.currentEnemy.variantGuardHitsRemaining,1);assert.equal(c.currentRun.hp,42);assert.equal(f.calls(),1);
+ c.currentEnemy.variantGuardHitsRemaining=0;f.roll(.99,0);await c.performEnemyAttack();assert.equal(c.currentRun.hp,42);assert.equal(f.calls(),2);
+});
