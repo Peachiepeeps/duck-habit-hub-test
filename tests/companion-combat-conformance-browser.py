@@ -376,6 +376,32 @@ with sync_playwright() as p:
  check('shiny capture reload commits exactly original debit, buddy and trading card',awarded['duckQuestVictoryV1']['phase']=='defeated' and awarded['inventory']['boss-buddy-pon']==1 and awarded['buddies']['collection'][key]['quantity']==catch_before.get('buddies',{}).get('collection',{}).get(key,{}).get('quantity',0)+1 and awarded['tradingCards']['owned'][card]==catch_before.get('tradingCards',{}).get('owned',{}).get(card,0)+1)
  page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest();await openPendingChest()}finally{Math.random=r}}")
  check('shiny captured chest acknowledges once','duckQuestVictoryV1' not in read())
+ # Failed first capture preparation, then original selected catch retry.
+ quest('peep')
+ first=page.evaluate("""async k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;try{
+ hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});hubSave.inventory['boss-buddy-pon']=2;persistAll();
+ const raw=localStorage.getItem(k),key=buddyKeyForEnemy(currentEnemy),card=DuckieTradingCards.cardIdForEnemy(currentEnemy);
+ Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='capture-prepared')throw Error('TEST first catch prepare');return old.call(this,key,v)};
+ await attemptBattleCapture('boss-buddy-pon');return {raw,key,card,unchanged:raw===localStorage.getItem(k),ram:hubSave.inventory['boss-buddy-pon'],id:pendingChest?.victoryId,enabled:!ui.openChest.disabled};
+ }finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ check('first capture preparation failure retains disk and Open retry',first['unchanged'] and first['ram']==2 and bool(first['id']) and first['enabled'])
+ first_before=read()
+ page.evaluate("""()=>{const old=captureBuddy;captureBuddy=()=>{throw Error('TEST first capture reroll')};try{DuckieVictoryBegin(pendingChest)}finally{captureBuddy=old}}""")
+ first_after=read()
+ check('first capture retry commits same identity and one Pon buddy card',first_after['duckQuestVictoryV1']['id']==first['id'] and first_after['inventory']['boss-buddy-pon']==1 and first_after['buddies']['collection'][first['key']]['quantity']==first_before.get('buddies',{}).get('collection',{}).get(first['key'],{}).get('quantity',0)+1 and first_after['tradingCards']['owned'][first['card']]==first_before.get('tradingCards',{}).get('owned',{}).get(first['card'],0)+1)
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest();await openPendingChest()}finally{Math.random=r}}")
+ quest('peep')
+ missed=page.evaluate("""async k=>{const old=Storage.prototype.setItem,r=Math.random,seq=enemyTurnSequence;let turns=0;Math.random=()=>.99;enemyTurnSequence=async()=>{turns++;};try{
+ hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});hubSave.inventory['buddy-pon']=2;persistAll();const raw=localStorage.getItem(k);
+ Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).inventory['buddy-pon']===1)throw Error('TEST missed Pon debit');return old.call(this,key,v)};
+ await attemptBattleCapture('buddy-pon');const retry=[...ui.commandGrid.querySelectorAll('button')].find(b=>b.textContent==='Retry save');
+ const failed={unchanged:raw===localStorage.getItem(k),qty:hubSave.inventory['buddy-pon'],turns,available:!!retry&&!retry.disabled};
+ Storage.prototype.setItem=old;Math.random=()=>0;await retry.onclick();
+ const data=JSON.parse(localStorage.getItem(k)),before=JSON.parse(raw);
+ return {failed,qty:data.inventory['buddy-pon'],sameBuddies:JSON.stringify(data.buddies)===JSON.stringify(before.buddies),sameCards:JSON.stringify(data.tradingCards)===JSON.stringify(before.tradingCards),turns,locked:actionLocked};
+ }finally{Math.random=r;Storage.prototype.setItem=old;enemyTurnSequence=seq}}""",SAVE)
+ check('missed Pon debit failure preserves disk and prevents enemy turn',missed['failed']=={'unchanged':True,'qty':2,'turns':0,'available':True})
+ check('miss retry spends one Pon and gives one enemy opportunity without reroll',missed['qty']==1 and missed['sameBuddies'] and missed['sameCards'] and missed['turns']==1 and not missed['locked'])
  # Actual regular Mimic and rare chest, not fabricated rewards.
  for encounter,enemy in [('mimic','mimic'),('rare-chest',None)]:
   quest('peep')
@@ -387,6 +413,48 @@ with sync_playwright() as p:
    page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
    check(encounter+' reward opens following reload',read().get('duckQuestVictoryV1',{}).get('phase')=='committed')
    page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+ # Independently drive the other eligible Mimic styles.
+ for type_,style in [('rare-chest','lucky'),('healthy-chest','healthy'),('mystery-chest','amethyst')]:
+  quest('peep')
+  page.evaluate("""async type=>{const r=Math.random;try{hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type};persistAll();Math.random=()=>0;startEncounter();Math.random=()=>type==='mystery-chest'?0:.99;await openPendingChest();Math.random=()=>.99;await enemyDefeated()}finally{Math.random=r}}""",type_)
+  j=read().get('duckQuestVictoryV1',{})
+  check(style+' Mimic actual defeat preserves style',j.get('phase')=='defeated' and j['chest']['enemy']['mimicChestStyle']==style and (style!='amethyst' or j['chest']['enemy']['shiny']))
+  if j.get('phase')=='defeated':
+   page.reload(wait_until='domcontentloaded')
+   page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+   check(style+' Mimic reward commits after reload',read().get('duckQuestVictoryV1',{}).get('phase')=='committed')
+   page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+ for enemy in ['strawbunny','plushbun','gift-mimic']:
+  quest('peep')
+  page.evaluate("""async enemy=>{const r=Math.random;try{hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]=enemy==='gift-mimic'?{type:'gift-box'}:{type:'enemy',enemyId:enemy};persistAll();
+ if(enemy==='gift-mimic'){Math.random=()=>0;startEncounter();await openPendingChest();}
+ else{Math.random=()=>.99;resetDoubleBattleUi();startEnemy(enemy,{suppressIntro:true,forceShiny:enemy==='strawbunny'});}
+ Math.random=()=>enemy==='plushbun'?0:.99;await enemyDefeated()}finally{Math.random=r}}""",enemy)
+  j=read().get('duckQuestVictoryV1',{})
+  check(enemy+' defeat preserves selected special reward identity',j.get('phase')=='defeated' and (j['chest']['enemy'].get('shiny') if enemy=='strawbunny' else bool(j['chest'].get('plushbunSurprise') if enemy=='plushbun' else j['chest'].get('giftReward'))))
+  if j.get('phase')=='defeated':
+   page.reload(wait_until='domcontentloaded')
+   page.evaluate("""async k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='committed')throw Error('TEST special award commit');return old.call(this,key,v)};await openPendingChest()}finally{Storage.prototype.setItem=old;Math.random=r}}""",SAVE)
+   staged=read()['duckQuestVictoryV1']
+   check(enemy+' selected special payout survives fault',staged['phase']=='prepared' and (enemy!='gift-mimic' or staged['output']['v264GiftGranted']['cardResults']))
+   page.reload(wait_until='domcontentloaded')
+   page.evaluate("""async()=>{const old=generateRewards;generateRewards=()=>{throw Error('TEST special reroll')};try{await openPendingChest()}finally{generateRewards=old}}""")
+   check(enemy+' reload uses original selected special output',read()['duckQuestVictoryV1']['phase']=='committed' and read()['duckQuestVictoryV1']['output']==staged['output'])
+   if enemy=='gift-mimic':
+    page.reload(wait_until='domcontentloaded')
+    check('Gift Mimic committed card visual restored',page.locator('#giftRewardVisualV264').count()==1 and read()['duckQuestVictoryV1']['output']==staged['output'])
+   page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest()}finally{Math.random=r}}")
+ quest('peep')
+ cozy=page.evaluate("""async k=>{const r=Math.random,old=Storage.prototype.setItem;Math.random=()=>.99;try{
+ hubSave.companions.items.peepers.placement='placed';currentRun.plan[0]={type:'enemy',enemyId:'porcupin'};resetDoubleBattleUi();startEnemy('porcupin',{suppressIntro:true});persistAll();const before=JSON.parse(localStorage.getItem(k));
+ Math.random=()=>0;Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='defeated')throw Error('TEST cozy commit');return old.call(this,key,v)};await enemyDefeated();return {coins:before.coins,run:currentRun.victoryRunId};
+ }finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ j=read()['duckQuestVictoryV1']
+ check('Porcupin cozy selection persists without early grant',j['phase']=='defeat-prepared' and j['chest']['cozyDropV298']=='12 bonus Pink Coins' and read()['coins']==cozy['coins'])
+ page.reload(wait_until='domcontentloaded')
+ page.evaluate("""()=>{const r=Math.random;Math.random=()=>.99;try{DuckieVictoryBegin(pendingChest)}finally{Math.random=r}}""")
+ check('Porcupin cozy reload commits original coins before chest',read()['duckQuestVictoryV1']['phase']=='defeated' and read()['coins']==cozy['coins']+12)
+ page.evaluate("async()=>{const r=Math.random;Math.random=()=>.99;try{await openPendingChest();await openPendingChest()}finally{Math.random=r}}")
  # Actual event choice auto-opens the original Picnic/Fountain reward. No
  # companion battle credits or Jackpot/Sharing on nonbattle events.
  for event in ['lucky-picnic','wishing-fountain']:
@@ -407,9 +475,9 @@ with sync_playwright() as p:
 
  # Recorded completed UFONO minigame, not a simulated reward implementation.
  quest('peep')
- page.evaluate("""()=>{hubSave.ufonoChallengeV298={version:'24.298',status:'return',createdAt:Date.now(),activeCharacterId:'peep',variant:'base',shiny:false,game:'memory',gameName:'Memory Match',run:JSON.parse(JSON.stringify(currentRun))};persistAll()}""")
+ page.evaluate("""()=>{hubSave.ufonoChallengeV298={version:'24.298',status:'return',createdAt:Date.now(),activeCharacterId:'peep',variant:'base',shiny:false,game:'memory',gameName:'Memory Match',run:JSON.parse(JSON.stringify(currentRun))};hubSave.inventory['boss-buddy-pon']=2;sessionStorage.setItem('TEST-UFONO-mode','commit');sessionStorage.removeItem('TEST-UFONO-phase');persistAll()}""")
  ufono_before=read()
- ctx.add_init_script("""(()=>{if(!location.search.includes('ufono-return=1'))return;const old=Storage.prototype.setItem;const phase=sessionStorage.getItem('TEST-UFONO-phase');Math.random=()=>phase==='prepared'?0:.99;Storage.prototype.setItem=function(k,v){if(k==='dd-test:duckHabitHubSave_v1'&&phase!=='prepared'&&JSON.parse(v).ufonoChallengeV298?.rewardGranted){sessionStorage.setItem('TEST-UFONO-phase','prepared');throw Error('TEST UFONO award fault')}return old.call(this,k,v)}})()""")
+ ctx.add_init_script("""(()=>{if(!location.search.includes('ufono-return=1'))return;const old=Storage.prototype.setItem;const mode=sessionStorage.getItem('TEST-UFONO-mode'),phase=sessionStorage.getItem('TEST-UFONO-phase');Math.random=()=>phase==='prepared'?0:.99;Storage.prototype.setItem=function(k,v){const c=k==='dd-test:duckHabitHubSave_v1'?JSON.parse(v).ufonoChallengeV298:null;if(c&&sessionStorage.getItem('TEST-UFONO-phase')!=='prepared'&&(mode==='commit'&&c.rewardGranted||mode==='prepare'&&c.rewardPrepared)){sessionStorage.setItem('TEST-UFONO-phase','prepared');throw Error('TEST UFONO award fault')}return old.call(this,k,v)}})()""")
  page.goto(URL+'/duck-quest/index.html?ufono-return=1',wait_until='domcontentloaded')
  page.get_by_role('button',name='Retry reward').wait_for(state='attached')
  ufono_prepared=read()['ufonoChallengeV298']['rewardPrepared']
@@ -421,7 +489,32 @@ with sync_playwright() as p:
  page.reload(wait_until='domcontentloaded')
  page.locator('.ufono-result-v298').wait_for(state='attached')
  check('UFONO committed return does not duplicate the card',read()['tradingCards']==ufono_after['tradingCards'])
- page.evaluate("()=>{delete hubSave.ufonoChallengeV298;persistAll()}")
+ optional_before=read()
+ page.evaluate("""async k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).ufonoChallengeV298?.catchAttempted)throw Error('TEST UFONO catch commit');return old.call(this,key,v)};[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes('Boss Lil Pon')).click();await sleep(1050)}finally{Storage.prototype.setItem=old;Math.random=r}}""",SAVE)
+ special=read()['ufonoChallengeV298']['catchPrepared']
+ check('UFONO optional catch prepared without partial debit buddy or card',special['success'] and special['pon']=='boss-buddy-pon' and read()['inventory']==optional_before['inventory'] and read().get('buddies')==optional_before.get('buddies') and read().get('tradingCards')==optional_before.get('tradingCards'))
+ page.reload(wait_until='domcontentloaded');page.locator('.ufono-result-v298').wait_for(state='attached')
+ optional_after=read()
+ check('UFONO optional catch restores original patch and one Pon',optional_after['ufonoChallengeV298']['catchAttempted'] and optional_after['ufonoChallengeV298']['catchResult']==special['resultText'] and optional_after['inventory']['boss-buddy-pon']==1 and optional_after['buddies']==special['patch']['buddies']['value'] and optional_after['tradingCards']==special['patch']['tradingCards']['value'])
+ page.reload(wait_until='domcontentloaded');page.locator('.ufono-result-v298').wait_for(state='attached')
+ check('UFONO committed catch cannot throw another Pon',all(page.locator('.special-catch-choices-v298 button').nth(i).is_disabled() for i in range(3)) and read()['buddies']==optional_after['buddies'] and read()['tradingCards']==optional_after['tradingCards'])
+ ack=page.evaluate("""k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;const raw=localStorage.getItem(k),index=currentRun.index;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).ufonoChallengeV298)throw Error('TEST UFONO acknowledgment');return old.call(this,key,v)};document.querySelector('.special-catch-continue-v298').click();const failed=raw===localStorage.getItem(k)&&currentRun.index===index;Storage.prototype.setItem=old;document.querySelector('.special-catch-continue-v298').click();return {failed,advanced:currentRun.index===index+1,c:JSON.parse(localStorage.getItem(k)).ufonoChallengeV298||null}}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
+ check('UFONO failed Continue retries exactly one advance',ack=={'failed':True,'advanced':True,'c':None})
+ quest('peep')
+ page.evaluate("""()=>{hubSave.ufonoChallengeV298={version:'24.298',status:'return',createdAt:Date.now(),activeCharacterId:'peep',variant:'blue',shiny:false,game:'memory',gameName:'Memory Match',run:JSON.parse(JSON.stringify(currentRun))};hubSave.inventory['buddy-pon']=2;sessionStorage.setItem('TEST-UFONO-mode','prepare');sessionStorage.removeItem('TEST-UFONO-phase');persistAll()}""")
+ page.goto(URL+'/duck-quest/index.html?ufono-return=1',wait_until='domcontentloaded')
+ page.get_by_role('button',name='Retry reward').wait_for(state='attached')
+ first_ufono=read()
+ newer=page.evaluate("""k=>{const raw=localStorage.getItem(k),d=JSON.parse(raw);d.coins+=911;d.newerUfonoTest='preserve';localStorage.setItem(k,JSON.stringify(d));const changed=localStorage.getItem(k);Math.random=()=>0;document.querySelector('#eventChoiceActions button').click();return {raw,unchanged:localStorage.getItem(k)===changed,locked:actionLocked}}""",SAVE)
+ check('UFONO first prep fault refuses newer save without reroll',newer['unchanged'] and newer['locked'] and not first_ufono['ufonoChallengeV298'].get('rewardPrepared') and not first_ufono['ufonoChallengeV298'].get('rewardGranted'))
+ page.evaluate("""([k,raw])=>{localStorage.setItem(k,raw);document.querySelector('#eventChoiceActions button').click()}""",[SAVE,newer['raw']])
+ page.locator('.ufono-result-v298').wait_for(state='attached')
+ check('UFONO same-page retry retains original card with opposite RNG',read()['ufonoChallengeV298']['reward']['kind']=='card' and read()['tradingCards']['owned']['r-ufono']==first_ufono.get('tradingCards',{}).get('owned',{}).get('r-ufono',0)+1)
+ miss_before=read()
+ page.evaluate("""async()=>{Math.random=()=>.99;[...document.querySelectorAll('.special-catch-choices-v298 button')].find(b=>b.textContent.includes('Lil Pon')&&!b.textContent.includes('Super')&&!b.textContent.includes('Boss')).click();await sleep(1050)}""")
+ check('UFONO optional miss spends one Pon with no catch or card',read()['ufonoChallengeV298']['catchAttempted'] and 'slipped out' in read()['ufonoChallengeV298']['catchResult'] and read()['inventory']['buddy-pon']==1 and read()['buddies']==miss_before['buddies'] and read()['tradingCards']==miss_before['tradingCards'])
+ page.evaluate("()=>document.querySelector('.special-catch-continue-v298').click()")
+
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();const old=Storage.prototype.setItem,rng=Math.random;let writes=0;try{Math.random=()=>.99;Storage.prototype.setItem=function(key,v){if(key===k&&++writes===2)throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
