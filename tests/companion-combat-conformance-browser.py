@@ -625,7 +625,76 @@ with sync_playwright() as p:
   quest('peep')
   egg=page.evaluate("""async ([roll,boost])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'gimmick',gimmick:'rotten-egg'};try{Math.random=()=>.99;startEncounter();const before=hubInventoryQty('shiny-egg');Math.random=()=>roll;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Incubate it!').click();await sleep(450);return currentEnemy?.id==='rotten-egg'?(currentEnemy.shiny?'shiny':'normal'):hubInventoryQty('shiny-egg')>before?'egg':'friendly'}finally{Math.random=r}}""",[roll,boost])
   check('actual Strange Egg incubation '+str(roll)+' '+boost+' preserves expected '+want,egg==want)
+  if read().get('duckQuestGimmickRewardV1'):
+   page.evaluate("()=>{const r=Math.random;Math.random=()=>.99;try{ui.continueButton.click()}finally{Math.random=r}}")
 
+
+ # Direct special rewards: actual button/defeat handlers, not a simulated grant.
+ # Take an independent disposable snapshot; each case starts from those same
+ # exact data, not a previous result or synthetic prepared receipt.
+ DIRECT='duckQuestGimmickRewardV1'
+ direct_fixture=page.evaluate('k=>localStorage.getItem(k)',SAVE)
+ for kind,choice,selector,roll,want in [
+  ('pippa','accept','Accept Letter',0,'letter'),
+  ('ghost-girl','food:apple','Apple',0,'food'),
+  ('artist-friend','supply:yarn','Yarn',0,'paints'),
+  ('lucky-cat','gamble','Give 10 Coins',.995,'gamble'),
+  ('quackers','pick:0','pond',0,'pond'),
+  ('rotten-egg','leave','Leave it!',0,'egg'),
+  ('rotten-egg','incubate-shiny-item','Incubate it!',.95,'shiny-egg'),
+  ('rotten-egg','incubate-friendly','Incubate it!',.1,'friendly'),
+  ('angy-duck','defeat:angy-duck:base','Bring it on!',0,'duck'),
+  ('lucky-cat','defeat:lucky-cat:base','Battle!',0,'battle-coins'),
+  ('rotten-egg','defeat:rotten-egg:base','Incubate it!',0,'battle-egg')
+ ]:
+  page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+  quest('peep')
+  before=page.evaluate("""([k,kind])=>{const r=Math.random;Math.random=()=>.99;try{hubSave.coins=10000;hubSave.inventory.apple=3;hubSave.inventory.yarn=3;hubSave.companions.items.peepers.placement='inventory';currentRun.plan[0]={type:'gimmick',gimmick:kind};persistAll();startEncounter();return JSON.parse(localStorage.getItem(k))}finally{Math.random=r}}""",[SAVE,kind])
+  page.evaluate("""async ([k,kind,choice,selector,roll])=>{const r=Math.random,old=Storage.prototype.setItem;try{
+    if(choice.startsWith('defeat:')){Math.random=()=>kind==='rotten-egg'?.7:.99;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent===selector).click();}
+    const before=localStorage.getItem(k);const errors=[];Math.random=()=>roll;
+    Storage.prototype.setItem=function(key,v){if(key===k){const d=JSON.parse(v);if(d.duckQuestGimmickRewardV1?.phase==='committed'||(!d.duckQuestGimmickRewardV1&&v!==before))throw Error('TEST direct award commit')}return old.call(this,key,v)};
+    if(choice.startsWith('defeat:'))await enemyDefeated();
+    else {const b=selector==='pond'?document.querySelector('.quack-pond-v356 button'):[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent.trim()===selector||b.textContent.trim().startsWith(selector+'×'));if(!b)throw Error('TEST direct action missing '+selector);b.click();await sleep(200);}
+  }catch(e){console.warn('TEST legacy direct reward',e)}finally{Storage.prototype.setItem=old;Math.random=r}}""",[SAVE,kind,choice,selector,roll])
+  receipt=read().get(DIRECT,{})
+  print('direct receipt',kind,choice,receipt.get('phase'),list(receipt.get('patch',{})),flush=True)
+  check(kind+' '+choice+' prepared original reward without early payout',receipt.get('phase')=='prepared' and receipt.get('choice')==choice and all(read().get(k)==before.get(k) for k in ['coins','inventory','tradingCards','gimmicksV288','buddies','buddyBoxV265','duckCollectionCounts']))
+  if receipt.get('phase')!='prepared':continue
+  outcome=receipt['outcome']['message'];patch=receipt['patch']
+  original={'letter':lambda:patch['inventory']['value'].get('love-letter-peep',0)==before['inventory'].get('love-letter-peep',0)+1,
+   'food':lambda:patch['inventory']['value']['apple']==2 and patch['inventory']['value'].get('bread-loaf',0)==before['inventory'].get('bread-loaf',0)+1,
+   'paints':lambda:patch['inventory']['value']['yarn']==2 and patch['inventory']['value'].get('red-paint',0)==before['inventory'].get('red-paint',0)+3,
+   'gamble':lambda:patch['coins']['value']==10990 and '1,000' in outcome,
+   'pond':lambda:patch['coins']['value']==10075 and '75 Pink Coins' in outcome,
+   'egg':lambda:patch['inventory']['value'].get('common-egg',0)==before['inventory'].get('common-egg',0)+1,
+   'shiny-egg':lambda:patch['inventory']['value'].get('shiny-egg',0)==before['inventory'].get('shiny-egg',0)+1,
+   'friendly':lambda:'buddies' in patch and 'hatched instantly' in outcome,
+   'duck':lambda:patch['duckCollectionCounts']['value'].get('standard-duck',0)==before.get('duckCollectionCounts',{}).get('standard-duck',0)+1,
+   'battle-coins':lambda:patch['coins']['value']==10020,
+   'battle-egg':lambda:patch['inventory']['value'].get('common-egg',0)==before['inventory'].get('common-egg',0)+1}
+  try:valid=original[want]()
+  except (KeyError,TypeError):valid=False
+  check(kind+' '+choice+' retains the original selected reward mechanics',valid)
+  page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350)
+  after=read()
+  check(kind+' '+choice+' reload commits exact original patch',after.get(DIRECT,{}).get('phase')=='committed' and after.get(DIRECT,{}).get('outcome')==receipt['outcome'] and all((k not in after if v.get('remove') else after.get(k)==v.get('value')) for k,v in patch.items()))
+  if after.get(DIRECT,{}).get('phase')!='committed':continue
+  page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350)
+  check(kind+' '+choice+' committed reload cannot replay or reselect',all(read().get(k)==after.get(k) for k in patch) and page.evaluate("()=>!ui.postFloorActions.classList.contains('hidden')&&!document.querySelector('#gimmickMenuV288')"))
+  ack=page.evaluate("""k=>{const r=Math.random,old=Storage.prototype.setItem,raw=localStorage.getItem(k),index=currentRun.index;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).duckQuestGimmickRewardV1)throw Error('TEST direct acknowledge');return old.call(this,key,v)};ui.continueButton.click();const failed=localStorage.getItem(k)===raw&&currentRun.index===index;Storage.prototype.setItem=old;ui.continueButton.click();return {failed,advanced:currentRun.index===index+1,cleared:!JSON.parse(localStorage.getItem(k)).duckQuestGimmickRewardV1}}finally{Storage.prototype.setItem=old;Math.random=r}}""",SAVE)
+  check(kind+' '+choice+' failed Continue refuses advance and retry clears receipt',ack=={'failed':True,'advanced':True,'cleared':True})
+ # Actual plan wrapper order, including both late shared-family overwrites.
+ # Force only the selected boost as a fixture, not the generator or its RNG.
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+ quest('peep')
+ plan_results=page.evaluate("""()=>{const A=DuckieCompanionAbilities,G=DuckieGimmickRare,c=hubSave.companions.items.peepers,fx=currentRun.companionFx,original=A.selectBoost,r=Math.random,area=selectedArea,cd=G.cooldown();const N=12000;const result={};c.placement='placed';c.affection=1000;function sample(areaId,boost,blocked,wonder){selectedArea=areaId;A.selectBoost=()=>boost;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};const charms=charmState();charms.owned['wonder-rose-gold']=true;charms.equippedByCharacter.peep=wonder?['wonder-rose-gold']:[];let count={rare:0,types:{},gimmicks:{},duplicates:0,bosses:0};for(let i=0;i<N;i++){let seed=Math.imul(i+1,0x9e3779b9)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};G.setCooldown(blocked?4:0);const plan=makeEncounterPlan(1,areaId),e=plan[0];count.types[e.type]=(count.types[e.type]||0)+1;if(e.type==='enemy'&&['porcupin','plushbun'].includes(e.enemyId)||e.type==='gimmick')count.rare++;if(e.type==='gimmick')count.gimmicks[e.gimmick]=(count.gimmicks[e.gimmick]||0)+1;if(e.type==='double-enemy'&&new Set(e.enemyIds).size!==e.enemyIds.length)count.duplicates++;if(plan[3]?.type==='boss')count.bosses++;}return count;}try{for(const id of ['meadow','ocean','candy','cloud','city','spooky']){result[id]={base:sample(id,'attack',false,false),boost:sample(id,'rare',false,false)};}result.cooldown={base:sample('city','attack',true,false),boost:sample('city','rare',true,false)};result.wonder={base:sample('candy','attack',false,true),boost:sample('candy','rare',false,true)};return {N,result};}finally{A.selectBoost=original;Math.random=r;selectedArea=area;G.setCooldown(cd)}}""")
+ print('actual area plan samples',plan_results,flush=True)
+ for area,counts in plan_results['result'].items():
+  base,boost=counts['base'],counts['boost'];n=plan_results['N']
+  check(area+' actual first-stage rare budget within 2.5 points of approved +20',abs((boost['rare']-base['rare'])/n-.20)<.025)
+  check(area+' mandatory boss and protected categories remain unchanged',base['bosses']==boost['bosses']==n and all(abs(base['types'].get(k,0)-boost['types'].get(k,0))/n<.012 for k in set(base['types'])|set(boost['types']) if k not in ['enemy','gimmick']))
+  if area=='cooldown':check('active cooldown excludes rare gimmicks from first-stage bonus',not base['gimmicks'] and not boost['gimmicks'])
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
