@@ -337,7 +337,7 @@
     if(Math.random()>=Math.max(0,Math.min(1,Number(power.chance)||.30)))return false;
     currentEnemy.variantSpecialUses=Math.max(0,Number(currentEnemy.variantSpecialUses)||0)+1;
     const dealt=await performEnemyAttack(Number(power.multiplier)||.95,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0){
+    if(currentRun?.hp>0 && dealt>0 && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
       skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.80);
       const stunned=Math.random()<Number(power.stunChance||.25);
       if(stunned)skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),1);
@@ -351,10 +351,16 @@
 
   // Normal enemy move names + second move at OC Lv. 25.
   const v313BattleState={heroArmorBreakHits:0,heroArmorBreakMultiplier:1};
-  const previousStartEncounterV313=startEncounter;
-  startEncounter=function(){
+  // Armor break is local to this later wrapper, not in the core skillState.
+  // Mimori's emergency cleanse must clear both stores.
+  function clearHeroArmorBreakV313(){
     v313BattleState.heroArmorBreakHits=0;
     v313BattleState.heroArmorBreakMultiplier=1;
+  }
+  window.DuckieV313ClearHeroArmorBreak=clearHeroArmorBreakV313;
+  const previousStartEncounterV313=startEncounter;
+  startEncounter=function(){
+    clearHeroArmorBreakV313();
     return previousStartEncounterV313.apply(this,arguments);
   };
 
@@ -402,6 +408,7 @@
           setMessage(`${currentEnemy.name}'s ${move.name} landed a CRITICAL hit!`);
           await sleep(260);
         }
+        if(window.DuckieMomokoEnemyMove?.emergencyTriggered())return dealt;
         if(move.effect==="weaken-next" && Math.random()<Number(move.chance||.30)){
           skillState.heroNextAttackMultiplier=Math.min(
             Number(skillState.heroNextAttackMultiplier||1),

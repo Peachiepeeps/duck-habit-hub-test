@@ -216,6 +216,7 @@
         const hp=Math.min(currentRun.maxHp,A.emergencyAmount(currentRun.maxHp,mimori.affection));
         currentRun.hp=hp;
         Object.assign(skillState,{heroMissTurns:0,heroMissChance:0,heroAttackDownTurns:0,heroAttackDownMultiplier:1,heroNextAttackMultiplier:1,heroStunTurns:0,heroSleepTurns:0,heroParalysisMoves:0,heroParalysisFailChance:0});
+        window.DuckieV313ClearHeroArmorBreak?.();
         renderPeepHp();showFloat(`+${hp}`,"heal","peep");
         emergencyMessage=`Mimori's Emergency Regeneration saved Momoko! She recovered ${hp} HP!`;
         setMessage(emergencyMessage);
