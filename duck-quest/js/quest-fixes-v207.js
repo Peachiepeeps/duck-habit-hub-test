@@ -118,6 +118,8 @@
     if(!pendingChest || ui.chestLayer.classList.contains('hidden')) return;
 
     if(pendingChest.opened){
+      try{window.DuckieVictoryAcknowledge?.(pendingChest);}
+      catch(error){if(!error?.duckieBattleRewardRetry)throw error;setMessage("Could not save victory continuation. Please reopen Duck Quest or retry Continue.");return;}
       pendingChest=null;
       ui.openChest.disabled=true;
       ui.openChest.textContent='Open';
@@ -175,8 +177,12 @@
       ui.chestSprite.src=v.open;
     }
 
-    const rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
-    try{applyRewards(rewards);}
+    let rewards;
+    try{
+      window.DuckieVictoryBegin?.(pendingChest);
+      rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
+      applyRewards(rewards);
+    }
     catch(error){
       if(!error?.duckieBattleRewardRetry)throw error;
       ui.openChest.disabled=false;actionLocked=false;
@@ -199,6 +205,15 @@
     // Legacy and non-transactional chests retain their original save behavior.
     if(!window.DuckieBattleRewardCommitted?.(pendingChest))persistAll();
   }
+
+  window.DuckieVictoryRenderOpened=rewards=>{
+    ui.chestSprite.src=visual(pendingChest).open;
+    if(typeof refillActiveHeroHpV210==='function')refillActiveHeroHpV210();
+    const parts=rewardParts(rewards);
+    setMessage(parts.length ? `Rewards: ${parts.join(' · ')}` : 'The chest was empty.');
+    ui.openChest.textContent='Continue';ui.openChest.disabled=false;
+    pendingChest.opened=true;actionLocked=false;
+  };
 
   // Replace the global handler directly — no window.* bridge and no stacked wrappers.
   openPendingChest=openPendingChestV207;
