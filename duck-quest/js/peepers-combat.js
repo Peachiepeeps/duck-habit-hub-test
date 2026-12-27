@@ -85,7 +85,7 @@
   beginRun=function(){
     const result=oldBegin.apply(this,arguments);
     if(currentRun?.mode==="normal"&&typeof globalThis.crypto?.randomUUID==="function")
-      currentRun.victoryRunId=crypto.randomUUID();
+      currentRun.victoryRunId ||= crypto.randomUUID();
     if(currentRun&&state().active){runFx();currentBoost();renderBanner();}
     return result;
   };
@@ -104,6 +104,9 @@
     const result=oldStart.apply(this,arguments);
     currentBoost();
     renderBanner();
+    if(pendingChest?.kind==="rare"&&!pendingChest.revealMimic&&!pendingChest.victoryId&&eligibleVictory(pendingChest)){
+      try{checkpointDefeat(pendingChest);}catch(error){console.warn("Could not save rare chest",error);}
+    }
     return result;
   };
 
@@ -267,13 +270,18 @@
     }
     const finished=await beforeVictoryDefeat.apply(this,arguments);
     if(finished===true&&pendingChest?.enemy){
-      try{checkpointDefeat(pendingChest);}
+      try{
+        const j=hubSave[VICTORY];
+        if(options.captured&&j?.phase==="defeated"&&j.runId===currentRun?.victoryRunId&&j.chest.enemy.id===pendingChest.enemy.id)
+          pendingChest.victoryId=j.id;
+        checkpointDefeat(pendingChest);
+      }
       catch(error){console.warn("Could not save unopened victory; retry Open in this page",error);setMessage("Could not save this victory yet. Tap Open to retry.");}
     }
     return finished;
   };
   function ordinaryFoe(enemy){
-    return enemy?._defeated===true&&!enemy.shiny&&(!enemy.victoryCaptured||enemy.victoryCaptureCommitted===true)&&!enemy.specialAssistV385;
+    return enemy?._defeated===true&&(!enemy.victoryCaptured||enemy.victoryCaptureCommitted===true)&&!enemy.specialAssistV385;
   }
   function eligibleVictory(chest,run=currentRun,hero=activeCharacterId){
     if(run?.mode!=="normal"||!Number.isInteger(run.index)||!chest||
@@ -281,27 +289,125 @@
     const encounter=run.plan?.[run.index];
     if(chest.kind==="event"&&!chest.enemy&&["lucky-picnic","wishing-fountain"].includes(chest.eventType))
       return encounter?.type===chest.eventType&&typeof EVENT_CHOICE_SETS!=="undefined"&&EVENT_CHOICE_SETS[chest.eventType]?.some(c=>c.id===chest.eventChoice);
+    if(!chest.enemy&&chest.kind==="rare"&&encounter?.type==="rare-chest"&&chest.mimicChestStyle==="lucky")return true;
     if(chest.eventType||!ordinaryFoe(chest.enemy))return false;
     if(chest.kind==="normal")
-      return encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&!chest.enemy.boss&&!chest.doubleTrouble&&ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id);
+      return !chest.enemy.boss&&!chest.doubleTrouble&&(
+        encounter?.type==="enemy"&&encounter.enemyId===chest.enemy.id&&(ORDINARY_VICTORY_FAMILIES.has(chest.enemy.id)||chest.enemy.id==="plushbun")||
+        chest.enemy.id==="mimic"&&(
+          encounter?.type==="mimic"&&chest.enemy.mimicChestStyle==="regular"||
+          encounter?.type==="rare-chest"&&chest.enemy.mimicChestStyle==="lucky"||
+          encounter?.type==="healthy-chest"&&chest.enemy.mimicChestStyle==="healthy"||
+          encounter?.type==="mystery-chest"&&chest.enemy.mimicChestStyle==="amethyst"&&chest.enemy.shiny===true)
+      );
     // A fully defeated two-enemy ordinary encounter only, with slot identities
     // matching the plan. A partial double battle never creates a victory receipt.
     if(chest.kind==="double-trouble"&&chest.doubleTrouble&&encounter?.type==="double-enemy"){
       const foes=chest.enemies;
       return Array.isArray(foes)&&foes.length===2&&encounter.enemyIds?.length===2&&
-        foes.every(e=>ordinaryFoe(e)&&!e.victoryCaptured&&!e.boss&&ORDINARY_VICTORY_FAMILIES.has(e.id)&&[0,1].includes(e._doubleSlot)&&encounter.enemyIds[e._doubleSlot]===e.id)&&
+        foes.every(e=>ordinaryFoe(e)&&!e.shiny&&!e.victoryCaptured&&!e.boss&&ORDINARY_VICTORY_FAMILIES.has(e.id)&&[0,1].includes(e._doubleSlot)&&encounter.enemyIds[e._doubleSlot]===e.id)&&
         new Set(foes.map(e=>e._doubleSlot)).size===2&&foes.some(e=>e._doubleSlot===chest.enemy._doubleSlot&&e.id===chest.enemy.id);
     }
     // Shiyu's boss continuation supports the single Yukine reunion only,
     // excluding Luv Birdie focus until that independent mutation is covered.
     return (hero==="peep"||hero==="shiyu"&&window.DuckieLoveInterests?.canRecoverShiyuBoss?.())&&run.index===3&&chest.kind==="boss"&&encounter?.type==="boss"&&
-      encounter.enemyId===chest.enemy.id&&chest.enemy.boss&&!chest.enemy.victoryCaptured&&!chest.doubleTrouble&&BOSS_VICTORY_FAMILIES.has(chest.enemy.id);
+      encounter.enemyId===chest.enemy.id&&chest.enemy.boss&&!chest.enemy.shiny&&!chest.enemy.victoryCaptured&&!chest.doubleTrouble&&BOSS_VICTORY_FAMILIES.has(chest.enemy.id);
   }
   function matchingVictory(chest){
     const j=hubSave[VICTORY];
     return j&&chest?.victoryId===j.id&&currentRun?.victoryRunId===j.runId?j:null;
   }
+  // The production catch and Trading Card wrappers run synchronously with
+  // intermediate writes suppressed. A selected successful catch is prepared
+  // against the original save, then the full award and defeat receipt commit
+  // together. Unselected throws and mid-battle continuation are not replayed.
+  let stagedCapture=null;
+  function capturePatch(before,after){
+    const patch={};
+    for(const key of new Set([...Object.keys(before.hub),...Object.keys(after.hub)]))
+      if(key!==VICTORY&&key!=="duckQuest"&&JSON.stringify(before.hub[key])!==JSON.stringify(after.hub[key]))
+        patch[key]=Object.hasOwn(after.hub,key)?{value:after.hub[key]}:{remove:true};
+    if(JSON.stringify(before.quest)!==JSON.stringify(after.quest))patch.duckQuest={value:after.quest};
+    return patch;
+  }
+  function commitCapture(j){
+    const {data}=diskState();
+    if(JSON.stringify(data[VICTORY])!==JSON.stringify(j)||withoutVictory(data)!==j.base)
+      throw saveError(new Error("Catch conflicts with newer save"));
+    for(const [key,change] of Object.entries(j.patch)){
+      if(change.remove)delete data[key];else data[key]=change.value;
+    }
+    const receipt={version:1,phase:"defeated",id:j.id,runId:j.runId,hero:j.hero,run:j.run,chest:j.chest,base:withoutVictory(data)};
+    data[VICTORY]=receipt;
+    localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));
+    replace(hubSave,data);replace(questSave,data.duckQuest);hubSave.duckQuest=questSave;
+    stagedCapture=null;
+  }
+  function prepareCapture(tx){
+    const {raw,data}=diskState();
+    if(data[VICTORY]?.id===tx.j.id&&data[VICTORY].phase==="capture-prepared"){
+      if(JSON.stringify(data[VICTORY])!==JSON.stringify(tx.j))throw saveError(new Error("Catch receipt changed"));
+      commitCapture(tx.j);return;
+    }
+    if(raw!==tx.raw||data[VICTORY])throw saveError(new Error("Catch conflicts with newer save"));
+    data[VICTORY]=tx.j;
+    localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));hubSave[VICTORY]=tx.j;
+    commitCapture(tx.j);
+  }
+  window.DuckieCaptureStart=(pon,target)=>{
+    if(!(state().active||mushiActive())||currentRun?.mode!=="normal"||
+       currentRun.plan?.[currentRun.index]?.type!=="enemy"||
+       currentRun.plan[currentRun.index].enemyId!==target.id||!ORDINARY_VICTORY_FAMILIES.has(target.id)||
+       target.boss||target.specialAssistV385||typeof crypto?.randomUUID!=="function")return null;
+    const {raw,data}=diskState();
+    if(data[VICTORY])return null;
+    currentRun.victoryRunId ||= crypto.randomUUID();
+    const before=snapshot(),realPersist=persistAll;
+    try{persistAll=()=>{};if(!consumeHubItem(pon.id,1))return null;}
+    finally{persistAll=realPersist;}
+    return {raw,before,pon:pon.id};
+  };
+  window.DuckieCaptureResolve=(tx,success,target)=>{
+    try{
+      if(!tx.after){
+        const realPersist=persistAll;
+        try{
+          persistAll=()=>{};
+          if(success)tx.buddy=clone(captureBuddy(target));
+          tx.after=snapshot();
+        }finally{persistAll=realPersist;}
+        restore(tx.before);
+        if(success){
+          const enemy=clone(target);enemy._defeated=true;enemy.hpNow=0;enemy.victoryCaptured=true;enemy.victoryCaptureCommitted=true;
+          const id=currentRun.victoryRunId+":"+currentRun.index;
+          const chest={kind:"normal",revealMimic:false,enemy,enemies:[enemy],doubleTrouble:false,victoryId:id};
+          tx.j={version:1,phase:"capture-prepared",id,runId:currentRun.victoryRunId,hero:activeCharacterId,
+            base:withoutVictory(JSON.parse(tx.raw||"{}")),run:clone(currentRun),chest,patch:capturePatch(tx.before,tx.after)};
+        }
+      }
+      if(success){stagedCapture=tx;prepareCapture(tx);target.victoryCaptureCommitted=true;}
+      else{
+        if(diskState().raw!==tx.raw)throw saveError(new Error("Throw conflicts with newer save"));
+        const before=snapshot();
+        try{restore(tx.after);persistAll();}catch(error){restore(before);throw error;}
+      }
+      return {buddy:tx.buddy};
+    }catch(error){
+      console.warn("Could not save selected catch/throw",error);
+      if(success&&tx.j){
+        currentEnemy=clone(tx.j.chest.enemy);actionLocked=false;
+        ui.commandGrid.classList.add("hidden");ui.enemyCombatant.classList.add("hidden");showChest(clone(tx.j.chest));
+      }
+      setMessage(success?"Could not save catch. Tap Open to retry.":"Could not save throw. Tap Retry save.");
+      return {pending:true};
+    }
+  };
   window.DuckieVictoryBegin=chest=>{
+    try{
+      if(stagedCapture&&stagedCapture.j.id===chest?.victoryId)prepareCapture(stagedCapture);
+      else if(matchingVictory(chest)?.phase==="capture-prepared")commitCapture(matchingVictory(chest));
+    }catch(error){throw saveError(error);}
+
     const existing=matchingVictory(chest);
     if(existing?.phase==="defeated"){
       const {data}=diskState();
@@ -467,14 +573,14 @@
   };
   window.DuckieBattleRewardRetryInput=()=>{
     const j=matchingVictory(pendingChest);
-    if(j&&j.phase!=="defeated")return clone(j.phase==="prepared"?j.input:j.output);
+    if(j&&["prepared","committed"].includes(j.phase))return clone(j.phase==="prepared"?j.input:j.output);
     const tx=pendingChest&&battleCommits.get(pendingChest);return tx&&!tx.committed?clone(tx.input):null;
   };
   window.DuckieBattleRewardCommitted=chest=>!!(matchingVictory(chest)?.phase==="committed"||chest&&battleCommits.get(chest)?.committed);
   function restoreVictory(){
     const {raw,data}=diskState(),j=data[VICTORY];
     if(!j||j.version!==1||j.hero!==activeCharacterId||!["peep","shiyu"].includes(j.hero)||
-       !["defeated","prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run,j.hero)||
+       !["capture-prepared","defeated","prepared","committed"].includes(j.phase)||!eligibleVictory(j.chest,j.run,j.hero)||
        j.run?.victoryRunId!==j.runId||j.chest.victoryId!==j.id||j.id!==j.runId+":"+j.run.index)return;
     if(j.phase!=="committed"&&withoutVictory(data)!==j.base){
       console.warn("Saved victory conflicts with newer save; not replayed.");return;

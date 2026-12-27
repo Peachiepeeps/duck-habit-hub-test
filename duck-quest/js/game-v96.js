@@ -7551,7 +7551,8 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   if(target) selectCurrentEnemy(target);
   const rate=buddyPonCatchRate(pon,target);
   if(rate<=0 || hubInventoryQty(pon.id)<=0) return;
-  if(!consumeHubItem(pon.id,1)) return;
+  const captureTx=window.DuckieCaptureStart?.(pon,target);
+  if(!captureTx&&!consumeHubItem(pon.id,1)) return;
 
   closeCommandWindow();
   actionLocked=true;
@@ -7562,8 +7563,28 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   await sleep(760);
 
   const success=rate>=1 || Math.random()<rate;
+  let savedCatch;
+  if(captureTx){
+    savedCatch=window.DuckieCaptureResolve(captureTx,success,target);
+    if(savedCatch.pending){
+      if(!success){
+        // A failed throw still spends one Pon. Retry only the saved debit,
+        // never the roll or the enemy action.
+        const retry=document.createElement("button");
+        retry.type="button";retry.className="pixel-button primary";
+        retry.textContent="Retry save";
+        ui.commandGrid.classList.remove("hidden");ui.commandGrid.append(retry);
+        retry.onclick=async()=>{
+          retry.disabled=true;
+          if(window.DuckieCaptureResolve(captureTx,false,target).pending){retry.disabled=false;return;}
+          retry.remove();await finishMiss();
+        };
+      }
+      return;
+    }
+  }
   if(success) {
-    const buddy=captureBuddy(target);
+    const buddy=savedCatch?.buddy||captureBuddy(target);
     renderEnemyName(target);
     renderBuddyHomeCount();
     setMessage(`${target.name}${target.shiny?" ✨":""} became your Lil Guy! You now own ×${buddy.quantity}.`);
@@ -7578,6 +7599,8 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
     return;
   }
 
+  await finishMiss();
+  async function finishMiss(){
   setMessage(`${target.name}${target.shiny?" ✨":""} slipped out of the ${pon.name}!`);
   await sleep(520);
   // A failed throw is the OC's Item action, just like a healing item.
@@ -7587,6 +7610,7 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   renderCommandButtons();
   renderSkills();
   renderBattleItems();
+  }
 }
 
 function renderBefriendChoices() {

@@ -28,7 +28,50 @@
   function addInventory(id,qty=1){if(!hubSave.inventory||typeof hubSave.inventory!=="object")hubSave.inventory={};hubSave.inventory[id]=Math.max(0,Number(hubSave.inventory[id])||0)+qty;if(currentRun?.itemsEarned){const e=currentRun.itemsEarned.find(x=>x.id===id);if(e)e.qty+=qty;else currentRun.itemsEarned.push({id,qty});}}
   function addDuck(id){if(!Array.isArray(hubSave.unlockedDucks))hubSave.unlockedDucks=[];const had=hubSave.unlockedDucks.includes(id);if(!had)hubSave.unlockedDucks.push(id);if(!hubSave.duckCollectionCounts||typeof hubSave.duckCollectionCounts!=="object")hubSave.duckCollectionCounts={};const before=Math.max(had?1:0,Math.floor(Number(hubSave.duckCollectionCounts[id])||0));hubSave.duckCollectionCounts[id]=before+1;}
   function addCoins(n){n=Math.max(1,Math.floor(n));hubSave.coins=Math.max(0,Number(hubSave.coins)||0)+n;if(currentRun)currentRun.coinsEarned=Math.max(0,Number(currentRun.coinsEarned)||0)+n;return n;}
+  const clone=v=>JSON.parse(JSON.stringify(v));
+  const replace=(target,data)=>{for(const key of Object.keys(target))delete target[key];Object.assign(target,clone(data));};
+  const base=data=>{const copy={...data};delete copy[KEY];return JSON.stringify(copy);};
+  const disk=()=>JSON.parse(localStorage.getItem(HUB_SAVE_KEY)||"{}");
+  let staged=null;
+  // Only a recorded completed minigame is eligible. Do not repeat a challenge
+  // or optional catch, and keep the original selected reward on retry.
   function grantReward(c){
+    if(c.rewardGranted&&c.reward)return c.reward;
+    const data=disk(),saved=data[KEY];
+    if(!saved||saved.status!=="return"||saved.createdAt!==c.createdAt||saved.game!==c.game||saved.variant!==c.variant||saved.activeCharacterId!==c.activeCharacterId)
+      throw Error("UFONO challenge changed");
+    let prepared=saved.rewardPrepared;
+    if(!prepared){
+      if(staged?.createdAt===c.createdAt&&staged.base===base(data))prepared=staged;
+      else{
+        const before=clone(hubSave),quest=clone(questSave),run=clone(currentRun),realPersist=persistAll;
+        try{
+          persistAll=()=>{};
+          const reward=selectReward(c),patch={};
+          for(const key of new Set([...Object.keys(before),...Object.keys(hubSave)])){
+            if(key!==KEY&&JSON.stringify(before[key])!==JSON.stringify(hubSave[key]))
+              patch[key]=Object.hasOwn(hubSave,key)?{value:clone(hubSave[key])}:{remove:true};
+          }
+          prepared={createdAt:c.createdAt,base:base(data),patch,run:clone(currentRun),reward};
+          staged=prepared;
+        }finally{persistAll=realPersist;replace(hubSave,before);replace(questSave,quest);hubSave.duckQuest=questSave;replace(currentRun,run);}
+      }
+      if(base(disk())!==prepared.base||JSON.stringify(disk()[KEY])!==JSON.stringify(saved))throw Error("UFONO save changed");
+      data[KEY]={...saved,rewardPrepared:prepared};
+      localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));hubSave[KEY]=data[KEY];
+    }
+    const latest=disk();
+    if(base(latest)!==prepared.base||JSON.stringify(latest[KEY]?.rewardPrepared)!==JSON.stringify(prepared))throw Error("UFONO reward conflicts with newer save");
+    for(const [key,change] of Object.entries(prepared.patch)){
+      if(change.remove)delete latest[key];else latest[key]=change.value;
+    }
+    const receipt={...latest[KEY],reward:prepared.reward,rewardGranted:true,run:prepared.run};delete receipt.rewardPrepared;
+    latest[KEY]=receipt;
+    localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(latest));
+    replace(hubSave,latest);replace(questSave,latest.duckQuest);hubSave.duckQuest=questSave;replace(currentRun,prepared.run);
+    staged=null;return receipt.reward;
+  }
+  function selectReward(c){
     if(c.rewardGranted&&c.reward)return c.reward;
     const r=Math.random(),sh=Boolean(c.shiny);let label="",kind="";
     const cuts=sh?[.34,.52,.68,.80,.91]:[.50,.70,.80,.88,.94];
@@ -38,7 +81,7 @@
     else if(r<cuts[3]){addDuck("alien-duck");label="Alien Duck ×1";kind="alien";}
     else if(r<cuts[4]){addDuck("cosmic-duck");label="Cosmic Duck ×1";kind="cosmic";}
     else{const got=TC?.grantCard?.(hubSave,"r-ufono",1);label=`${got?.isNew?"NEW ":""}UFONO Trading Card`;kind="card";}
-    c.reward={label,kind};c.rewardGranted=true;c.run=JSON.parse(JSON.stringify(currentRun));hubSave[KEY]=c;persistAll();return c.reward;
+    return {label,kind};
   }
   function stopIdle(){if(timer){clearInterval(timer);timer=null;}}
   function startIdle(v){stopIdle();let f=1;[1,2].forEach(n=>warmQuestImage(sprite(v,n)));setQuestSpriteFrame(ui.chestSprite,sprite(v,1));timer=setInterval(()=>{f=f===1?2:1;if(ui.chestSprite)setQuestSpriteFrame(ui.chestSprite,sprite(v,f));},410);}
@@ -49,7 +92,16 @@
     if(currentRun?.mode==="endless"){currentRun.rank=endlessEffectiveRank(currentRun.floor);ui.battleBg.src=currentRun.floorBackground||chooseEndlessBackground();}else if(currentRun){const cfg=currentAreaConfig();ui.battleBg.src=cfg.backgrounds[currentRun.index];}
     const encounter=currentRun?.mode==="endless"?currentRun.endlessEncounter:currentRun?.plan?.[currentRun?.index||0];updateEncounterHeader(encounter);try{renderPeepHp();startPeepIdle();}catch(error){}
     ui.battlefield?.classList.add("ufono-scene-v298");ui.chestLayer?.classList.remove("hidden");ui.chestLayer?.classList.add("ufono-return-v298");ui.chestSprite?.classList.add("ufono-art-v298");ui.openChest?.classList.add("hidden");startIdle(c.variant||"base");
-    const reward=grantReward(c);setMessage(`UFONO beams you back safely! ${c.gameName||"Minigame"} cleared!`);
+    let reward;
+    try{reward=grantReward(c);}
+    catch(error){
+      console.warn("Could not save UFONO reward",error);actionLocked=true;
+      setMessage("Could not save UFONO reward. Please retry.");
+      const holder=ui.eventChoiceActions;holder.innerHTML="";holder.classList.remove("hidden");
+      const retry=document.createElement("button");retry.type="button";retry.className="pixel-button primary";retry.textContent="Retry reward";
+      retry.onclick=()=>showReturn(challenge());holder.append(retry);return;
+    }
+    c=challenge();setMessage(`UFONO beams you back safely! ${c.gameName||"Minigame"} cleared!`);
     const holder=ui.eventChoiceActions;holder.innerHTML="";holder.classList.remove("hidden");const box=document.createElement("div");box.className="ufono-result-v298";
     const title=document.createElement("strong");title.textContent=`Challenge Clear! ${c.shiny?"✨":""}`;const game=document.createElement("small");game.textContent=`${c.gameName||"Minigame"} complete · Your Duck Quest run is safe.`;const rewardLine=document.createElement("p");rewardLine.textContent=`UFONO reward: ${reward.label}`;box.append(title,game,rewardLine);holder.append(box);
     const done=()=>{clear();delete hubSave[KEY];persistAll();actionLocked=false;nextEncounter();};
@@ -58,3 +110,4 @@
   function restore(){const params=new URLSearchParams(location.search),c=challenge();if(params.get("ufono-return")!=="1"||!c||c.status!=="return"||!c.run)return;currentRun=JSON.parse(JSON.stringify(c.run));activeCharacterId=c.activeCharacterId||activeCharacterId;questSave.activeCharacter=activeCharacterId;if(currentRun?.area&&AREA_CONFIG[currentRun.area])selectedArea=currentRun.area;if(currentRun?.rank)selectedRank=currentRun.rank;showScreen("battle");showReturn(c);}
   window.DuckieUFONOV298={version:VERSION,show};window.DUCKIE_UFONO_V298=VERSION;setTimeout(restore,0);
 })();
+
