@@ -1484,7 +1484,7 @@ kiri: {
           markSceneUi(false);
           open = false;
           if (typeof onFinished === "function") {
-            bypassNextRoll = true;
+            if(!recovered)bypassNextRoll = true;
             onFinished();
           }
         };

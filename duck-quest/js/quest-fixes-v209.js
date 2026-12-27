@@ -101,7 +101,7 @@
 
   async function resolveChoiceEventV209(){
     if(!pendingChest || !['lucky-picnic','wishing-fountain'].includes(pendingChest.eventType)) return false;
-    if(!pendingChest.eventChoice || actionLocked) return true;
+    if(!pendingChest.eventChoice || actionLocked || pendingChest.opened) return true;
 
     actionLocked=true;
     hideEventChoices();
@@ -120,8 +120,22 @@
       : `${choiceName}! The Wishing Fountain sparkles...`);
     await sleep(120);
 
-    const rewards=generateRewards(pendingChest);
-    applyRewards(rewards);
+    let rewards;
+    try {
+      window.DuckieVictoryCheckpointEvent?.(pendingChest);
+      rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
+      applyRewards(rewards);
+    }catch(error){
+      if(!error?.duckieBattleRewardRetry)throw error;
+      ui.openChest?.classList.remove('hidden');ui.openChest.disabled=false;actionLocked=false;
+      setMessage("Could not save event rewards. Please tap Open to retry.");
+      return true;
+    }
+    renderResolvedChoiceV209(rewards,choiceName);
+    return true;
+  }
+
+  function renderResolvedChoiceV209(rewards,choiceName,restored=false){
     const parts=rewardPartsV209(rewards);
     setMessage(parts.length ? `Rewards: ${parts.join(' · ')}` : `${choiceName} complete!`);
 
@@ -133,7 +147,8 @@
 
     pendingChest.opened=true;
     pendingChest.eventResolvedV209=true;
-    persistAll();
+    if(!restored&&!window.DuckieBattleRewardCommitted?.(pendingChest))persistAll();
+    ui.openChest?.classList.add('hidden');
     try{renderMeta?.();}catch(error){}
 
     // This order matters: clear event-mode first, then turn on reward-mode.
@@ -151,6 +166,11 @@
     });
     return true;
   }
+
+  window.DuckieVictoryRenderEventOpened=rewards=>{
+    if(!pendingChest?.eventType)return;
+    renderResolvedChoiceV209(rewards,eventChoiceLabel(pendingChest.eventType,pendingChest.eventChoice),true);
+  };
 
   // v207 remains responsible for every normal/Mimic chest. We intercept only the
   // two choice events that were getting stuck after their reward was granted.
@@ -175,3 +195,4 @@
     return result;
   };
 })();
+

@@ -8501,7 +8501,14 @@ ui.skipBefriend?.addEventListener("click",finishBefriendStep);
 ui.itemBackButton?.addEventListener("click",closeCommandWindow);
 ui.purchasePonButton?.addEventListener("click",togglePonPurchasePanel);
 ui.closePonPurchaseButton?.addEventListener("click",()=>ui.ponPurchasePanel?.classList.add("hidden"));
-document.querySelector("#continueButton").addEventListener("click",nextEncounter);
+document.querySelector("#continueButton").addEventListener("click",()=>{
+  if(pendingChest?.eventType&&pendingChest?.victoryId){
+    try{window.DuckieVictoryAcknowledge?.(pendingChest);}
+    catch(error){if(!error?.duckieBattleRewardRetry)throw error;setMessage("Could not save event continuation. Please retry Continue.");return;}
+    pendingChest=null;
+  }
+  nextEncounter();
+});
 ui.leaveEndlessButton?.addEventListener("click",leaveEndlessAfterFloor);
 document.querySelector("#runAgain").addEventListener("click",()=>{
   if(currentRun?.mode==="endless"){ beginEndlessRun(endlessProgress().checkpoint); return; }
@@ -9895,7 +9902,7 @@ setInterval(()=>{
       ui.chestSprite.src=chestVariant.disguiseOpen;
     }
 
-    const rewards=(pendingChest.eventType&&window.DuckieBattleRewardRetryInput?.())||generateRewards(pendingChest);
+    const rewards=generateRewards(pendingChest);
     applyRewards(rewards);
 
     const textParts=[];

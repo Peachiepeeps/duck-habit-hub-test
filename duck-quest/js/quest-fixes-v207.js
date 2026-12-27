@@ -129,12 +129,7 @@
     }
 
     if(pendingChest.eventType){
-      try{window.DuckieVictoryCheckpointEvent?.(pendingChest);return await previousOpenPendingChest();}
-      catch(error){
-        if(!error?.duckieBattleRewardRetry)throw error;
-        ui.openChest.classList.remove('hidden');ui.openChest.disabled=false;actionLocked=false;
-        setMessage("Could not save event rewards. Please tap Open to retry.");return;
-      }
+      return previousOpenPendingChest();
     }
 
     if(ui.openChest.disabled) return;
@@ -212,8 +207,8 @@
   }
 
   window.DuckieVictoryRenderOpened=rewards=>{
-    if(!pendingChest.eventType)ui.chestSprite.src=visual(pendingChest).open;
-    else ui.openChest.classList.remove('hidden');
+    if(pendingChest.eventType&&window.DuckieVictoryRenderEventOpened){window.DuckieVictoryRenderEventOpened(rewards);return;}
+    ui.chestSprite.src=visual(pendingChest).open;
     if(typeof refillActiveHeroHpV210==='function')refillActiveHeroHpV210();
     const parts=rewardParts(rewards);
     setMessage(parts.length ? `Rewards: ${parts.join(' · ')}` : 'The chest was empty.');
