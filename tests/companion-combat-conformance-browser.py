@@ -586,18 +586,6 @@ with sync_playwright() as p:
   ack=page.evaluate("""k=>{const old=Storage.prototype.setItem,r=Math.random;Math.random=()=>.99;const raw=localStorage.getItem(k),index=currentRun.index;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).sockGremlinChallengeV297)throw Error('TEST fashion acknowledge');return old.call(this,key,v)};document.querySelector('.special-catch-continue-v298').click();const failed=raw===localStorage.getItem(k)&&currentRun.index===index;Storage.prototype.setItem=old;document.querySelector('.special-catch-continue-v298').click();return {failed,advanced:currentRun.index===index+1,c:JSON.parse(localStorage.getItem(k)).sockGremlinChallengeV297||null}}finally{Math.random=r;Storage.prototype.setItem=old}}""",SAVE)
   check(source+' interrupted Continue advances exactly once',ack=={'failed':True,'advanced':True,'c':None})
 
- # Actual reveal boundaries in existing encounter handlers, not only hooks.
- for kind,roll in [('rare-chest',.30),('healthy-chest',.25),('gift-box',.40)]:
-  quest('peep')
-  reveal=page.evaluate("""([kind,roll])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;function trial(boost){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:kind};Math.random=()=>roll;startEncounter();return Boolean(kind==='gift-box'?pendingChest?.revealGiftMimic:pendingChest?.revealMimic)}try{return {base:trial('attack'),boosted:trial('mimic')}}finally{Math.random=r}}""",[kind,roll])
-  check(kind+' actual protected reveal boundary shifts by approved points',reveal=={'base':False,'boosted':True})
- # Incubation uses one original roll, shifting only the friendly/non-shiny
- # boundary; retain the two original shiny intervals.
- for roll,boost,want in [(.40,'attack','friendly'),(.40,'mimic','normal'),(.95,'mimic','egg'),(.98,'mimic','shiny')]:
-  quest('peep')
-  egg=page.evaluate("""async ([roll,boost])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'gimmick',gimmick:'rotten-egg'};try{Math.random=()=>.99;startEncounter();const before=hubInventoryQty('shiny-egg');Math.random=()=>roll;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Incubate it!').click();await sleep(450);return currentEnemy?.id==='rotten-egg'?(currentEnemy.shiny?'shiny':'normal'):hubInventoryQty('shiny-egg')>before?'egg':'friendly'}finally{Math.random=r}}""",[roll,boost])
-  check('actual Strange Egg incubation '+str(roll)+' '+boost+' preserves expected '+want,egg==want)
-
  # Paired seeded sampling of the actual final generators (not formula-only).
  quest('peep')
  probabilities=page.evaluate("""()=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;const area=selectedArea,G=window.DuckieGimmickRare,cd=G.cooldown();c.placement='placed';c.affection=1000;const N=20000;function sample(boost,mode){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};const totals={rare:0,rareSingle:0,rareDouble:0,double:0,duplicates:0,protected:{},gimmicks:{}};for(let i=0;i<N;i++){let seed=Math.imul(i+1,0x9e3779b9)>>>0;Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};G.setCooldown(0);const e=mode==='endless'?buildEncounterFromPool([],'endless'):makeStageEncounter(['cool-seagull','sea-turtle','catfish','seaunicorn','sea-star','puffer','shrimpie']);if(e.type==='enemy'){if(['porcupin','plushbun'].includes(e.enemyId)){totals.rare++;totals.rareSingle++}}else if(e.type==='double-enemy'){totals.double++;if(new Set(e.enemyIds).size!==e.enemyIds.length)totals.duplicates++;if(e.enemyIds.includes('porcupin')){totals.rare++;totals.rareDouble++}}else if(e.type==='gimmick'){totals.rare++;totals.gimmicks[e.gimmick]=(totals.gimmicks[e.gimmick]||0)+1}else totals.protected[e.type]=(totals.protected[e.type]||0)+1}return totals}try{selectedArea='ocean';return {N,endlessBase:sample('attack','endless'),endlessRare:sample('rare','endless'),stageBase:sample('attack','stage'),stageRare:sample('rare','stage')}}finally{Math.random=r;selectedArea=area;G.setCooldown(cd)}}""")
@@ -615,12 +603,29 @@ with sync_playwright() as p:
  check('Shiny current rate adds 20 points; removal restores original rate',abs(hooks['shiny']-hooks['baseline']-.20)<1e-9 and hooks['inactiveShiny']==hooks['baseline'])
  check('Mimic half and full earned bonuses are additive and inactive when removed',hooks['half']==.1 and hooks['full']==.2 and hooks['inactive']==0)
 
+ isolated_probe_save=page.evaluate('k=>localStorage.getItem(k)',SAVE)
  # The prepared checkpoint must not overwrite a newer save from another tab.
  quest('peep')
  conflict=page.evaluate("""async k=>{const c=hubSave.companions.items.peepers;c.placement='placed';const fx=currentRun.companionFx;c.flags.selection={boost:'coin',runId:fx.runId,cycle:fx.cycle};const old=Storage.prototype.setItem,rng=Math.random;try{Math.random=()=>.99;currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();await enemyDefeated();Storage.prototype.setItem=function(key,v){if(key===k&&JSON.parse(v).duckQuestVictoryV1?.phase==='committed')throw Error('TEST final award fault');return old.call(this,key,v)};await openPendingChest();}finally{Storage.prototype.setItem=old;Math.random=rng}
  const d=JSON.parse(localStorage.getItem(k));d.coins+=1234;d.newerTestField='keep';localStorage.setItem(k,JSON.stringify(d));const newer=localStorage.getItem(k);await openPendingChest();return {phase:d.duckQuestVictoryV1?.phase,unchanged:localStorage.getItem(k)===newer,unopened:!pendingChest.opened,enabled:!ui.openChest.disabled}}""",SAVE)
  print('prepared victory conflict diagnostic',conflict,flush=True)
  check('prepared victory retry rejects newer persisted save without overwriting it',conflict=={'phase':'prepared','unchanged':True,'unopened':True,'enabled':True})
+
+ # Restore the disposable pre-conflict fixture only; the conflict assertions above
+ # have already verified the intentionally newer save byte-for-byte.
+ page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,isolated_probe_save])
+ # Actual reveal boundaries in existing encounter handlers, not only hooks.
+ for kind,roll in [('rare-chest',.30),('healthy-chest',.25),('gift-box',.40)]:
+  quest('peep')
+  reveal=page.evaluate("""([kind,roll])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;function trial(boost){c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:kind};Math.random=()=>roll;startEncounter();return Boolean(kind==='gift-box'?pendingChest?.revealGiftMimic:pendingChest?.revealMimic)}try{return {base:trial('attack'),boosted:trial('mimic')}}finally{Math.random=r}}""",[kind,roll])
+  check(kind+' actual protected reveal boundary shifts by approved points',reveal=={'base':False,'boosted':True})
+ # Incubation uses one original roll, shifting only the friendly/non-shiny
+ # boundary; retain the two original shiny intervals.
+ for roll,boost,want in [(.40,'attack','friendly'),(.40,'mimic','normal'),(.95,'mimic','egg'),(.98,'mimic','shiny')]:
+  quest('peep')
+  egg=page.evaluate("""async ([roll,boost])=>{const c=hubSave.companions.items.peepers,fx=currentRun.companionFx,r=Math.random;c.placement='placed';c.affection=1000;c.flags.selection={boost,runId:fx.runId,cycle:fx.cycle};currentRun.plan[0]={type:'gimmick',gimmick:'rotten-egg'};try{Math.random=()=>.99;startEncounter();const before=hubInventoryQty('shiny-egg');Math.random=()=>roll;[...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent==='Incubate it!').click();await sleep(450);return currentEnemy?.id==='rotten-egg'?(currentEnemy.shiny?'shiny':'normal'):hubInventoryQty('shiny-egg')>before?'egg':'friendly'}finally{Math.random=r}}""",[roll,boost])
+  check('actual Strange Egg incubation '+str(roll)+' '+boost+' preserves expected '+want,egg==want)
+
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
