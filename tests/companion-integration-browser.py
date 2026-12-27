@@ -108,12 +108,13 @@ with sync_playwright() as p:
  print('PASS Para dodge/Momentum readiness, Renji counter, Mimori end-round and emergency healing')
  # Actual defeated enemy + chest opening, deterministic unsuccessful sharing roll.
  quest('shiyu')
- result=page.evaluate("""async()=>{startEnemy('strawbunny',{suppressIntro:true});const snap=()=>Object.fromEntries(availableQuestCharacters().filter(id=>id!=='shiyu').map(id=>[id,[questSave[id].level,questSave[id].exp]]));const before=snap();const r=Math.random;Math.random=()=>.99;try{await enemyDefeated();await openPendingChest();return {before,after:snap(),exp:currentRun.expEarned}}finally{Math.random=r}}""")
+ result=page.evaluate("""async()=>{currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();const snap=()=>Object.fromEntries(availableQuestCharacters().filter(id=>id!=='shiyu').map(id=>[id,[questSave[id].level,questSave[id].exp]]));const before=snap();const r=Math.random;Math.random=()=>.99;try{await enemyDefeated();await openPendingChest();window.DuckieVictoryAcknowledge(pendingChest);return {before,after:snap(),exp:currentRun.expEarned}}finally{Math.random=r}}""")
  print('Mushi failed-roll result',result)
  assert result['before']==result['after'] and result['exp']>0,'Mushi shares despite failed 50% roll'
  print('PASS Mushi failed sharing roll (normal boosted EXP remains)')
  # Positive sharing branch, fixed 50%, with a single recipient and actual chest.
- result=page.evaluate("""async()=>{startEnemy('strawbunny',{suppressIntro:true});const snap=()=>Object.fromEntries(availableQuestCharacters().filter(id=>id!=='shiyu').map(id=>[id,[questSave[id].level,questSave[id].exp]]));const before=snap();const r=Math.random;Math.random=()=>0;try{await enemyDefeated();await openPendingChest();return {before,after:snap()}}finally{Math.random=r}}""")
+ quest('shiyu')
+ result=page.evaluate("""async()=>{currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{suppressIntro:true});persistAll();const snap=()=>Object.fromEntries(availableQuestCharacters().filter(id=>id!=='shiyu').map(id=>[id,[questSave[id].level,questSave[id].exp]]));const before=snap();const r=Math.random;Math.random=()=>0;try{await enemyDefeated();await openPendingChest();window.DuckieVictoryAcknowledge(pendingChest);return {before,after:snap()}}finally{Math.random=r}}""")
  assert sum(result['before'][id]!=result['after'][id] for id in result['before'])==1,result
  print('PASS Mushi successful sharing roll chooses exactly one recipient')
  # Real Peep run selects Attack by deterministic first selection; measure active-only stat.
