@@ -409,7 +409,7 @@ with sync_playwright() as p:
  quest('peep')
  page.evaluate("""()=>{hubSave.ufonoChallengeV298={version:'24.298',status:'return',createdAt:Date.now(),activeCharacterId:'peep',variant:'base',shiny:false,game:'memory',gameName:'Memory Match',run:JSON.parse(JSON.stringify(currentRun))};persistAll()}""")
  ufono_before=read()
- ctx.add_init_script("""()=>{if(!location.search.includes('ufono-return=1'))return;const old=Storage.prototype.setItem;const phase=sessionStorage.getItem('TEST-UFONO-phase');Math.random=()=>phase==='prepared'?0:.99;Storage.prototype.setItem=function(k,v){if(k==='dd-test:duckHabitHubSave_v1'&&phase!=='prepared'&&JSON.parse(v).ufonoChallengeV298?.rewardGranted){sessionStorage.setItem('TEST-UFONO-phase','prepared');throw Error('TEST UFONO award fault')}return old.call(this,k,v)}}""")
+ ctx.add_init_script("""(()=>{if(!location.search.includes('ufono-return=1'))return;const old=Storage.prototype.setItem;const phase=sessionStorage.getItem('TEST-UFONO-phase');Math.random=()=>phase==='prepared'?0:.99;Storage.prototype.setItem=function(k,v){if(k==='dd-test:duckHabitHubSave_v1'&&phase!=='prepared'&&JSON.parse(v).ufonoChallengeV298?.rewardGranted){sessionStorage.setItem('TEST-UFONO-phase','prepared');throw Error('TEST UFONO award fault')}return old.call(this,k,v)}})()""")
  page.goto(URL+'/duck-quest/index.html?ufono-return=1',wait_until='domcontentloaded')
  page.get_by_role('button',name='Retry reward').wait_for(state='attached')
  ufono_prepared=read()['ufonoChallengeV298']['rewardPrepared']
