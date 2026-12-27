@@ -291,6 +291,7 @@
     if(chest.kind==="event"&&!chest.enemy&&["lucky-picnic","wishing-fountain"].includes(chest.eventType))
       return encounter?.type===chest.eventType&&typeof EVENT_CHOICE_SETS!=="undefined"&&EVENT_CHOICE_SETS[chest.eventType]?.some(c=>c.id===chest.eventChoice);
     if(!chest.enemy&&chest.kind==="rare"&&encounter?.type==="rare-chest"&&chest.mimicChestStyle==="lucky")return true;
+    if(!chest.enemy&&chest.kind==="hidden-treasure"&&chest.hiddenTreasure===true&&encounter?.type==="mystery-chest"&&chest.mimicChestStyle==="amethyst")return true;
     if(chest.eventType||!ordinaryFoe(chest.enemy))return false;
     if(chest.kind==="normal")
       return !chest.enemy.boss&&!chest.doubleTrouble&&(
@@ -879,17 +880,33 @@
       return result;
     };
   }
-  // Endless: Porcupin is the only rare outcome; 35 equal-weight entries in the endless pool.
+  // The final Endless generator has 35 equiprobable distinct enemies. Both
+  // single and double outcomes can contain Porcupin; split one additive budget
+  // proportionally between their original rare masses, never change category.
   if(typeof buildEncounterFromPool==="function"){
     const oldBuild=buildEncounterFromPool;
     buildEncounterFromPool=function(pool,mode){
       const result=oldBuild.apply(this,arguments);
-      if(mode!=="endless"||!result||result.type!=="enemy"||result.enemyId==="porcupin") return result;
+      if(mode!=="endless"||!result) return result;
       const v=currentBoost()==="rare"?state().value:0;
       if(!(v>0)) return result;
-      const M=(1-1/50)*.67,r=M/35,o=M*34/35;
-      const delta=Math.min(v/100,o,1-r);
-      return Math.random()<delta/o?{type:"enemy",enemyId:"porcupin"}:result;
+      const single=(1-MYSTERY_CHEST_RATE)*.67, double=(1-MYSTERY_CHEST_RATE)*.10;
+      const rSingle=single/35, rDouble=double*2/35, r=rSingle+rDouble;
+      const oSingle=single*34/35, oDouble=double*33/35;
+      const delta=Math.min(v/100,oSingle+oDouble,1-r,oSingle*r/rSingle,oDouble*r/rDouble);
+      if(result.type==="enemy"&&result.enemyId!=="porcupin"){
+        return Math.random()<delta*rSingle/r/oSingle?{type:"enemy",enemyId:"porcupin"}:result;
+      }
+      if(result.type==="double-enemy"&&result.enemyIds?.length===2&&
+         result.enemyIds[0]!==result.enemyIds[1]&&!result.enemyIds.includes("porcupin")){
+        const chance=delta*rDouble/r/oDouble, roll=Math.random();
+        if(roll<chance){
+          const enemyIds=[...result.enemyIds];
+          enemyIds[roll<chance/2?0:1]="porcupin";
+          return {...result,enemyIds};
+        }
+      }
+      return result;
     };
   }
 

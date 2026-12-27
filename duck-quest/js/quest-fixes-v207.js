@@ -76,6 +76,7 @@
     ui.chestSprite.classList.remove('opening');
     ui.chestSprite.src=v.closed;
     ui.chestSprite.alt=v.label;
+    if(data?.hiddenTreasure)ui.chestCaption.textContent='Hidden Treasure! JACKPOT!';
   };
 
   const previousStartEnemy=startEnemy;
@@ -181,6 +182,9 @@
 
     let rewards;
     try{
+      // A selected non-Mimic mystery outcome is already known. Save that
+      // exact choice before selecting any reward, never reroll the reveal.
+      if(pendingChest.hiddenTreasure)window.DuckieVictoryCheckpointEvent?.(pendingChest);
       window.DuckieVictoryBegin?.(pendingChest);
       rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
       applyRewards(rewards);
