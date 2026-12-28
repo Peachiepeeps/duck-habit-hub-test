@@ -905,9 +905,10 @@ with sync_playwright() as p:
   check('Peep closet does not inherit Hub floor adjustment',tab.evaluate("""()=>getComputedStyle(document.querySelector('#peepWrap')).translate==='none'"""))
   tab.evaluate("()=>{document.querySelector('#stage').classList.remove('closet-open');DuckieCompanionHome.sync()}")
   # The arrows move down 4 px, but the approved Peep/Peepers floor must not move.
-  arrow_probe="""()=>{const st=document.querySelector('#stage'),arrows=['#roomWingButton','#taskShelfButton'].map(s=>document.querySelector(s)),pos=()=>arrows.map(e=>e.getBoundingClientRect().top);const after=pos();st.style.setProperty('--hub-main-arrow-drop','0px');DuckieCompanionHome.sync();const before=pos();st.style.removeProperty('--hub-main-arrow-drop');DuckieCompanionHome.sync();return after.map((v,i)=>v-before[i])}"""
+  arrow_probe="""()=>{const st=document.querySelector('#stage'),arrows=['#roomWingButton','#taskShelfButton'].map(s=>document.querySelector(s)),pos=()=>arrows.map(e=>e.getBoundingClientRect().top),floor=()=>[document.querySelector('#peepWrap').getBoundingClientRect().bottom,document.querySelector('button[aria-label=\"Pet Peepers\"]').parentElement.querySelector('img').getBoundingClientRect().bottom];const after=pos(),floorAfter=floor();st.style.setProperty('--hub-main-arrow-drop','0px');DuckieCompanionHome.sync();const before=pos(),floorBefore=floor();st.style.removeProperty('--hub-main-arrow-drop');DuckieCompanionHome.sync();return {arrows:after.map((v,i)=>v-before[i]),floor:floorAfter.map((v,i)=>v-floorBefore[i])}}"""
   delta=tab.evaluate(arrow_probe);print('bottom arrow deltas',delta,flush=True)
-  check('both bottom Home Hub arrows lower exactly four CSS pixels',all(abs(x-4)<=.1 for x in delta))
+  check('both bottom Home Hub arrows lower exactly four CSS pixels',all(abs(x-4)<=.1 for x in delta['arrows']))
+  check('moving bottom arrows preserves original Peep and Peepers floor heights',all(abs(x)<=.25 for x in delta['floor']))
   for width,height in [(320,844),(390,844),(420,920),(430,760)]:
    tab.set_viewport_size({'width':width,'height':height})
    tab.evaluate("()=>{save.selectedCharacter='peep';renderPeep();DuckieCompanionHome.sync()}")
