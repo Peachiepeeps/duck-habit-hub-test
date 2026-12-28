@@ -14,7 +14,7 @@ Use the latest explicit owner decisions, then these clarifications and the [Upda
 ## Open or provisional
 
 - No approved numerical tap cooldown or debounce recovered. Animation timing is separate. No approved post-gift sentence recovered. Do not invent values or change existing behavior without checking.
-- Provisional owner preference: exclude special parent introductions from the ten-interaction playable counter until clarified. Preserve earned progress and ordinary counting. Flag conflicts before changing code.
+- **Open — parent playable Quest progression.** Provisional owner preference was to exclude special parent introductions from the ten-interaction playable counter. The 24.527 candidate actually excludes all parent scene completions from that counter and omits Minako/Osamu from the playable roster. Decide explicitly whether to make each parent playable after ten completed ordinary reunions (recommended; first counts, special intro excluded), defer playable parents, or count the special introductions too. Preserve earned progress, immediate first-reunion Task Buddy/Bao Café unlocks, normal other NPC counting and existing rewards. No implementation/retroactive reconstruction until clarified.
 - Stage 1 was archived. Its historical Git SHA and branch were not verified. Do not assume an old checkpoint is the current branch.
 
 ## Test profile
