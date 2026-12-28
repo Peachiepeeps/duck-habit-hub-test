@@ -88,6 +88,7 @@
   // ---- stage sprites ------------------------------------------------------
   const style = document.createElement("style");
   style.textContent = `
+  .stage[data-character-id="peep"]:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #peepWrap{translate:0 var(--cmp-peep-floor-shift,0px)}
   #companionLayer{position:absolute;inset:0;z-index:25;pointer-events:none}
   .cmp-sprite{position:absolute;inset:0;pointer-events:none}
   .cmp-sprite img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
@@ -185,6 +186,64 @@
     if (!l.height) return null;
     return (l.top + l.height / 2 - s.top) / s.height;
   }
+  // Peep's original mobile anchor is independent of the companion floor.
+  // Align the visible base/shoe pixels to Peepers' existing resting line,
+  // without changing the sprite size, hit target, other OCs or other rooms.
+  const peepFootBounds = new Map();
+  function peepImageFoot(img) {
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) return null;
+    const src = img.currentSrc || img.src;
+    if (!peepFootBounds.has(src)) {
+      let foot = null;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently:true });
+        ctx.drawImage(img, 0, 0);
+        const { width:w, height:h } = canvas;
+        const pixels = ctx.getImageData(0, 0, w, h).data;
+        for (let y=h-1; y>=0 && foot===null; y--) {
+          for (let x=0; x<w; x++) {
+            if (pixels[(y*w+x)*4+3]>20) { foot=(y+1)/h; break; }
+          }
+        }
+      } catch (_) { /* Preserve the original position if artwork is inaccessible. */ }
+      peepFootBounds.set(src, foot);
+    }
+    const foot = peepFootBounds.get(src);
+    if (foot===null) return null;
+    const rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const height = Math.min(rect.height, rect.width * img.naturalHeight / img.naturalWidth);
+    const vertical = getComputedStyle(img).objectPosition.split(/\s+/)[1];
+    const offset = vertical?.endsWith("%") ? parseFloat(vertical)/100 : 0.5;
+    return rect.top + (rect.height-height)*offset + height*foot;
+  }
+  function alignPeepToPeepers() {
+    const wrap = document.querySelector("#peepWrap");
+    if (!wrap) return;
+    if (save.selectedCharacter!=="peep" || currentRoomView!=="main" ||
+        stage.matches(".closet-open,.room-wing-view,.task-shelf-view")) {
+      wrap.style.removeProperty("--cmp-peep-floor-shift");
+      return;
+    }
+    const base = lockLineFraction();
+    const stageRect = stage.getBoundingClientRect();
+    if (base===null || !stageRect.height) {
+      wrap.style.removeProperty("--cmp-peep-floor-shift");
+      return;
+    }
+    const imgs = [...wrap.querySelectorAll('#peepLayers img[data-asset="base"], #peepLayers img[data-asset*="shoes"]')];
+    if (!imgs.length) return;
+    const feet = imgs.map(peepImageFoot);
+    if (feet.some(y=>y===null)) return;
+    const oldShift = parseFloat(wrap.style.getPropertyValue("--cmp-peep-floor-shift")) || 0;
+    const target = stageRect.top + stageRect.height*(base+INFO.peepers.slot[1]);
+    const shift = oldShift + target-Math.max(...feet);
+    if (Number.isFinite(shift) && Math.abs(shift-oldShift)>.25)
+      wrap.style.setProperty("--cmp-peep-floor-shift", shift+"px");
+  }
+
   function placeSprite(id, wrap) {
     const box = wrap._box, [sx, off] = INFO[id].slot;
     const base = lockLineFraction() ?? feetFraction();
@@ -220,6 +279,7 @@
   }
 
   function syncSprites() {
+    alignPeepToPeepers();
     ORDER.forEach(id => {
       const want = spriteVisible(id);
       if (want && !sprites[id]) { sprites[id] = null; mountSprite(id).catch(() => {}); }
