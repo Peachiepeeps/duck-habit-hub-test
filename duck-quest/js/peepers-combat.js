@@ -799,22 +799,17 @@
     if(boost==="mimic") return `Peeper's Ability: Mimic Encounter Boost! +${v/2}% / +${v}%`;
     return `Peeper's Ability: ${NAMES[boost]} Boost! +${v}%`;
   }
+  // Read-only display of the selection already committed by the existing lifecycle.
+  window.DuckiePeepersHud=()=>{
+    const rec=hubSave?.companions?.items?.peepers,fx=currentRun?.companionFx,sel=rec?.flags?.selection;
+    if(activeCharacterId!=="peep"||rec?.unlocked!==true||rec.placement!=="placed"||!fx||!sel||sel.runId!==fx.runId||sel.cycle!==fx.cycle)return null;
+    return bannerText(sel.boost,A.peepersStrength(rec.affection));
+  };
   function renderBanner(){
-    let el=document.getElementById("peepers-banner");
     const st=state();
-    const boost=st.active&&currentRun?currentBoost():null;
-    if(!boost){el?.remove();return;}
-    if(!el){
-      el=document.createElement("div");el.id="peepers-banner";
-      el.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0;padding:4px 8px;border-radius:10px;background:#FFFAEC;border:1.5px solid #DFC5A0;color:#9C7746;font-weight:700;font-size:13px";
-      const im=document.createElement("img");im.alt="";im.style.cssText="width:28px;height:28px;object-fit:contain;border-radius:8px";
-      if(window.DuckieTrimSprite) window.DuckieTrimSprite("assets/companions/Peeper.png","full",u=>{im.src=u;});
-      else im.src="assets/companions/Peeper.png";
-      const tx=document.createElement("span");tx.className="peepers-banner-text";
-      el.append(im,tx);
-      document.getElementById("commandStage")?.after(el);
-    }
-    el.querySelector(".peepers-banner-text").textContent=bannerText(boost,st.value);
+    // Keep existing selection timing exactly as before; the icon itself never rolls.
+    if(st.active&&currentRun)currentBoost();
+    window.DuckieRefreshCompanionHud?.();
   }
 
   // Mimic Encounter Boost (§5.1/5.2): additive probability points as fractions, 0 unless
