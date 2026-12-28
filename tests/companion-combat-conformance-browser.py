@@ -884,6 +884,28 @@ with sync_playwright() as p:
    responsive=tab.evaluate("""()=>{const p=document.querySelector('#companionPaw'),r=p?.getBoundingClientRect();return {width:innerWidth,doc:document.documentElement.scrollWidth,paw:!!p,css:getComputedStyle(p).position,display:getComputedStyle(p).display}}""")
    print('actual CSS viewport',width,responsive,flush=True)
    check('real Hub CSS loads at '+str(width)+' CSS px with companion control present',responsive['paw'] and responsive['width']>0 and responsive['css']!='static')
+  # Phone report: Peep's visible feet should share Peepers' resting baseline.
+  # Compare decoded art, not the canvas box or a hard-coded viewport offset.
+  old=tab.evaluate("""()=>{const C=DuckieCompanions, prior={oc:save.selectedCharacter,shoes:getCharacterOutfit('peep').shoes,place:C.get(save,'peepers').placement};save.selectedCharacter='peep';getCharacterOutfit('peep').shoes='shoes-loafer';C.unlock(save,'peepers');C.setPlacement(save,'peepers','placed');renderPeep();DuckieCompanionHome.sync();return prior}""")
+  tab.locator('button[aria-label="Pet Peepers"]').wait_for(state='attached',timeout=15000)
+  floor_probe="""()=>{function bottom(im){const w=im.naturalWidth,h=im.naturalHeight;if(!im.complete||!w||!h)return null;const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data;let end=0;outer:for(let y=h-1;y>=0;y--)for(let i=0;i<w;i++)if(d[(y*w+i)*4+3]>20){end=y+1;break outer}const r=im.getBoundingClientRect();const cs=getComputedStyle(im),paint=cs.objectFit==='fill'?r.height:Math.min(r.height,r.width*h/w),pos=parseFloat(cs.objectPosition.split(' ')[1])/100;return r.top+(r.height-paint)*(Number.isFinite(pos)?pos:.5)+end/h*paint}const wrap=document.querySelector('#peepWrap'),p=[...wrap.querySelectorAll('#peepLayers img[data-asset="base"],#peepLayers img[data-asset*="shoes"]')].map(bottom),buddy=document.querySelector('button[aria-label="Pet Peepers"]')?.parentElement.querySelector('img');return {peep:p.some(v=>v===null)?null:Math.max(...p),peepers:buddy?bottom(buddy):null,shift:wrap.style.getPropertyValue('--cmp-peep-floor-shift'),translate:getComputedStyle(wrap).translate}}"""
+  for width,height in [(320,844),(390,844),(420,920),(430,760)]:
+   tab.set_viewport_size({'width':width,'height':height})
+   tab.wait_for_timeout(850)
+   floor=tab.evaluate(floor_probe)
+   print('Peep actual floor alignment',width,height,floor,flush=True)
+   check('Peep and Peepers visible feet share floor at '+str(width)+'x'+str(height),floor['peep'] is not None and floor['peepers'] is not None and abs(floor['peep']-floor['peepers'])<=1 and bool(floor['shift']))
+  tab.evaluate("""()=>{getCharacterOutfit('peep').shoes='shoes-white-mary-jane';renderPeep();DuckieCompanionHome.sync()}""")
+  tab.wait_for_timeout(900)
+  floor=tab.evaluate(floor_probe);check('Peep alternate shoes retain Peepers floor line',floor['peep'] is not None and floor['peepers'] is not None and abs(floor['peep']-floor['peepers'])<=1)
+  tab.evaluate("""()=>{getCharacterOutfit('peep').shoes=null;renderPeep();DuckieCompanionHome.sync()}""")
+  tab.wait_for_timeout(850)
+  floor=tab.evaluate(floor_probe);check('Peep barefoot retains Peepers floor line',floor['peep'] is not None and floor['peepers'] is not None and abs(floor['peep']-floor['peepers'])<=1)
+  tab.evaluate("""()=>{document.querySelector('#stage').classList.add('closet-open');DuckieCompanionHome.sync()}""")
+  check('Peep closet does not inherit Hub floor adjustment',tab.evaluate("""()=>getComputedStyle(document.querySelector('#peepWrap')).translate==='none'"""))
+  tab.evaluate("""()=>{document.querySelector('#stage').classList.remove('closet-open');save.selectedCharacter='momoko';renderPeep();DuckieCompanionHome.sync()}""")
+  check('Momoko does not inherit Peep floor adjustment',tab.evaluate("""()=>getComputedStyle(document.querySelector('#peepWrap')).translate==='none'&&!document.querySelector('#peepWrap').style.getPropertyValue('--cmp-peep-floor-shift')"""))
+  tab.evaluate("""prior=>{getCharacterOutfit('peep').shoes=prior.shoes;DuckieCompanions.setPlacement(save,'peepers',prior.place);save.selectedCharacter=prior.oc;renderPeep();DuckieCompanionHome.sync()}""",old)
   pwa.set_offline(True)
   tab.goto(base+'?appVersion='+build,wait_until='domcontentloaded')
   tab.wait_for_function("()=>!!window.DuckieCompanions&&!!document.querySelector('#companionPaw')")
