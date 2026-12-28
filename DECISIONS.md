@@ -23,3 +23,8 @@ The owner selected Option C on December 26, 2026. The separate developer profile
 
 ## Individual companion controls
 Approved in the separate TEST developer profile for all six companions. Offer lock, unlock, placement and individual reset for natural introduction testing. These controls never belong in the live game.
+
+## Battle controls and Shiny Save (December 28, 2026)
+
+- Owner requested all existing active companion banners below the battle commands, so Attack remains immediately beneath battle text. Preserve abilities, portraits, and existing victory notices.
+- Owner requested an emergency Shiny Save when a catchable shiny appears and the player has no Pon and cannot afford any Pon. Use the existing basic Lil Pon (currently 50 Pink Coins; existing shiny capture is guaranteed). Show “[Active character] has given you an extra pon! Go ahead and use it!” with an Okay! button. The gifted Pon is used immediately for this encounter, never banked, and costs no coins or owned inventory. Preserve normal catch animation, Buddy Book, Buddy Box and card rewards; do not change shiny odds, prices, ordinary catches or direct minigame reward mechanics.
