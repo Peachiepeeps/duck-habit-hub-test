@@ -1,21 +1,29 @@
-/* Companion battle banners / victory notes (Update 1, 04-Combat.md §11–12). */
-.cb-host{box-sizing:border-box;width:100%;margin:4px 0;font-weight:700;font-size:12px;line-height:1.1}
-.cb-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:3px 0}
-.cb-card{box-sizing:border-box;display:flex;align-items:flex-start;gap:6px;padding:3px 5px;border:1.5px solid;border-radius:9px;min-width:0}
-.cb-card.cb-odd{grid-column:1 / -1;justify-self:center;width:calc(50% - 1.5px)}
-.cb-portrait{box-sizing:border-box;width:32px;height:32px;padding:1px;object-fit:contain;background:#FFFFFF;border:1.5px solid #222;border-radius:6px;flex:none}
-.cb-lines{display:flex;flex-direction:column;min-width:0;flex:1}
-.cb-lines span{white-space:nowrap;overflow:hidden;text-overflow:clip}
-.cb-lines i{display:block;height:1px;margin:1px 0}
-.cb-dim{opacity:.45}
-@media (max-width:360px){.cb-host{font-size:11px}}
-
-.cb-mushi{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1.5px solid;border-radius:10px}
-.cb-mushi-lines{flex-direction:row;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden}
-.cb-mushi-lines span{overflow:visible}
-.cb-divider{display:block;width:1.5px;align-self:stretch;min-height:14px;flex:none}
-.cb-mushi.cb-two-line .cb-mushi-lines{flex-direction:column;align-items:stretch;gap:0}
-.cb-mushi.cb-two-line .cb-divider{width:auto;height:1.5px;min-height:0;align-self:stretch;margin:2px 0}
+/* Compact active companion icons, directly below the hero's HP meter. */
+#battlefield:has(#companionBanners):not(.love-interest-scene-active){
+  aspect-ratio:16/10 !important;
+  min-height:232px;
+  flex-shrink:0;
+}
+#battlefield #companionBanners{display:flex;align-items:flex-start;flex-wrap:wrap;gap:3px;min-width:0}
+#battlefield #companionBanners #peepHpText{margin-left:auto;white-space:nowrap;flex:none;align-self:flex-start}
+.cb-icon-strip{display:flex;gap:2px;flex:none}
+.cb-icon{box-sizing:border-box;display:grid;place-items:center;width:clamp(27px,7vw,34px);height:clamp(27px,7vw,34px);padding:3px;border:1.5px solid;border-radius:6px;cursor:pointer;touch-action:manipulation}
+.cb-portrait{box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;background:#fff;border:1px solid #433335;border-radius:4px;image-rendering:pixelated}
+.cb-icon:focus-visible,.cb-effect-close:focus-visible{outline:2px solid #81565f;outline-offset:2px}
+@media(max-width:360px){
+  #battlefield:has(#companionBanners):not(.love-interest-scene-active){min-height:240px}
+  #battlefield:has(.cb-icon:nth-child(4)):not(.love-interest-scene-active){min-height:260px}
+}
+.cb-effect-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(290px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:12px;border:3px solid var(--cb-accent,#b98a9a);border-radius:12px;background:#fff8ed;color:#80585f;box-shadow:0 5px 0 #80585f55;font:inherit}
+.cb-effect-dialog::backdrop{background:rgba(77,53,54,.38)}
+.cb-effect-heading{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:.86rem}
+.cb-effect-heading .cb-portrait{width:36px;height:36px;flex:none}
+.cb-effect-heading strong{flex:1}
+.cb-effect-close{background:#fffdf3;border:2px solid var(--cb-accent);color:inherit;border-radius:6px;width:32px;height:32px;font-size:20px;line-height:1;cursor:pointer}
+.cb-effect-lines{display:grid;gap:7px;font-size:.72rem;line-height:1.45}
+.cb-effect-lines>div{padding:8px;border:1px solid var(--cb-accent);border-radius:6px;background:#fffdf6}
+.cb-effect-state{display:block;font-size:.62rem;margin-top:3px}
+.cb-dim{opacity:.65}
 
 .cb-note{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;margin:8px auto 0;max-width:100%;
   background:#FFF5F9;border:2px dashed #F3A6C8;border-radius:12px;color:#7A4A5E;font-size:13px;text-align:left}
@@ -23,37 +31,15 @@
 .cb-note-sprite img{display:block;max-width:48px;max-height:48px;width:auto;height:auto;object-fit:contain}
 .cb-note-text{display:flex;flex-direction:column;gap:2px}
 
-/* Fixed banner height so the companion tiles stay the same size in and out of battle. */
-#companionBanners{height:42px;min-height:42px;max-height:42px;overflow:hidden;margin:2px 0}
-#companionBanners:has(.cb-card:nth-child(n+3)){height:auto;min-height:0;max-height:none;overflow:visible;grid-template-rows:repeat(2,42px)}
-#companionBanners:has(.cb-card:nth-child(n+3)) .cb-card{height:42px}
-#companionBanners .cb-card{height:100%;padding:1px 5px;align-items:center}
-#companionBanners .cb-portrait{width:30px;height:30px}
-#companionBanners .cb-lines i{margin:0}
-#battleScreen .command-grid{grid-template-rows:repeat(3,minmax(0,1fr))}
-@media (max-width:520px){#battleScreen .command-grid{grid-template-rows:repeat(3,minmax(0,1fr))}}
 
+#battleScreen .command-grid{grid-template-rows:repeat(3,minmax(0,1fr))}
+@media(max-width:520px){#battleScreen .command-grid{grid-template-rows:repeat(3,minmax(0,1fr))}}
 /* Attack window: Back sits in its own top-right row, so no move card is covered. */
 #battleScreen .command-overlay[data-kind="attack"] .command-window-header{top:auto;bottom:6px;left:auto;right:6px;padding:0}
 #battleScreen .command-overlay[data-kind="attack"]{overflow-y:auto}
 #battleScreen .command-overlay[data-kind="attack"] .skill-grid{margin-top:0;height:calc(100% - 46px);min-height:0;grid-template-rows:repeat(4,minmax(58px,1fr));gap:6px}
 #battleScreen .command-overlay[data-kind="attack"] .skill-button{min-height:58px;height:100%}
 
-/* Companion cards belong below the battle controls, not between text and Attack. */
-#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> :is(#companionBanners,#peepers-banner)){
-  grid-template-rows:auto minmax(180px,1fr) auto;
-  min-height:344px;
-}
-#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> #companionBanners:has(.cb-card:nth-child(n+3))){
-  min-height:390px;
-}
-#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> :is(#companionBanners,#peepers-banner)) #commandStage.command-stage{
-  grid-row:2;
-}
-#battleScreen .battle-ui:not(.reward-mode):not(.event-mode) > :is(#companionBanners,#peepers-banner){
-  grid-row:3;align-self:end;
-}
-#battleScreen .battle-ui > :is(#companionBanners,#peepers-banner){min-width:0;box-sizing:border-box}
 .shiny-save-dialog{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 32px);color:var(--ink,#80585f)}
 .shiny-save-dialog::backdrop{background:rgba(77,53,54,.48)}
 .shiny-save-dialog button{width:100%}
