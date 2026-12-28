@@ -707,7 +707,7 @@ with sync_playwright() as p:
       ensureBuddySave();const record={...origin,quantity:1,capturedAt:123};
       hubSave.buddies.collection={[oldKey]:record};hubSave.buddies.equippedByCharacter.peep=[oldKey,null,null,null,null,null];
       hubSave.buddyBoxV265={version:1,entries:[{...record,id:instanceId,level:17,nickname:'TEST Buddy',gender:'female',favorite:true,locked:false}],equippedInstanceByCharacter:{peep:[instanceId,null,null,null,null,null]}};
-      hubSave.inventory[paint]=2;currentRun.plan[0]={type:'gimmick',gimmick:'artist-friend'};Math.random=()=>0;choice=mode+':'+instanceId+':'+targetKey;
+      hubSave.inventory[paint]=2;window.DUCKIE_BUDDY_BOX_V265.ensure();currentRun.plan[0]={type:'gimmick',gimmick:'artist-friend'};Math.random=()=>0;choice=mode+':'+instanceId+':'+targetKey;
     }else{
       const kind=mode==='shiny-egg-defeat'?'rotten-egg':mode==='shiny-cat-defeat'?'lucky-cat':'angy-duck';
       currentRun.plan[0]={type:'gimmick',gimmick:kind};Math.random=()=>0;choice='defeat:'+kind+':shiny';
@@ -743,6 +743,13 @@ with sync_playwright() as p:
    valid=setup['shiny'] and (patch.get('inventory',{}).get('value',{}).get('shiny-egg',0)==before['inventory'].get('shiny-egg',0)+1 if mode=='shiny-egg-defeat' else patch.get('coins',{}).get('value')==10020 if mode=='shiny-cat-defeat' else patch.get('duckCollectionCounts',{}).get('value',{}).get('standard-duck',0)==before.get('duckCollectionCounts',{}).get('standard-duck',0)+1)
   check(mode+' original selected reward and identity',valid)
   page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350);after=read()
+  if after.get(DIRECT,{}).get('phase')!='committed':
+   expected=__import__('json').loads(receipt['base'])
+   changed=[k for k in set(after)|set(expected) if k!=DIRECT and after.get(k)!=expected.get(k)]
+   print('alternate recovery diagnostic',mode,after.get(DIRECT,{}).get('phase'),changed,flush=True)
+   for k in changed:
+    if isinstance(after.get(k),dict) and isinstance(expected.get(k),dict):
+     print('changed nested fields',k,[x for x in set(after[k])|set(expected[k]) if after[k].get(x)!=expected[k].get(x)],flush=True)
   check(mode+' exact reload commit and no additional payout',after.get(DIRECT,{}).get('phase')=='committed' and after.get(DIRECT,{}).get('outcome')==receipt['outcome'] and all(k not in after if v.get('remove') else after.get(k)==v.get('value') for k,v in patch.items()))
   if after.get(DIRECT,{}).get('phase')!='committed':continue
   page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350)
@@ -827,10 +834,7 @@ with sync_playwright() as p:
  originals=['assets/companions/'+n for n in companion_names]
  originals += ['duck-quest/assets/love-interests/'+name.lower()+'/'+name+'-'+frame+'.png' for name in ['Minako','Osamu'] for frame in ['idle-1','idle-2','happy','duck']]
  outfit_names=['Momoko-Minako-outfit-hairpin.png','Momoko-Minako-outfit-sandals.png','Momoko-Minako-outfit-yukata.png','Momoko-outfit-Osamu-shorts.png','Momoko-outfit-Osamu-sweater.png']
- for name in outfit_names:
-  matches=sorted(x for x in paths if x.endswith('/'+name) and not x.startswith('docs/'))
-  if not matches:originals.append('MISSING/'+name)
-  else:originals.append(matches[0])
+ originals += ['assets/momoko/'+name for name in outfit_names]
  originals += [x['src'] for x in manifest['icons']]
  missing_art=sorted(set(originals)-paths);print('Update 1 exact art paths',originals,'missing',missing_art,flush=True)
  check('all 28 Update 1 original art and PWA icon paths exist',len(originals)==28 and not missing_art)
