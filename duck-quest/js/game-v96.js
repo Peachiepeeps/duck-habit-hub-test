@@ -6462,6 +6462,7 @@ function renderCommandButtons() {
   }
 
   if (ui.escapeButton) ui.escapeButton.disabled = actionLocked || !currentRun;
+  if(!actionLocked&&currentRun&&currentEnemy)queueMicrotask(maybeOfferShinySave);
 }
 
 function escapeHtml(value){
@@ -7501,6 +7502,50 @@ function hasCompatibleBuddyPon(enemy) {
   return BUDDY_PONS.some(pon=>hubInventoryQty(pon.id)>0 && buddyPonCatchRate(pon,enemy)>0);
 }
 
+// A rescue Pon belongs to the current shiny encounter only; never a grant
+// to the player's general inventory. All ordinary capture rates are unchanged.
+const shinySaveOffers=new WeakMap();
+function canShinySave(enemy){
+  return Boolean(enemy?.shiny===true&&!enemy._defeated&&Number(enemy.hpNow)>0&&
+    !BUDDY_PONS.some(pon=>hubInventoryQty(pon.id)>0||Number(hubSave.coins||0)>=pon.price));
+}
+function shinySaveTarget(){
+  if(!currentRun||!currentEnemy||ui.battle.classList.contains("hidden")||
+     !ui.chestLayer.classList.contains("hidden")||ui.commandGrid.classList.contains("hidden"))return null;
+  return (isDoubleBattleActive()?aliveDoubleEnemies():[currentEnemy]).find(canShinySave)||null;
+}
+function maybeOfferShinySave(){
+  if(actionLocked||document.getElementById("shinySaveDialog"))return;
+  const target=shinySaveTarget();
+  if(!target)return;
+  const run=currentRun;
+  let offer=shinySaveOffers.get(target);
+  if(!offer){
+    offer={raw:localStorage.getItem(HUB_SAVE_KEY),run,target};
+    shinySaveOffers.set(target,offer);
+  }
+  const dialog=document.createElement("dialog");
+  dialog.id="shinySaveDialog";dialog.className="shiny-save-dialog escape-confirm-card";
+  dialog.setAttribute("aria-labelledby","shinySaveTitle");
+  const title=document.createElement("h2");title.id="shinySaveTitle";title.textContent="Shiny Save! ✨";
+  const line=document.createElement("p");line.textContent=heroDisplayName()+" has given you an extra pon! Go ahead and use it!";
+  const okay=document.createElement("button");okay.type="button";okay.className="pixel-button primary";okay.textContent="Okay!";
+  dialog.append(title,line,okay);document.body.append(dialog);
+  actionLocked=true;renderCommandButtons();closeCommandWindow();
+  dialog.addEventListener("cancel",event=>event.preventDefault());
+  okay.onclick=()=>{
+    if(okay.disabled)return;
+    if(currentRun!==run||shinySaveTarget()!==target){dialog.close();dialog.remove();actionLocked=false;renderCommandButtons();return;}
+    if(localStorage.getItem(HUB_SAVE_KEY)!==offer.raw){
+      line.textContent="Your save changed. Reopen Duck Quest to protect your newer progress.";
+      okay.disabled=true;return;
+    }
+    okay.disabled=true;dialog.close();dialog.remove();
+    actionLocked=false;attemptBattleCapture("buddy-pon",target,offer);
+  };
+  dialog.showModal();okay.focus();
+}
+
 function renderPonPurchaseChoices() {
   if(!ui.ponPurchaseChoices) return;
   ui.ponPurchaseChoices.innerHTML="";
@@ -7557,16 +7602,19 @@ function purchaseBuddyPon(ponId) {
   if(ui.ponPurchaseMessage) ui.ponPurchaseMessage.textContent=`Purchased 1 ${pon.name}! You now have ×${nextQty}.`;
 }
 
-async function attemptBattleCapture(ponId,targetOverride=null) {
+async function attemptBattleCapture(ponId,targetOverride=null,rescueOffer=null) {
   if(actionLocked || !currentEnemy || !currentRun) return;
   const pon=BUDDY_PONS.find(item=>item.id===ponId);
   if(!pon) return;
   const target=targetOverride || currentEnemy;
   if(target) selectCurrentEnemy(target);
   const rate=buddyPonCatchRate(pon,target);
-  if(rate<=0 || hubInventoryQty(pon.id)<=0) return;
-  const captureTx=window.DuckieCaptureStart?.(pon,target);
-  if(!captureTx&&!consumeHubItem(pon.id,1)) return;
+  const rescue=Boolean(rescueOffer&&pon.id==="buddy-pon"&&shinySaveOffers.get(target)===rescueOffer&&
+    rescueOffer.run===currentRun&&canShinySave(target)&&localStorage.getItem(HUB_SAVE_KEY)===rescueOffer.raw);
+  if(rescueOffer&&!rescue){renderCommandButtons();return;}
+  if(rate<=0 || (!rescue&&hubInventoryQty(pon.id)<=0)) return;
+  const captureTx=window.DuckieCaptureStart?.(pon,target,rescue);
+  if(!rescue&&!captureTx&&!consumeHubItem(pon.id,1)) return;
 
   closeCommandWindow();
   actionLocked=true;
@@ -7595,6 +7643,13 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
         };
       }
       return;
+    }
+  }
+  if(rescue&&!captureTx){
+    savedCatch=window.DuckieShinySaveCapture?.(target,rescueOffer.raw);
+    if(!savedCatch?.buddy){
+      actionLocked=false;setMessage("Could not save your shiny. Please retry Shiny Save.");
+      renderCommandButtons();return;
     }
   }
   if(success) {

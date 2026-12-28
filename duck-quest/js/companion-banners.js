@@ -137,7 +137,7 @@
 
   let lastSig=null,lastRun=null;
   function render(){
-    const anchor=document.getElementById("battleMessage");
+    const anchor=document.getElementById("commandStage");
     if(!anchor) return;
     const sig=signature();
     const old=document.getElementById("companionBanners");
@@ -147,8 +147,7 @@
     if(!sig){syncHeight();return;}
     const el=build();
     if(!el) return;
-    const note=document.getElementById("companionNote");
-    (note||anchor).after(el);
+    anchor.after(el);
     fit(el);
     syncHeight();
   }
@@ -168,9 +167,7 @@
     for(const l of lines){const d=document.createElement("div");d.textContent=l;txt.append(d);}
     box.append(spriteBox,txt);
     anchor.after(box);
-    // Banners sit below the note.
-    const banners=document.getElementById("companionBanners");
-    if(banners) box.after(banners);
+    // Victory notes remain beside the battle message; banners stay below controls.
   }
   window.DuckieTrimSprite=trimmed;
   window.DuckieCompanionNotes={
@@ -183,23 +180,6 @@
     document.getElementById(id)?.addEventListener("click",clearNote);
   window.addEventListener("resize",()=>fit(document.getElementById("companionBanners")));
 
-  // The Attack window sits inside #commandStage, which starts below the banners. Extend it upward so it covers them.
-  function alignAttackWindow(){
-    const win=document.getElementById("commandWindow");
-    const stage=document.getElementById("commandStage");
-    if(!win||!stage) return;
-    const banners=document.getElementById("companionBanners");
-    if(win.classList.contains("hidden")||!banners){
-      win.style.removeProperty("top");win.style.removeProperty("bottom");win.style.removeProperty("height");win.style.removeProperty("max-height");return;
-    }
-    const top=banners.getBoundingClientRect().top-stage.getBoundingClientRect().top;
-    win.style.setProperty("top",Math.min(0,top)+"px","important");
-    win.style.setProperty("bottom","0px","important");
-    win.style.setProperty("height","auto","important");
-    win.style.setProperty("max-height","none","important");
-  }
-  const attackWindow=document.getElementById("commandWindow");
-  if(attackWindow) new MutationObserver(alignAttackWindow).observe(attackWindow,{attributes:true,attributeFilter:["class"]});
-  window.addEventListener("resize",alignAttackWindow);
-  setInterval(()=>{render();alignAttackWindow();},350);
+  // The command window stays in its own stage. Banners remain below it.
+  setInterval(render,350);
 })();
