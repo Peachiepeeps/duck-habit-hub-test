@@ -1809,6 +1809,14 @@ kiri: {
     return `${parent}-repeat${(st.repeatFirst + done) % 2}`;
   }
 
+  // Scene completion remains usable independently of the Quest game script.
+  // Mirrors the Quest roster's bounded, evidenced ordinary reunion counter.
+  function parentQuestEncounterCount(record){
+    const count=value=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):0;
+    const first=record?.firstReunionComplete===true||record?.encountered===true;
+    return Math.min(10,Math.max(count(record?.duckQuestEncountersV412),first?1+count(record?.repeatsCompleted):0));
+  }
+
   function completeParentScene(parent, kind, sceneId){
     const data = load();
     const st = ensureAll(data).loveInterests[parent];
