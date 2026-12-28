@@ -689,6 +689,66 @@ with sync_playwright() as p:
   ack=page.evaluate("""k=>{const r=Math.random,old=Storage.prototype.setItem,raw=localStorage.getItem(k),index=currentRun.index;Math.random=()=>.99;try{Storage.prototype.setItem=function(key,v){if(key===k&&!JSON.parse(v).duckQuestGimmickRewardV1)throw Error('TEST direct acknowledge');return old.call(this,key,v)};ui.continueButton.click();const failed=localStorage.getItem(k)===raw&&currentRun.index===index;Storage.prototype.setItem=old;ui.continueButton.click();return {failed,advanced:currentRun.index===index+1,cleared:!JSON.parse(localStorage.getItem(k)).duckQuestGimmickRewardV1}}finally{Storage.prototype.setItem=old;Math.random=r}}""",SAVE)
   check(kind+' '+choice+' failed Continue refuses advance and retry clears receipt',ack=={'failed':True,'advanced':True,'cleared':True})
   if want=='friendly' and ack['cleared']:cross_fixture=page.evaluate('k=>localStorage.getItem(k)',SAVE)
+ # Remaining alternate selected direct rewards, isolated from the earlier cases.
+ for mode in ['golden-new','golden-owned','recolor-coins','recolor-paint','shiny-egg-defeat','shiny-cat-defeat','shiny-duck-defeat']:
+  page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
+  quest('momoko' if mode=='golden-owned' else 'peep')
+  setup=page.evaluate("""([k,mode])=>{const r=Math.random;try{
+    hubSave.coins=10000;hubSave.companions.items.peepers.placement='inventory';
+    const TC=DuckieTradingCards,t=TC.ensureState(hubSave);let choice,oldKey,targetKey,paint,instanceId;
+    if(mode.startsWith('golden')){if(mode==='golden-new')delete t.owned['r-gimmick-quackers'];else t.owned['r-gimmick-quackers']=1;
+      currentRun.plan[0]={type:'gimmick',gimmick:'quackers'};Math.random=()=>0;choice='pick:0';
+    }else if(mode.startsWith('recolor')){
+      // One valid disposable instance with both the aggregate and individual
+      // equipped slot, plus a nickname/level that must survive recoloring.
+      const target=BUDDY_CATALOG.find(e=>!e.shiny&&!e.boss&&['blue','pink','red','mint','green','purple'].includes(e.variantId)&&BUDDY_CATALOG.some(x=>x.enemyId===e.enemyId&&x.variantId==='base'&&!x.shiny));
+      const origin=BUDDY_CATALOG.find(e=>e.enemyId===target.enemyId&&e.variantId==='base'&&!e.shiny);
+      oldKey=origin.key;targetKey=target.key;paint=target.variantId+'-paint';instanceId='TEST-recolor-instance';
+      ensureBuddySave();const record={...origin,quantity:1,capturedAt:123};
+      hubSave.buddies.collection={[oldKey]:record};hubSave.buddies.equippedByCharacter.peep=[oldKey,null,null,null,null,null];
+      hubSave.buddyBoxV265={version:1,entries:[{...record,id:instanceId,level:17,nickname:'TEST Buddy',gender:'female',favorite:true,locked:false}],equippedInstanceByCharacter:{peep:[instanceId,null,null,null,null,null]}};
+      hubSave.inventory[paint]=2;currentRun.plan[0]={type:'gimmick',gimmick:'artist-friend'};Math.random=()=>0;choice=mode+':'+instanceId+':'+targetKey;
+    }else{
+      const kind=mode==='shiny-egg-defeat'?'rotten-egg':mode==='shiny-cat-defeat'?'lucky-cat':'angy-duck';
+      currentRun.plan[0]={type:'gimmick',gimmick:kind};Math.random=()=>0;choice='defeat:'+kind+':shiny';
+    }
+    persistAll();startEncounter();
+    if(mode.startsWith('recolor')){
+      document.querySelector('.gimmick-item-grid-v288 button').click();
+      const row=[...document.querySelectorAll('.gimmick-recolor-row-v288')].find(e=>e.querySelector('small').textContent.startsWith(paint.replace('-paint','')+' ·'));
+      if(!row)throw Error('TEST missing recolor target '+targetKey);
+      window.TESTAlternateButton=[...row.querySelectorAll('button')].find(b=>mode==='recolor-coins'?b.textContent==='75 Pink Coins':b.textContent.startsWith('Use '));
+    }else if(mode.startsWith('golden'))window.TESTAlternateButton=document.querySelector('[aria-label="Pick the golden duck"]');
+    else{Math.random=()=>mode==='shiny-egg-defeat'?.98:.99;const label=mode==='shiny-egg-defeat'?'Incubate it!':mode==='shiny-cat-defeat'?'Battle!':'Bring it on!';
+      [...document.querySelectorAll('.gimmick-actions-v288 button')].find(b=>b.textContent===label).click();}
+    return {before:JSON.parse(localStorage.getItem(k)),choice,oldKey,targetKey,paint,instanceId,shiny:!!currentEnemy?.shiny,button:!!window.TESTAlternateButton};
+  }finally{Math.random=r}}""",[SAVE,mode])
+  before=setup['before']
+  page.evaluate("""async ([k,mode])=>{const r=Math.random,old=Storage.prototype.setItem,raw=localStorage.getItem(k);try{Math.random=()=>0;
+    Storage.prototype.setItem=function(key,v){if(key===k){const d=JSON.parse(v);if(d.duckQuestGimmickRewardV1?.phase==='committed'||(!d.duckQuestGimmickRewardV1&&v!==raw))throw Error('TEST alternate award commit')}return old.call(this,key,v)};
+    if(mode.startsWith('shiny'))await enemyDefeated();else window.TESTAlternateButton.click();
+    await sleep(150);
+  }finally{Storage.prototype.setItem=old;Math.random=r}}""",[SAVE,mode])
+  receipt=read().get(DIRECT,{})
+  check(mode+' prepared selected reward without early payout',receipt.get('phase')=='prepared' and receipt.get('choice')==setup['choice'] and all(read().get(k)==before.get(k) for k in ['coins','inventory','tradingCards','buddies','buddyBoxV265','duckCollectionCounts']))
+  if receipt.get('phase')!='prepared':continue
+  patch=receipt['patch'];outcome=receipt['outcome']['message'];valid=False
+  if mode.startswith('golden'):
+   card='r-gimmick-quackers';cards=patch.get('tradingCards',{}).get('value',{});prev=before['tradingCards']
+   valid=patch.get('coins',{}).get('value')==10150 and (cards.get('owned',{}).get(card,0)==1 and 'NEW Rare Quackers Card' in outcome if mode=='golden-new' else cards.get('owned',{}).get(card,0)==1 and cards.get('unopenedPacks',0)==prev.get('unopenedPacks',0)+1 and '1 Card Pack' in outcome)
+  elif mode.startswith('recolor'):
+   box=patch.get('buddyBoxV265',{}).get('value',{});buddies=patch.get('buddies',{}).get('value',{});entries=box.get('entries',[]);new=setup['targetKey'];old=setup['oldKey'];iid=setup['instanceId']
+   valid=(len(entries)==1 and entries[0]['key']==new and entries[0]['id']==iid and entries[0]['level']==17 and entries[0]['nickname']=='TEST Buddy' and old not in buddies.get('collection',{}) and buddies.get('collection',{}).get(new,{}).get('quantity')==1 and buddies.get('equippedByCharacter',{}).get('peep',[None])[0]==new and box.get('equippedInstanceByCharacter',{}).get('peep',[None])[0]==iid and (patch.get('coins',{}).get('value')==9925 if mode=='recolor-coins' else patch.get('inventory',{}).get('value',{}).get(setup['paint'])==1))
+  else:
+   valid=setup['shiny'] and (patch.get('inventory',{}).get('value',{}).get('shiny-egg',0)==before['inventory'].get('shiny-egg',0)+1 if mode=='shiny-egg-defeat' else patch.get('coins',{}).get('value')==10020 if mode=='shiny-cat-defeat' else patch.get('duckCollectionCounts',{}).get('value',{}).get('standard-duck',0)==before.get('duckCollectionCounts',{}).get('standard-duck',0)+1)
+  check(mode+' original selected reward and identity',valid)
+  page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350);after=read()
+  check(mode+' exact reload commit and no additional payout',after.get(DIRECT,{}).get('phase')=='committed' and after.get(DIRECT,{}).get('outcome')==receipt['outcome'] and all(k not in after if v.get('remove') else after.get(k)==v.get('value') for k,v in patch.items()))
+  if after.get(DIRECT,{}).get('phase')!='committed':continue
+  page.reload(wait_until='domcontentloaded');page.wait_for_timeout(350)
+  check(mode+' committed reload does not replay',all(read().get(k)==after.get(k) for k in patch))
+  page.evaluate("()=>{const r=Math.random;Math.random=()=>.99;try{ui.continueButton.click()}finally{Math.random=r}}")
+  check(mode+' Continue acknowledges once',not read().get(DIRECT))
  # Actual plan wrapper order, including both late shared-family overwrites.
  # Force only the selected boost as a fixture, not the generator or its RNG.
  page.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
@@ -727,6 +787,114 @@ with sync_playwright() as p:
 
  assert read()['testSentinel']=='preserve' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-SENTINEL'
  assert not errors,errors
- ctx.close();browser.close()
+ ctx.close()
+ # Pre-release audit on real Git objects: sparse checkout excludes media, but
+ # the checked-out commit's tree and blobs remain authoritative.
+ import subprocess,json,re,mimetypes,urllib.parse
+ from html.parser import HTMLParser
+ def git_bytes(*args):
+  return subprocess.check_output(['git','-C',str(ROOT),*args])
+ paths=set(git_bytes('ls-tree','-r','--name-only','HEAD').decode().splitlines())
+ def exact_bytes(path):
+  assert path in paths,path
+  f=ROOT/path
+  return f.read_bytes() if f.is_file() else git_bytes('show','HEAD:'+path)
+ worker=exact_bytes('sw.js').decode()
+ shell=json.loads(re.search(r'const ESSENTIAL_SHELL=(\[[\s\S]*?\]);',worker)[1])
+ shell_paths={urllib.parse.unquote(urllib.parse.urlsplit(u).path.removeprefix('./')) for u in shell}
+ missing=sorted(shell_paths-paths)
+ print('PWA shell paths',len(shell_paths),'missing',missing,flush=True)
+ check('all service worker precache paths exist with exact case',not missing)
+ class Resources(HTMLParser):
+  def __init__(self):super().__init__();self.urls=[]
+  def handle_starttag(self,tag,attrs):
+   a=dict(attrs);u=a.get('src') if tag=='script' else a.get('href') if tag=='link' and a.get('rel') in ['stylesheet','manifest'] else None
+   if u and not urllib.parse.urlsplit(u).netloc and not urllib.parse.urlsplit(u).scheme:self.urls.append(u)
+ gaps=[]
+ for path in sorted(p for p in shell_paths if p.endswith('.html') and p in paths):
+  parser=Resources();parser.feed(exact_bytes(path).decode())
+  for u in parser.urls:
+   resolved='./'+urllib.parse.urljoin('https://test.invalid/'+path,u).removeprefix('https://test.invalid/')
+   if resolved not in shell:gaps.append((path,resolved))
+ print('PWA unprecached document resources',gaps,flush=True)
+ check('all precached HTML script CSS and manifest query keys match the shell',not gaps)
+ manifest=json.loads(exact_bytes('manifest.webmanifest'))
+ build=json.loads(exact_bytes('version.json'))['version'];html=exact_bytes('index.html').decode()
+ check('PWA TEST manifest scope and build/version/cache/registration agree',manifest['scope']=='./' and manifest['id']=='./' and manifest['start_url']=='./?appVersion='+build and 'TEST' in manifest['name'] and 'content="'+build+'"' in html and 'DUCK_HUB_BUILD = "'+build+'"' in html and 'sw.js?v='+build in html and "'dd-test-app-"+build+"'" in worker and "'dd-test-media-"+build+"'" in worker)
+ # Exact active paths for all twelve companion frames, all six reunion
+ # expressions and two parent ducks, five outfit files and manifest icons.
+ companion_names=['Para-Para.png','Para-para-bounce.png','Nemu-Nemu.png','Nemu-nemu-bounce.png','Renji.png','Renji-neutral.png','Mimori.png','Mimori-laugh.png','Mushi.png','Mushi-pout.png','Peeper.png','Peepers-squish.png']
+ originals=['assets/companions/'+n for n in companion_names]
+ originals += ['duck-quest/assets/love-interests/'+name.lower()+'/'+name+'-'+frame+'.png' for name in ['Minako','Osamu'] for frame in ['idle-1','idle-2','happy','duck']]
+ outfit_names=['Momoko-Minako-outfit-hairpin.png','Momoko-Minako-outfit-sandals.png','Momoko-Minako-outfit-yukata.png','Momoko-outfit-Osamu-shorts.png','Momoko-outfit-Osamu-sweater.png']
+ for name in outfit_names:
+  matches=sorted(x for x in paths if x.endswith('/'+name) and not x.startswith('docs/'))
+  if not matches:originals.append('MISSING/'+name)
+  else:originals.append(matches[0])
+ originals += [x['src'] for x in manifest['icons']]
+ missing_art=sorted(set(originals)-paths);print('Update 1 exact art paths',originals,'missing',missing_art,flush=True)
+ check('all 28 Update 1 original art and PWA icon paths exist',len(originals)==28 and not missing_art)
+ # Serve exact candidate bytes beneath a realistic app scope; no deployment.
+ # Use Git blobs for sparse-omitted resources, never placeholder media.
+ scope='/duck-habit-hub-test/'
+ class Scoped(http.server.BaseHTTPRequestHandler):
+  def log_message(self,*args):pass
+  def do_GET(self):
+   target=urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+   if target=='/fixture.html':
+    body=b'<!doctype html><title>Disposable TEST fixture</title>';mime='text/html'
+   elif target.startswith(scope):
+    path=target[len(scope):]
+    if not path or path.endswith('/'):path+='index.html'
+    if path not in paths:self.send_error(404);return
+    try:body=exact_bytes(path)
+    except (OSError,subprocess.CalledProcessError):self.send_error(500);return
+    mime='application/manifest+json' if path.endswith('.webmanifest') else mimetypes.guess_type(path)[0] or 'application/octet-stream'
+   else:self.send_error(404);return
+   self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(body)));self.end_headers()
+   try:self.wfile.write(body)
+   except (BrokenPipeError,ConnectionResetError):pass
+ pwa_server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Scoped)
+ threading.Thread(target=pwa_server.serve_forever,daemon=True).start()
+ origin=f'http://127.0.0.1:{pwa_server.server_port}';base=origin+scope
+ pwa=browser.new_context(viewport={'width':390,'height':844},service_workers='allow',is_mobile=True,has_touch=True)
+ pwa.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+ tab=pwa.new_page();tab.set_default_timeout(20000)
+ pwa_errors=[];tab.on('pageerror',lambda e:pwa_errors.append(str(e)))
+ try:
+  tab.goto(origin+'/fixture.html',wait_until='domcontentloaded')
+  tab.evaluate("""async ([test,live,raw])=>{localStorage.setItem(test,raw);localStorage.setItem(live,'TEST-LIVE-PWA');for(const n of ['dd-test-app-old-fixture','dd-test-media-old-fixture','duck-habit-hub-app-live-fixture','duck-habit-hub-media-live-fixture']){const c=await caches.open(n);await c.put('/fixture.html',new Response(n))}}""",[SAVE,LIVE,direct_fixture])
+  tab.goto(base+'index.html',wait_until='domcontentloaded')
+  tab.wait_for_function("()=>Boolean(navigator.serviceWorker.controller)",timeout=90000)
+  tab.wait_for_function("()=>!!window.DuckieCompanions&&!!document.querySelector('#companionPaw')",timeout=30000)
+  cache=tab.evaluate("""async ([build,urls])=>{const n=await caches.keys(),app=await caches.open('dd-test-app-'+build),entries=await app.keys();return {names:n,missing:urls.filter(u=>!entries.some(r=>r.url===new URL(u,location.href).href)),live:await (await (await caches.open('duck-habit-hub-app-live-fixture')).match('/fixture.html')).text(),scope:(await navigator.serviceWorker.ready).scope}}""",[build,shell])
+  print('actual worker activation',cache,flush=True)
+  check('real worker installs complete exact shell and claims only TEST scope',not cache['missing'] and cache['scope']==base)
+  check('real worker removes only old TEST caches and preserves live cache and save',not any(n.endswith('old-fixture') for n in cache['names']) and 'duck-habit-hub-media-live-fixture' in cache['names'] and cache['live']=='duck-habit-hub-app-live-fixture' and tab.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-PWA')
+  images=tab.evaluate("""async paths=>await Promise.all(paths.map(async path=>{const im=new Image();im.src=new URL(path,location.href).href;try{await im.decode();return [path,im.naturalWidth,im.naturalHeight]}catch(e){return [path,0,0]}}))""",originals)
+  print('actual original asset decode',images,flush=True)
+  check('all 28 original artwork and icon files decode in Chromium',len(images)==28 and all(w>0 and h>0 for _,w,h in images))
+  check('manifest icon decoded dimensions match declaration',all(next((w==int(icon['sizes'].split('x')[0]) and h==int(icon['sizes'].split('x')[1]) for path,w,h in images if path==icon['src']),False) for icon in manifest['icons']))
+  for width in [320,390,420]:
+   tab.set_viewport_size({'width':width,'height':844})
+   responsive=tab.evaluate("""()=>{const p=document.querySelector('#companionPaw'),r=p?.getBoundingClientRect();return {width:innerWidth,doc:document.documentElement.scrollWidth,paw:!!p,css:getComputedStyle(p).position,display:getComputedStyle(p).display}}""")
+   print('actual CSS viewport',width,responsive,flush=True)
+   check('real Hub CSS loads at '+str(width)+' CSS px with companion control present',responsive['paw'] and responsive['width']>0 and responsive['css']!='static')
+  pwa.set_offline(True)
+  tab.goto(base+'?appVersion='+build,wait_until='domcontentloaded')
+  tab.wait_for_function("()=>!!window.DuckieCompanions&&!!document.querySelector('#companionPaw')")
+  check('offline launch URL restores the Hub with real scripts and TEST save',tab.evaluate('k=>JSON.parse(localStorage.getItem(k)).testSentinel',SAVE)=='preserve')
+  tab.goto(base+'duck-quest/index.html',wait_until='domcontentloaded')
+  tab.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieCompanionAbilities")
+  check('offline Quest loads real production modules within TEST scope',tab.evaluate('()=>typeof startEncounter==="function"&&typeof enemyDefeated==="function"'))
+  check('live save sentinel survives offline Hub and Quest',tab.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-PWA')
+  print('real PWA page errors',pwa_errors,flush=True)
+  check('real PWA Hub and Quest have no uncaught page errors',not pwa_errors)
+ except Exception as exc:
+  print('PWA runtime diagnostic',repr(exc),flush=True)
+  check('real service worker and offline launch audit completes',False)
+ finally:
+  pwa.close();pwa_server.shutdown()
+ browser.close()
  assert not failures,failures
 server.shutdown()
