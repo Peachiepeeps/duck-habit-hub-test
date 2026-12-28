@@ -54,16 +54,20 @@ with sync_playwright() as p:
  assert len(lines(8,False))==8; assert not storage().get('loveInterests',{}).get('minako',{}).get('encountered')
  click('#eventChoiceActions .love-interest-dialogue-actions button')
  counts('minako',1);d=storage();assert d['loveInterests']['minako']['firstReunionComplete'] and not d['loveInterests']['osamu'].get('encountered')
+ assert page.evaluate("()=>[npcQuestEncounterCount('minako'),npcQuestEncounterCount('osamu'),npcQuestUnlocked('minako')]")==[1,0,False]
  assert set(['dress-minako-yukata','minako-hairpin','shoes-minako-sandals'])<=set(d['characterUnlockedItems']['momoko'])
  next_reward();assert page.evaluate('()=>currentRun.index')==1; print('PASS Minako first reunion / exact rewards / normal continuation')
  reload_quest();counts('minako',1);select([0,.9],"Daddy's Little Girl"); assert len(lines(8))==8
  counts('osamu',1);assert {'top-osamu-sweater','bottom-osamu-shorts'}<=set(storage()['characterUnlockedItems']['momoko'])
+ assert page.evaluate("()=>[npcQuestEncounterCount('minako'),npcQuestEncounterCount('osamu')]")==[1,1]
  next_reward(); reload_quest();counts('minako',1);counts('osamu',1); print('PASS Osamu first reunion / separate rewards / reload both')
  # Intro after discovery, not auto-placed; no additional duck/card or outfit.
  select([0,.4,0],'FAMILY INTRODUCTION');assert len(lines(12))==12;welcome('Para-Para','parapara');counts('minako',1)
  reload_quest();assert storage()['companions']['items']['parapara']['unlocked']
  select([0,.9,0],'FAMILY INTRODUCTION');assert len(lines(12))==12;welcome('Renji','renji');counts('osamu',1)
  reload_quest();assert storage()['companions']['items']['renji']['unlocked']; print('PASS natural Para-Para and Renji introductions, manual placement, reload')
+ assert page.evaluate("()=>[npcQuestEncounterCount('minako'),npcQuestEncounterCount('osamu')]")==[1,1]
+ print('PASS both first reunions count once; introductions count zero')
  # Repeat alternation and stable first-repeat coin flip across unfinished refresh.
  select([0,.4,.1],'FAMILY ENCOUNTER');first=page.locator('#battleMessage').text_content();assert storage()['loveInterests']['minako']['repeatFirst']==0
  reload_quest();select([0,.4,.99],'FAMILY ENCOUNTER');assert page.locator('#battleMessage').text_content()==first
@@ -85,6 +89,67 @@ with sync_playwright() as p:
  assert result=={'disk':2,'memory':2,'card':2,'disabled':False,'notice':True,'popup':False},result
  counts('osamu',3);next_reward();reload_quest();counts('osamu',3)
  print('PASS injected failed commit / retry exactly once / reload')
+ # Six real completed ordinary repeats per parent to reach nine. No fixture grants.
+ for number in range(4,10):
+  for parent,roll in [('minako',.4),('osamu',.9)]:
+   select([0,roll,.99],'FAMILY ENCOUNTER');lines(4);counts(parent,number)
+   assert storage()['loveInterests'][parent]['duckQuestEncountersV412']==number
+   next_reward();reload_quest()
+ assert page.evaluate("()=>[npcQuestEncounterCount('minako'),npcQuestEncounterCount('osamu'),npcQuestUnlocked('minako'),npcQuestUnlocked('osamu')]")==[9,9,False,False]
+ def menu():
+  page.goto(url+'/duck-quest/index.html',wait_until='domcontentloaded')
+  click('#switchQuestOc')
+ def option(parent):return page.locator('#questOcPicker [data-character-id="'+parent+'"]')
+ menu()
+ for parent in ['minako','osamu']:
+  assert option(parent).is_disabled() and '9/10' in option(parent).inner_text()
+  assert parent in option(parent).locator('img.quest-oc-choice-sprite').get_attribute('src').lower()
+ print('PASS actual ordinary reunions reach independent 9/10 and locked menu with original portraits')
+ # Failure at threshold leaves both durable and in-memory counts at nine, no notice,
+ # then original Finish retry counts exactly once. Unfinished refresh also counts zero.
+ reload_quest();select([0,.4,.99],'FAMILY ENCOUNTER');lines(4,False)
+ reload_quest();assert page.evaluate("()=>npcQuestEncounterCount('minako')")==9
+ for parent,roll,other in [('minako',.4,'osamu'),('osamu',.9,'minako')]:
+  select([0,roll,.99],'FAMILY ENCOUNTER')
+  lines(4,False)
+  result=page.evaluate("""([k,p,o])=>{
+   window.TESTParentUnlocks=[];
+   window.addEventListener('duckie-npc-quest-unlocked',e=>window.TESTParentUnlocks.push(e.detail.id));
+   const original=Storage.prototype.setItem, b=document.querySelector('#eventChoiceActions .love-interest-dialogue-actions button');
+   Storage.prototype.setItem=function(key,val){if(key===k)throw new DOMException('TEST injected threshold failure','QuotaExceededError');return original.call(this,key,val)};
+   let fail;
+   try{b.click();fail={count:npcQuestEncounterCount(p),disk:JSON.parse(localStorage.getItem(k)).loveInterests[p].duckQuestEncountersV412,unlocked:npcQuestUnlocked(p),other:npcQuestEncounterCount(o),notice:window.TESTParentUnlocks.slice(),retry:!b.disabled};}
+   finally{Storage.prototype.setItem=original}
+   b.click();b.click();
+   return {fail,after:npcQuestEncounterCount(p),unlocked:npcQuestUnlocked(p),other:npcQuestEncounterCount(o),notices:window.TESTParentUnlocks};
+  }""",[SAVE,parent,other])
+  other_count=9 if parent=='minako' else 10
+  assert result=={'fail':{'count':9,'disk':9,'unlocked':False,'other':other_count,'notice':[],'retry':True},'after':10,'unlocked':True,'other':other_count,'notices':[parent]},result
+  counts(parent,10);next_reward();reload_quest()
+  assert page.evaluate('p=>npcQuestUnlocked(p)',parent)
+ print('PASS both threshold failures/retries, exact rewards, independent unlock notifications and reload')
+ # Subsequent repeat keeps 10/10 but continues to pay one ordinary reward.
+ select([0,.4,.99],'FAMILY ENCOUNTER');lines(4);counts('minako',11)
+ assert storage()['loveInterests']['minako']['duckQuestEncountersV412']==10
+ next_reward();menu()
+ for parent,other in [('minako','osamu'),('osamu','minako')]:
+  assert not option(parent).is_disabled() and 'Playable unlocked' in option(parent).inner_text()
+  option(parent).click()
+  assert page.evaluate('p=>activeCharacterId===p && activeHeroProgress().level===1 && activeSkills()[0].id==="npc-quick-strike" && heroIdleFrames().every(x=>x.includes(p))',parent)
+  assert storage()['duckQuest']['activeCharacter']==parent
+  page.reload(wait_until='domcontentloaded')
+  assert page.evaluate('p=>activeCharacterId===p',parent)
+  page.evaluate('()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}')
+  assert page.evaluate('p=>currentRun && activeCharacterId===p && currentRun.hp>0',parent)
+  menu()
+ print('PASS both newly playable heroes select, start actual runs, use generic skills/idle art, and persist independently')
+ # Existing recorded ordinary history is sufficient, never infer from collectibles or intros.
+ # Use a disposable clone with old explicit count absent and no reward replay.
+ page.evaluate("""k=>{const d=JSON.parse(localStorage.getItem(k));delete d.loveInterests.minako.duckQuestEncountersV412;d.loveInterests.osamu.duckQuestEncountersV412=10;d.loveInterests.osamu.repeatsCompleted=1;d.duckQuest.activeCharacter='momoko';localStorage.setItem(k,JSON.stringify(d))}""",SAVE)
+ reload_quest();assert page.evaluate("()=>npcQuestEncounterCount('minako')===10 && npcQuestEncounterCount('osamu')===10")
+ counts('minako',11);counts('osamu',10)
+ assert page.evaluate("()=>parentQuestEncounterCount({introCompleted:true})===0 && parentQuestEncounterCount({encountered:true,repeatsCompleted:8})===9 && parentQuestEncounterCount({firstReunionComplete:true,repeatsCompleted:0})===1")
+ print('PASS recorded prior first/repeat history and explicit earned counter preserved without extra rewards')
  # Independent Task Buddy natural gate: no force flag, no direct intro helper.
  page.evaluate("""()=>localStorage.setItem('dd-test:duckieTaskBuddyRoom_v7',JSON.stringify({owner:'shiyu',roommates:{shiyu:'yukine'},buddyProgress:{shiyu:{happiness:100},yukine:{happiness:100}}}))""")
  page.goto(url+'/task-buddy-beta.html',wait_until='domcontentloaded');click('#launch')
