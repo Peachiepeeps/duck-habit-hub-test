@@ -11,10 +11,11 @@ Use the latest explicit owner decisions, then these clarifications and the [Upda
 - Mushi’s introduction belongs in the shared Task Buddy Room. Placement remains in Shiyu’s Home Hub. Para-Para has Speed Boost and Swift Momentum. Renji has Attack Boost and Protective Counterattack.
 - [Combat](docs/duckie-days-update-1/04-Combat.md) includes the final Mimic, Rare and Jackpot rules. Preserve separate original rolls and protected outcomes. [Save checks](docs/duckie-days-update-1/05-Saves-and-tests.md) and [art inventory](docs/duckie-days-update-1/06-Art.md) are references for targeted work.
 
+- **Approved — independent parent playable Quest progression (Option A, December 27, 2026).** Minako and Osamu each become playable after ten independently completed ordinary Duck Quest reunions, including that parent’s first reunion, excluding special companion introductions. Count only successfully saved completions, never unfinished dialogue or refresh. Preserve evidenced ordinary history and earned progress without guessing missing history or replaying rewards. Each first ordinary reunion still immediately opens that parent’s Task Buddy and Bao Café profiles. Use normal NPC Quest skills/progression and original parent art; preserve unrelated NPC counting and existing rewards.
+
 ## Open or provisional
 
 - No approved numerical tap cooldown or debounce recovered. Animation timing is separate. No approved post-gift sentence recovered. Do not invent values or change existing behavior without checking.
-- **Open — parent playable Quest progression.** Provisional owner preference was to exclude special parent introductions from the ten-interaction playable counter. The 24.527 candidate actually excludes all parent scene completions from that counter and omits Minako/Osamu from the playable roster. Decide explicitly whether to make each parent playable after ten completed ordinary reunions (recommended; first counts, special intro excluded), defer playable parents, or count the special introductions too. Preserve earned progress, immediate first-reunion Task Buddy/Bao Café unlocks, normal other NPC counting and existing rewards. No implementation/retroactive reconstruction until clarified.
 - Stage 1 was archived. Its historical Git SHA and branch were not verified. Do not assume an old checkpoint is the current branch.
 
 ## Test profile
