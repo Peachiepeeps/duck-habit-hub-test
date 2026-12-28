@@ -38,7 +38,10 @@ button:disabled{opacity:.5;cursor:default}
   background:white;color:#6b4a55;border:2px solid rgba(107,74,85,.12);box-shadow:none
 }
 .soft:active{box-shadow:none}
-#startDrink{margin-top:13px;display:block;width:calc(50% - 4px);margin-left:auto}
+#bearPick .pickActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px;align-items:stretch}
+#bearPick .pickActions button{width:100%;min-width:0;min-height:45px;margin:0;padding:5px 4px;font-size:clamp(.72rem,3vw,.9rem);line-height:1.15}
+#startDrink{grid-column:2}
+#duckieDaysCafeBackHome{grid-column:1}
 
 .orderRequest{
   margin:8px auto 4px;padding:9px 12px;border-radius:18px;background:#fff5f8;
@@ -549,7 +552,9 @@ button:disabled{opacity:.5;cursor:default}
     <h1>Choose Your Bear</h1>
     <p class="pickIntro">Who is helping at Bao Café today?</p>
     <div class="bearGrid" id="bearGrid"></div>
+    <div class="pickActions">
     <button id="startDrink" disabled>Start Order</button>
+    </div>
   </div>
 </section>
 
@@ -2126,9 +2131,8 @@ window.DuckieCafeBearFavorites=CAFE_BEAR_FAVORITES;
     home.id = 'duckieDaysCafeBackHome';
     home.className = 'soft';
     home.textContent = '♡ Back to Duckie Days';
-    home.style.cssText = 'margin-top:12px;min-height:38px;width:100%';
     home.addEventListener('click', returnToHub);
-    document.querySelector('#bearPick .pickCard')?.append(home);
+    document.querySelector('#bearPick .pickActions')?.prepend(home);
 
     const resultHome = document.createElement('button');
     resultHome.type = 'button';

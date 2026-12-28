@@ -3777,7 +3777,7 @@ const SHIYU_ASSETS = {
   "legwear-frill":{label:"Frill Stockings",file:"Shiyu-frill-stockings.png",z:23},
   "shoes-mary-janes":{label:"Mary Janes",file:"Shiyu-mary-janes.png",z:24},
   "shoes-booties":{label:"Booties",file:"Shiyu-booties.png",z:24},
-  "bottom-skirt":{label:"Skirt",file:"Shiyu-skirt.png",z:27},
+  "bottom-skirt":{label:"Skirt",file:"Shiyu-skirt.png",z:30},
   "top-shirt":{label:"Button-up Shirt",file:"Shiyu-button-up-shirt.png",z:29},
   "dress-babydoll":{label:"Babydoll Outfit",file:"Shiyu-babydoll.png",z:30},
   "dress-yukine":{label:"Yukine Dress",file:"Shiyu-Yukine-dress.png",z:30},

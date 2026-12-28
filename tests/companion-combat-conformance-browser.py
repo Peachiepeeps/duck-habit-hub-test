@@ -922,6 +922,10 @@ with sync_playwright() as p:
     actual=tab.evaluate(floor_probe)
     print('OC actual floor alignment',oc,width,height,actual,flush=True)
     check(oc+' visible feet share Peep floor at '+str(width)+'x'+str(height),actual['peep'] is not None and reference['peep'] is not None and abs(actual['peep']-reference['peep'])<=1)
+  # Shiyu's original shirt, skirt and cardigan are rendered in the requested order.
+  layers=tab.evaluate("""async()=>{const prior=structuredClone(getCharacterOutfit('shiyu'));save.selectedCharacter='shiyu';Object.assign(getCharacterOutfit('shiyu'),{dress:null,top:'top-shirt',bottom:'bottom-skirt',outer:'outer-cardigan'});renderPeep();const ids=['top-shirt','bottom-skirt','outer-cardigan'],imgs=ids.map(id=>document.querySelector('#peepLayers img[data-asset="'+id+'"]'));try{await Promise.all(imgs.map(x=>x.decode()));return imgs.map(x=>[Number(getComputedStyle(x).zIndex),x.naturalWidth])}finally{save.characterOutfits.shiyu=prior;renderPeep()}}""")
+  print('Shiyu actual clothing layer order',layers,flush=True)
+  check('Shiyu shirt below skirt below cardigan with decoded original assets',all(w>0 for z,w in layers) and layers[0][0]<layers[1][0]<layers[2][0])
   # Status must use the same profile-grid icon markup, original art, crop and frame.
   for oc in ['peep','miko','io','miho','annika','angel','shiyu','momoko']:
    result=tab.evaluate("""id=>{save.selectedCharacter=id;renderPeep();renderProfiles();renderStatus();const a=document.querySelector('.profile-card[data-character-id="'+id+'"] .profile-avatar'),b=document.querySelector('#statusPeepPreview');return {match:a.innerHTML===b.innerHTML,background:a.style.background===b.style.background,border:a.querySelector('.profile-icon-border-layer')?.style.cssText===b.querySelector('.profile-icon-border-layer')?.style.cssText,icon:b.classList.contains('profile-avatar')&&b.dataset.characterId===id,ratio:getComputedStyle(b).aspectRatio,images:b.querySelectorAll('img').length}}""",oc)
@@ -938,6 +942,45 @@ with sync_playwright() as p:
   tab.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieCompanionAbilities")
   check('offline Quest loads real production modules within TEST scope',tab.evaluate('()=>typeof startEncounter==="function"&&typeof enemyDefeated==="function"'))
   check('live save sentinel survives offline Hub and Quest',tab.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-PWA')
+  # Return online and exercise real roster geometry and the original Bao Café flow.
+  pwa.set_offline(False)
+  tab.evaluate("""()=>{hubSave.loveInterests={};hubSave.angelDemonReunion={};hubSave.unlockedCharacters=['peep'];activeCharacterId='peep';renderSwitchOcButton()}""")
+  tab.locator('#switchQuestOc').click()
+  roster_probe="""()=>({expected:QUEST_NPC_IDS.slice(),rows:[...document.querySelectorAll('#questOcPicker .quest-oc-choice')].filter(b=>QUEST_NPC_HEROES[b.dataset.characterId]).map(b=>({id:b.dataset.characterId,locked:b.disabled,text:b.textContent,src:b.querySelector('img').getAttribute('src')})),selectable:availableQuestCharacters(),excluded:QUEST_NPC_IDS.some(id=>['ghost-girl','gentleman-duck'].includes(id))})"""
+  roster=tab.evaluate(roster_probe)
+  check('all 32 implemented NPCs visible locked at zero encounters with original portraits',len(roster['expected'])==32 and [r['id'] for r in roster['rows']]==roster['expected'] and all(r['locked'] and '0/10' in r['text'] and r['src'] for r in roster['rows']) and roster['selectable']==['peep'] and not roster['excluded'])
+  sprite_results=tab.evaluate("""async()=>await Promise.all(QUEST_NPC_IDS.map(async id=>{const im=new Image();im.src=questCharacterIconPreviewSrc(id);try{await im.decode();return [id,im.naturalWidth]}catch(e){return [id,0]}}))""")
+  print('actual NPC portrait decodes',sprite_results,flush=True)
+  check('all 32 implemented NPC original roster portraits decode',len(sprite_results)==32 and all(w>0 for _,w in sprite_results))
+  for width in [320,390,420,430]:
+   tab.set_viewport_size({'width':width,'height':844})
+   geom=tab.evaluate("""()=>{const q=s=>document.querySelector(s),d=q('.quest-character-dialog').getBoundingClientRect(),h=q('#questCharacterHeading').getBoundingClientRect(),x=q('#questCharacterClose').getBoundingClientRect(),g=q('#questOcPicker');return {center:(h.left+h.right-d.left-d.right)/2,overlap:Math.max(0,Math.min(h.right,x.right)-Math.max(h.left,x.left))*Math.max(0,Math.min(h.bottom,x.bottom)-Math.max(h.top,x.top)),up:h.top-x.top,right:d.right-x.right,scroll:g.scrollHeight>g.clientHeight}}""")
+   print('actual Change OC geometry',width,geom,flush=True)
+   check('Change OC title centered, close X clear and roster scrollable '+str(width),abs(geom['center'])<=1 and geom['overlap']==0 and geom['up']>0 and geom['right']>=0 and geom['scroll'])
+  # Independent thresholds: fixture values only, no grants into actual saves.
+  for count in [9,10]:
+   tab.evaluate("""n=>{for(const id of QUEST_NPC_IDS){if(id==='demon')hubSave.angelDemonReunion={firstMet:true,totalEncounters:n};else hubSave.loveInterests[id]={encountered:true,duckQuestEncountersV412:n}}renderQuestOcPicker()}""",count)
+   roster=tab.evaluate(roster_probe)
+   check('every existing NPC '+str(count)+'/10 lock matches actual selectable roster',len(roster['rows'])==32 and all(r['locked']==(count<10) and (('9/10' if count<10 else 'Playable unlocked') in r['text']) for r in roster['rows']) and len(roster['selectable'])==(1 if count<10 else 33))
+  tab.locator('#questCharacterClose').click()
+  check('Change OC close X closes the actual modal',tab.locator('#questCharacterModal').is_hidden())
+  # Standalone café menu actions are equal-row buttons, and normal order/back behavior remains.
+  tab.goto(base+'bao-cafe/index.html',wait_until='domcontentloaded')
+  tab.locator('#duckieDaysCafeBackHome').wait_for()
+  for width in [320,390,420,430]:
+   tab.set_viewport_size({'width':width,'height':844})
+   g=tab.evaluate("""()=>{const a=document.querySelector('#duckieDaysCafeBackHome'),b=document.querySelector('#startDrink'),x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return {dy:x.top-y.top,height:x.height-y.height,gap:y.left-x.right,fit:x.left>=0&&y.right<=innerWidth,disabled:b.disabled}}""")
+   print('actual cafe button row',width,g,flush=True)
+   check('Bao Cafe back and order buttons share one compact row '+str(width),abs(g['dy'])<=1 and abs(g['height'])<=1 and g['gap']>0 and g['fit'] and g['disabled'])
+  tab.locator('#bearGrid .bearChoice').first.click()
+  check('selecting a bear enables original Start Order action',tab.locator('#startDrink').is_enabled())
+  tab.locator('#startDrink').click()
+  tab.locator('#orderPreview').wait_for(state='visible')
+  check('original Start Order opens actual order preview',tab.locator('#orderPreview').is_visible())
+  tab.goto(base+'bao-cafe/index.html',wait_until='domcontentloaded')
+  tab.locator('#duckieDaysCafeBackHome').click()
+  tab.wait_for_function("()=>!!window.DuckieCompanions&&!!document.querySelector('#companionPaw')")
+  check('Bao Cafe Back to Duckie Days returns to TEST Hub and preserves sentinel',tab.evaluate('k=>JSON.parse(localStorage.getItem(k)).testSentinel',SAVE)=='preserve')
   print('real PWA page errors',pwa_errors,flush=True)
   check('real PWA Hub and Quest have no uncaught page errors',not pwa_errors)
  except Exception as exc:
