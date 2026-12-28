@@ -4884,7 +4884,9 @@ function renderQuestOcPicker(){
   if(!ui.questOcPicker) return;
   const names=QUEST_CHARACTER_NAMES;
   ui.questOcPicker.innerHTML="";
-  QUEST_CHARACTER_IDS.filter(id=>!QUEST_NPC_HEROES[id] ? availableQuestCharacters().includes(id) : npcQuestDiscovered(id)).forEach(id=>{
+  // Show every implemented NPC from 0/10, not only those already discovered.
+  const available=new Set(availableQuestCharacters());
+  QUEST_CHARACTER_IDS.filter(id=>QUEST_NPC_HEROES[id] || available.has(id)).forEach(id=>{
     const button=document.createElement("button");
     button.type="button";
     button.className=`quest-oc-choice${id===activeCharacterId?" current":""}`;
@@ -4901,6 +4903,7 @@ function renderQuestOcPicker(){
     const sprite=document.createElement("img");
     sprite.className=`quest-oc-choice-sprite pixel-sprite${id==='peep'?' peep':''}`;
     sprite.alt="";
+    if(QUEST_NPC_HEROES[id]) sprite.loading="lazy";
     sprite.src=questCharacterIconPreviewSrc(id);
     preview.append(sprite);
     applyQuestIconBorder(preview, id);
@@ -4930,12 +4933,7 @@ function renderQuestOcPicker(){
 
 function renderSwitchOcButton(){
   if(!ui.switchQuestOc) return;
-  const available=availableQuestCharacters();
-  if(available.length<2 && !QUEST_NPC_IDS.some(npcQuestDiscovered)){
-    ui.switchQuestOc.classList.add("hidden");
-    closeQuestOcPicker();
-    return;
-  }
+  // The locked NPC roster is browsable even when Peep is the only playable hero.
   ui.switchQuestOc.classList.remove("hidden");
   ui.switchQuestOc.textContent="Change Character";
   renderQuestOcPicker();
