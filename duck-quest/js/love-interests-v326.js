@@ -1560,7 +1560,7 @@ kiri: {
             scene.reward();
          // V24.412: completed single-character conversations count toward playable unlock.
          // Do not count paired bonus scenes as two separate interactions.
-         // Parent scenes deliberately do not count toward this counter.
+         // Parent ordinary progress is committed separately with its rewards.
          if(!isParentScene && CHARACTERS[scene.id] && !scene.id.includes('-')){
            const encounterSave=load();ensureAll(encounterSave);
            const entry=encounterSave.loveInterests[scene.id] || (encounterSave.loveInterests[scene.id]={});
@@ -1813,22 +1813,30 @@ kiri: {
     const data = load();
     const st = ensureAll(data).loveInterests[parent];
     const cfg = CHARACTERS[parent];
+    const previous = parentQuestEncounterCount(st);
+    let ordinaryCompleted = false;
     if (kind === 'first') {
       if (st.firstReunionComplete !== true && st.encountered !== true) {
         unlockCharacter(data, parent, { grantDuck: true, grantOutfit: true });
         grantCard(data, cfg.cardId, 1);
         st.cardUnlocked = true;
         st.firstReunionComplete = true;
+        ordinaryCompleted = true;
       }
     } else if (kind === 'repeat') {
       data.duckCollectionCounts[cfg.duckId] = Math.max(1, Math.floor(Number(data.duckCollectionCounts[cfg.duckId]) || 1)) + 1;
       grantCard(data, cfg.cardId, 1);
       st.repeatsCompleted = Math.max(0, Math.floor(Number(st.repeatsCompleted) || 0)) + 1;
+      ordinaryCompleted = true;
     } else if (kind === 'intro') {
       st.introCompleted = true;
       if (window.DuckieCompanions) window.DuckieCompanions.unlock(data, PARENT_SCRIPTS[parent].companion);
     }
+    if (ordinaryCompleted) st.duckQuestEncountersV412 = Math.min(10, previous + 1);
     save(data, true);
+    if (ordinaryCompleted && previous === 9) {
+      window.dispatchEvent(new CustomEvent('duckie-npc-quest-unlocked',{detail:{id:parent}}));
+    }
   }
 
   // Trims the transparent border from the full-size PNG, then draws the creature centred in a square canvas.
