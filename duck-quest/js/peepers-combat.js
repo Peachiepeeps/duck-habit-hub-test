@@ -358,7 +358,8 @@
     localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));hubSave[VICTORY]=tx.j;
     commitCapture(tx.j);
   }
-  window.DuckieCaptureStart=(pon,target)=>{
+  window.DuckieCaptureStart=(pon,target,shinySave=false)=>{
+    if(shinySave&&(pon.id!=="buddy-pon"||!canShinySave(target)))return null;
     if(!(state().active||mushiActive())||currentRun?.mode!=="normal"||
        currentRun.plan?.[currentRun.index]?.type!=="enemy"||
        currentRun.plan[currentRun.index].enemyId!==target.id||!ORDINARY_VICTORY_FAMILIES.has(target.id)||
@@ -367,7 +368,7 @@
     if(data[VICTORY])return null;
     currentRun.victoryRunId ||= crypto.randomUUID();
     const before=snapshot(),realPersist=persistAll;
-    try{persistAll=()=>{};if(!consumeHubItem(pon.id,1))return null;}
+    try{persistAll=()=>{};if(!shinySave&&!consumeHubItem(pon.id,1))return null;}
     finally{persistAll=realPersist;}
     return {raw,before,pon:pon.id};
   };
@@ -405,6 +406,25 @@
       setMessage(success?"Could not save catch. Tap Open to retry.":"Could not save throw. Tap Retry save.");
       return {pending:true};
     }
+  };
+  // A rescue outside the bounded single-encounter recovery path uses the
+  // original capture, Box and card wrappers in one save. No inventory grant/debit.
+  window.DuckieShinySaveCapture=(target,raw)=>{
+    const before=snapshot(),realPersist=persistAll;
+    try{
+      const saved=diskState();
+      if(saved.raw!==raw||saved.data[VICTORY]||!canShinySave(target))throw new Error("Shiny Save conflicts with current save");
+      persistAll=()=>{};
+      const buddy=clone(captureBuddy(target));
+      persistAll=realPersist;
+      if(diskState().raw!==raw)throw new Error("Shiny Save conflicts with newer save");
+      persistAll();
+      return {buddy};
+    }catch(error){
+      restore(before);
+      console.warn("Could not save rescued shiny",error);
+      return {pending:true};
+    }finally{persistAll=realPersist;}
   };
   // Select Porcupin's existing separate cozy award once at completed defeat.
   window.DuckiePorcupinDefeat=(defeated,rollDrop)=>{
@@ -792,8 +812,7 @@
       else im.src="assets/companions/Peeper.png";
       const tx=document.createElement("span");tx.className="peepers-banner-text";
       el.append(im,tx);
-      const anchor=ui.battleMessage;
-      anchor?.parentNode?.insertBefore(el,anchor.nextSibling);
+      document.getElementById("commandStage")?.after(el);
     }
     el.querySelector(".peepers-banner-text").textContent=bannerText(boost,st.value);
   }

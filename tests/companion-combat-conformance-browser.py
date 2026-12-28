@@ -964,6 +964,59 @@ with sync_playwright() as p:
    check('every existing NPC '+str(count)+'/10 lock matches actual selectable roster',len(roster['rows'])==32 and all(r['locked']==(count<10) and (('9/10' if count<10 else 'Playable unlocked') in r['text']) for r in roster['rows']) and len(roster['selectable'])==(1 if count<10 else 33))
   tab.locator('#questCharacterClose').click()
   check('Change OC close X closes the actual modal',tab.locator('#questCharacterModal').is_hidden())
+  # Real phone-sized battle panel: each owner's banner is below all commands
+  # and the existing Attack overlay stays inside its own stage.
+  def fresh_shiny_quest(hero,coins=500,pon=None,placed=()):
+   tab.evaluate("""([key,raw,hero,coins,pon,placed])=>{const d=JSON.parse(raw);delete d.duckQuestVictoryV1;d.unlockedCharacters=['peep','momoko','shiyu'];d.duckQuest.activeCharacter=hero;d.coins=coins;d.inventory=d.inventory||{};for(const id of ['buddy-pon','super-buddy-pon','boss-buddy-pon'])delete d.inventory[id];if(pon)d.inventory[pon]=1;for(const [id,r] of Object.entries(d.companions.items))Object.assign(r,{unlocked:true,placement:placed.includes(id)?'placed':'inventory'});localStorage.setItem(key,JSON.stringify(d))}""",[SAVE,direct_fixture,hero,coins,pon,list(placed)])
+   tab.goto(base+'duck-quest/index.html',wait_until='domcontentloaded')
+   tab.evaluate("""()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}""")
+  for hero,placed,banner in [('momoko',('parapara','nemunemu','renji','mimori'),'#companionBanners'),('shiyu',('mushi',),'#companionBanners'),('peep',('peepers',),'#peepers-banner')]:
+   fresh_shiny_quest(hero,placed=placed)
+   tab.locator(banner).wait_for(state='visible')
+   for width,height in [(320,844),(390,844),(430,760),(390,650)]:
+    tab.set_viewport_size({'width':width,'height':height})
+    g=tab.evaluate("""s=>{const r=x=>document.querySelector(x).getBoundingClientRect(),a=r('#attackMenuButton'),e=r('#escapeButton'),b=r(s),m=r('#battleMessage'),c=r('#commandStage');return {attack:a.top,escape:e.bottom,banner:b.top,bannerBottom:b.bottom,message:m.bottom,stageBottom:c.bottom,fit:b.left>=0&&b.right<=innerWidth}}""",banner)
+    print('actual bottom companion banner',hero,width,height,g,flush=True)
+    check(hero+' battle banner below all controls '+str(width)+'x'+str(height),g['message']<=g['attack']+1 and g['escape']<=g['banner']+1 and g['stageBottom']<=g['banner']+1 and g['fit'])
+   tab.locator('#attackMenuButton').click()
+   g=tab.evaluate("""s=>{const r=x=>document.querySelector(x).getBoundingClientRect(),w=r('#commandWindow'),b=r(s),c=r('#commandStage');return {top:w.top,stage:c.top,bottom:w.bottom,banner:b.top}}""",banner)
+   check(hero+' Attack overlay stays in command stage without covering banner',g['top']>=g['stage']-1 and g['bottom']<=g['banner']+1)
+   tab.locator('#closeCommandWindow').click()
+  def force_rescue_enemy(shiny=True):
+   tab.evaluate("""shiny=>{const rng=Math.random;Math.random=()=>.99;try{currentRun.plan[currentRun.index]={type:'enemy',enemyId:'strawbunny'};resetDoubleBattleUi();startEnemy('strawbunny',{forceShiny:shiny})}finally{Math.random=rng}}""",shiny)
+  # Existing ordinary catches, cash purchasing and special rescue eligibility.
+  for coins,pon,shiny in [(50,None,True),(0,'super-buddy-pon',True),(0,None,False)]:
+   fresh_shiny_quest('momoko',coins,pon)
+   force_rescue_enemy(shiny)
+   tab.wait_for_timeout(150)
+   check('Shiny Save excluded '+str((coins,pon,shiny)),tab.locator('#shinySaveDialog').count()==0 and not tab.locator('#attackMenuButton').is_disabled())
+  fresh_shiny_quest('momoko',49)
+  force_rescue_enemy()
+  tab.locator('#shinySaveDialog').wait_for()
+  def rescue_record():
+   return tab.evaluate("""k=>{const d=JSON.parse(localStorage.getItem(k));const card=window.DuckieTradingCards.cardIdForEnemy(currentEnemy);return {coins:d.coins,inventory:d.inventory,qty:d.buddies?.collection?.['strawbunny:shiny']?.quantity||0,card:d.tradingCards?.owned?.[card]||0,cardId:card,raw:localStorage.getItem(k)}}""",SAVE)
+  before=rescue_record()
+  check('Shiny Save exact active character copy and blocks commands',tab.locator('#shinySaveDialog').inner_text().find('Momoko has given you an extra pon! Go ahead and use it!')>=0 and tab.locator('#attackMenuButton').is_disabled())
+  # Fail the first actual rescue commit; no partial writes or phantom award.
+  tab.evaluate("""k=>{const old=Storage.prototype.setItem;Storage.prototype.setItem=function(key,v){if(key===k){Storage.prototype.setItem=old;throw Error('TEST rescue save failure')}return old.call(this,key,v)}}""",SAVE)
+  tab.locator('#shinySaveDialog button').click()
+  tab.locator('#shinySaveDialog').wait_for(state='visible')
+  check('failed Shiny Save commit retries without partial award',rescue_record()['raw']==before['raw'])
+  tab.locator('#shinySaveDialog button').click()
+  tab.locator('#openChest').wait_for(state='visible')
+  after=rescue_record()
+  check('Shiny Save consumes no owned pon or coins and awards one shiny and card',after['coins']==before['coins'] and after['inventory']==before['inventory'] and after['qty']==before['qty']+1 and after['card']==before['card']+1)
+  check('Shiny Save closes prompt and returns to normal chest',tab.locator('#shinySaveDialog').count()==0 and tab.evaluate('()=>pendingChest.enemy.victoryCaptured===true'))
+  tab.reload(wait_until='domcontentloaded')
+  check('rescued buddy and card survive reload',tab.evaluate("""([k,qty,cardId,card])=>{const d=JSON.parse(localStorage.getItem(k));return d.buddies.collection['strawbunny:shiny'].quantity===qty&&d.tradingCards.owned[cardId]===card}""",[SAVE,after['qty'],after['cardId'],after['card']]))
+  fresh_shiny_quest('peep',0,placed=('peepers',))
+  force_rescue_enemy()
+  tab.locator('#shinySaveDialog').wait_for()
+  before=rescue_record();tab.locator('#shinySaveDialog button').click();tab.locator('#openChest').wait_for(state='visible')
+  after=rescue_record()
+  check('companion eligible rescue uses durable ordinary capture without debit',after['qty']==before['qty']+1 and after['card']==before['card']+1 and after['inventory']==before['inventory'] and tab.evaluate("""k=>JSON.parse(localStorage.getItem(k)).duckQuestVictoryV1?.phase==='defeated'""",SAVE))
+  # Restore a clean disposable fixture before unrelated cafe PWA checks.
+  tab.evaluate('([k,raw])=>localStorage.setItem(k,raw)',[SAVE,direct_fixture])
   # Standalone café menu actions are equal-row buttons, and normal order/back behavior remains.
   tab.goto(base+'bao-cafe/index.html',wait_until='domcontentloaded')
   tab.locator('#duckieDaysCafeBackHome').wait_for()

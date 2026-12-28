@@ -38,3 +38,22 @@
 #battleScreen .command-overlay[data-kind="attack"]{overflow-y:auto}
 #battleScreen .command-overlay[data-kind="attack"] .skill-grid{margin-top:0;height:calc(100% - 46px);min-height:0;grid-template-rows:repeat(4,minmax(58px,1fr));gap:6px}
 #battleScreen .command-overlay[data-kind="attack"] .skill-button{min-height:58px;height:100%}
+
+/* Companion cards belong below the battle controls, not between text and Attack. */
+#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> :is(#companionBanners,#peepers-banner)){
+  grid-template-rows:auto minmax(180px,1fr) auto;
+  min-height:344px;
+}
+#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> #companionBanners:has(.cb-card:nth-child(n+3))){
+  min-height:390px;
+}
+#battleScreen .battle-ui:not(.reward-mode):not(.event-mode):has(> :is(#companionBanners,#peepers-banner)) #commandStage.command-stage{
+  grid-row:2;
+}
+#battleScreen .battle-ui:not(.reward-mode):not(.event-mode) > :is(#companionBanners,#peepers-banner){
+  grid-row:3;align-self:end;
+}
+#battleScreen .battle-ui > :is(#companionBanners,#peepers-banner){min-width:0;box-sizing:border-box}
+.shiny-save-dialog{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 32px);color:var(--ink,#80585f)}
+.shiny-save-dialog::backdrop{background:rgba(77,53,54,.48)}
+.shiny-save-dialog button{width:100%}
