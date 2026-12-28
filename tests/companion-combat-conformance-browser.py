@@ -970,6 +970,41 @@ with sync_playwright() as p:
    tab.evaluate("""([key,raw,hero,coins,pon,placed])=>{const d=JSON.parse(raw);delete d.duckQuestVictoryV1;d.unlockedCharacters=['peep','momoko','shiyu'];d.duckQuest.activeCharacter=hero;d.coins=coins;d.inventory=d.inventory||{};for(const id of ['buddy-pon','super-buddy-pon','boss-buddy-pon'])delete d.inventory[id];if(pon)d.inventory[pon]=1;for(const [id,r] of Object.entries(d.companions.items))Object.assign(r,{unlocked:true,placement:placed.includes(id)?'placed':'inventory'});localStorage.setItem(key,JSON.stringify(d))}""",[SAVE,direct_fixture,hero,coins,pon,list(placed)])
    tab.goto(base+'duck-quest/index.html',wait_until='domcontentloaded')
    tab.evaluate("""()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}""")
+  # Measure the actual opaque pixels of decoded original idle layers, not just
+  # their transparent canvas boxes. Account for object-fit and the rendered size.
+  sprite_probe="""async()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect();
+   const f=rect('#battlefield'),row=rect('#companionBanners'),enemyHp=rect('#enemyHpText');
+   async function bounds(selector){
+    const images=[...document.querySelectorAll(selector)].filter(im=>im.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&im.getBoundingClientRect().width>0&&im.getBoundingClientRect().height>0);
+    const result=[];
+    for(const im of images){
+     try{await im.decode()}catch(e){return {error:'decode '+im.src}}
+     const r=im.getBoundingClientRect(),w=im.naturalWidth,h=im.naturalHeight;
+     if(!w||!h||!r.width||!r.height)return {error:'empty '+im.src};
+     const style=getComputedStyle(im),fit=style.objectFit;
+     let dw=r.width,dh=r.height;
+     if(fit==='contain'||fit==='cover'||fit==='scale-down'){
+      const scale=(fit==='cover'?Math.max:Math.min)(r.width/w,r.height/h,fit==='scale-down'?1:Infinity);
+      // cover uses only the two box ratios, not the scale-down bound
+      const k=fit==='cover'?Math.max(r.width/w,r.height/h):scale;dw=w*k;dh=h*k;
+     }else if(fit==='none'){dw=w;dh=h}
+     const pos=style.objectPosition.split(' '), offset=(v,d)=>v?.endsWith('%')?parseFloat(v)*d/100:parseFloat(v)||0;
+     const x=offset(pos[0],r.width-dw),y=offset(pos[1],r.height-dh);
+     const c=document.createElement('canvas');c.width=Math.ceil(r.width);c.height=Math.ceil(r.height);
+     const ctx=c.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
+     ctx.drawImage(im,x,y,dw,dh);
+     const data=ctx.getImageData(0,0,c.width,c.height).data;
+     let ymin=c.height,ymax=-1,xmin=c.width,xmax=-1;
+     for(let yy=0;yy<c.height;yy++)for(let xx=0;xx<c.width;xx++)if(data[(yy*c.width+xx)*4+3]>16){ymin=Math.min(ymin,yy);ymax=Math.max(ymax,yy);xmin=Math.min(xmin,xx);xmax=Math.max(xmax,xx)}
+     if(ymax>=0)result.push({asset:im.src.split('/').pop(),top:r.top+ymin,bottom:r.top+ymax+1,left:r.left+xmin,right:r.left+xmax+1});
+    }
+    if(!result.length)return {error:'no visible opaque image '+selector};
+    return {top:Math.min(...result.map(a=>a.top)),bottom:Math.max(...result.map(a=>a.bottom)),layers:result.length};
+   }
+   const hero=await bounds('#peepSprite,#battleHeroComposite img'),enemy=await bounds('#enemySprite');
+   return {hero,enemy,rowBottom:row.bottom,enemyHpBottom:enemyHp.bottom,fieldBottom:f.bottom,heroClearance:hero.top-row.bottom,enemyClearance:enemy.top-enemyHp.bottom};
+  }"""
   for hero,placed in [('momoko',('parapara','renji','nemunemu','mimori')),('shiyu',('mushi',)),('peep',('peepers',))]:
    fresh_shiny_quest(hero,placed=placed)
    banner='#companionBanners'
@@ -979,8 +1014,11 @@ with sync_playwright() as p:
    for width,height in [(320,844),(390,844),(430,760),(390,650)]:
     tab.set_viewport_size({'width':width,'height':height})
     g=tab.evaluate("""()=>{const r=x=>document.querySelector(x).getBoundingClientRect(),a=r('#attackMenuButton'),e=r('#escapeButton'),b=r('.cb-icon-strip'),bar=r('.peep-status-stack .hp-bar'),f=r('#battlefield'),hp=r('#peepHpText'),m=r('#battleMessage'),c=r('#commandStage');return {attack:a.top,escape:e.bottom,icons:b.toJSON(),hp:hp.toJSON(),bar:bar.toJSON(),field:f.toJSON(),message:m.bottom,stage:c.toJSON(),fit:b.left>=bar.left-1&&b.right<=bar.right+1&&b.top>=bar.bottom-1&&b.bottom<=f.bottom&&hp.right<=bar.right+1&&((hp.left>=b.right-1)||(hp.top>=b.bottom-1)),buttons:[...document.querySelectorAll('.cb-icon')].map(x=>x.getBoundingClientRect().toJSON())}}""")
+    sprite=tab.evaluate(sprite_probe)
+    print('actual opaque battle sprite clearance',hero,width,height,sprite,flush=True)
+    check(hero+' opaque idle sprites clear HUD and stay inside battlefield '+str(width)+'x'+str(height),not sprite['hero'].get('error') and not sprite['enemy'].get('error') and sprite['heroClearance']>=-1 and sprite['enemyClearance']>=-1 and sprite['hero']['bottom']<=sprite['fieldBottom']+1 and sprite['enemy']['bottom']<=sprite['fieldBottom']+1)
     print('actual compact companion HUD',hero,width,height,g,flush=True)
-    check(hero+' companion HUD under HP, no overlap and Attack under text '+str(width)+'x'+str(height),g['fit'] and g['field']['height']>=232 and g['message']<=g['attack']+1 and g['field']['bottom']<=g['message'] and all(x['width']>=24 and x['height']>=24 for x in g['buttons']) and max(x['top'] for x in g['buttons'])-min(x['top'] for x in g['buttons'])<=1)
+    check(hero+' companion HUD under HP, no overlap and Attack under text '+str(width)+'x'+str(height),g['fit'] and g['field']['height']>=(260 if hero=='momoko' and width<=360 else 232) and g['message']<=g['attack']+1 and g['field']['bottom']<=g['message'] and all(x['width']>=24 and x['height']>=24 for x in g['buttons']) and max(x['top'] for x in g['buttons'])-min(x['top'] for x in g['buttons'])<=1)
    expected={'parapara':['Dodge:', 'Momentum:'],'renji':['ATK Boost:', 'Counterattack:'],'nemunemu':['DEF Boost:', 'Sleep:'],'mimori':['Regeneration:', 'Emergency HP:'],'mushi':['EXP Boost!', 'EXP Sharing! 50% Chance'],'peepers':["Peeper's Ability:", 'Boost!']}
    for id in placed:
     before=tab.evaluate("k=>({raw:localStorage.getItem(k),hp:currentRun.hp,fx:JSON.stringify(currentRun.companionFx),enemy:currentEnemy?.hpNow})",SAVE)
@@ -988,6 +1026,14 @@ with sync_playwright() as p:
     d=tab.locator('#companionEffectDialog')
     d.wait_for(state='visible')
     check(id+' tap opens contained effect window with current values',all(t in d.inner_text() for t in expected[id]) and d.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}"))
+    tab.wait_for_function("()=>document.querySelector('#companionEffectDialog .cb-portrait')?.naturalWidth>0")
+    exact=tab.evaluate("""id=>{const A=window.DuckieCompanionAbilities,T=A.TABLES,r=hubSave.companions.items[id],a=r.affection,p=t=>A.pick(t,a),fx=currentRun.companionFx||{};
+     const names={attack:'Attack',defense:'Defense',maxHp:'Maximum HP',dodge:'Dodge',critChance:'Critical Chance',critDamage:'Critical Damage',regeneration:'Regeneration',exp:'EXP',coin:'Coin',loot:'Loot',shiny:'Shiny Encounter',rare:'Rare Encounter',mimic:'Mimic Encounter'};
+     const expected={parapara:[`Dodge: +${p(T.speedBoostDodgePoints)}%`,`Momentum: +${A.swiftMomentumBonus(a)}%`+(fx.momentum?'Ready':'Not ready')],renji:[`ATK Boost: +${p(T.renjiAtkPct)}%`,`Counterattack: ${p(T.renjiCounterChance)}%`],nemunemu:[`DEF Boost: +${p(T.nemuDefPct)}%`,`Sleep: ${p(T.nemuSleepChance)}%`],mimori:[`Regeneration: ${p(T.mimoriRegenPct)}%`,`Emergency HP: ${p(T.mimoriEmergencyPct)}%`+(fx.emergencyUsed?'Used this cycle':'Ready')],mushi:[`EXP Boost! +${p(T.mushiExpPct)}% EXP`,'EXP Sharing! 50% Chance']};
+     if(id==='peepers'){const v=A.peepersStrength(a),b=r.flags.selection.boost;expected.peepers=[b==='mimic'?`Peeper's Ability: Mimic Encounter Boost! +${v/2}% / +${v}%`:`Peeper's Ability: ${names[b]} Boost! +${v}%`]}
+     return {actual:[...document.querySelectorAll('#companionEffectDialog .cb-effect-lines>div')].map(x=>x.textContent),expected:expected[id],portrait:document.querySelector('#companionEffectDialog .cb-portrait').naturalWidth>0};
+    }""",id)
+    check(id+' popup shows exact current effect percentages and readiness',exact['actual']==exact['expected'] and exact['portrait'])
     d.locator('.cb-effect-close').click()
     d.wait_for(state='detached')
     after=tab.evaluate("k=>({raw:localStorage.getItem(k),hp:currentRun.hp,fx:JSON.stringify(currentRun.companionFx),enemy:currentEnemy?.hpNow})",SAVE)
