@@ -1,6 +1,6 @@
-/* Duckie Days Update 1 — companion battle banners and victory notes (04-Combat.md §10.5, §11, §12).
-   Momoko: two-column cards for active companions. Shiyu: Mushi's full-width banner.
-   (Peepers' banner is drawn by peepers-combat.js.) Also exposes the pale pink dashed
+/* Duckie Days Update 1 — companion battle HUD icons and victory notes (04-Combat.md §10.5, §11, §12).
+   Active placed companions appear beneath the hero HP bar.
+   Peepers provides its already selected boost via a read-only accessor. Also exposes the pale pink dashed
    victory note used by Mushi and Mimori. Purely presentational; all state is read-only. */
 (function(){
   "use strict";
@@ -13,9 +13,11 @@
     nemunemu:{bg:"#D6E9FA",border:"#7885C9",text:"#4C5796",img:"assets/companions/Nemu-Nemu.png",crop:[0,1]},
     renji:{bg:"#FFF3CB",border:"#E6C461",text:"#957832",img:"assets/companions/Renji.png",crop:[0,0.8]},
     mimori:{bg:"#EDD5F2",border:"#B979B5",text:"#863B80",img:"assets/companions/Mimori.png",crop:[0,0.9]},
+    peepers:{bg:"#FFFAEC",border:"#DFC5A0",text:"#9C7746",img:"assets/companions/Peeper.png",crop:"full"},
     mushi:{bg:"#FFD1C2",border:"#E6947F",text:"#A44935",img:"assets/companions/Mushi.png",crop:[0,0.84]}
   };
-  const ORDER=["parapara","nemunemu","renji","mimori"];
+  const ORDER=["parapara","renji","nemunemu","mimori"];
+  const NAMES={parapara:"Para-Para",renji:"Renji",nemunemu:"Nemu-Nemu",mimori:"Mimori",mushi:"Mushi",peepers:"Peepers"};
   const T=A.TABLES;
 
   function rec(id,owner){
@@ -68,89 +70,92 @@
     im.alt="";im.className="cb-portrait";trimmed(pal.img,pal.crop,u=>{im.src=u;});
     return im;
   }
-  function momokoCards(){
-    const cards=[];
-    for(const id of ORDER){
+  // Never select a boost, write a save or consume a turn while reading the HUD.
+  function activeCards(){
+    if(!currentRun||document.getElementById("battleScreen")?.classList.contains("hidden")) return [];
+    if(activeCharacterId==="momoko") return ORDER.flatMap(id=>{
       const r=rec(id,"momoko");
-      if(r) cards.push({id,aff:r.affection});
-    }
-    return cards;
-  }
-  function mushiActive(){return activeCharacterId==="shiyu"&&rec("mushi","shiyu");}
-
-  function signature(){
-    if(!currentRun) return "";
-    if(activeCharacterId==="momoko"){
-      return "m:"+momokoCards().map(c=>`${c.id}${c.aff}${cardLines(c.id,c.aff)[2]?1:0}`).join(",");
-    }
-    const m=mushiActive();
-    return m?`s:${m.affection}`:"";
+      if(!r) return [];
+      const [first,second,dim]=cardLines(id,r.affection);
+      const status=id==="parapara"?(dim?"Not ready":"Ready"):id==="mimori"?(dim?"Used this cycle":"Ready"):"";
+      return [{id,lines:[first,second],status,dim}];
+    });
+    const m=activeCharacterId==="shiyu"&&rec("mushi","shiyu");
+    if(m) return [{id:"mushi",lines:[`EXP Boost! +${A.pick(T.mushiExpPct,m.affection)}% EXP`,"EXP Sharing! 50% Chance"],status:""}];
+    const pep=activeCharacterId==="peep"&&window.DuckiePeepersHud?.();
+    return pep?[{id:"peepers",lines:[pep],status:""}]:[];
   }
 
-  function build(){
-    const host=document.createElement("div");
-    host.id="companionBanners";host.className="cb-host";
-    if(activeCharacterId==="momoko"){
-      host.classList.add("cb-grid");
-      const cards=momokoCards();
-      cards.forEach((c,i)=>{
-        const pal=PALETTE[c.id],[l1,l2,dim]=cardLines(c.id,c.aff);
-        const card=document.createElement("div");
-        card.className="cb-card";card.dataset.companion=c.id;
-        card.style.cssText=`background:${pal.bg};border-color:${pal.border};color:${pal.text}`;
-        // The last unpaired card is half-width and centered by the grid.
-        if(cards.length%2===1&&i===cards.length-1) card.classList.add("cb-odd");
-        const txt=document.createElement("div");txt.className="cb-lines";
-        const a=document.createElement("span");a.textContent=l1;
-        const hr=document.createElement("i");hr.style.background=pal.border;
-        const b=document.createElement("span");b.textContent=l2;
-        if(dim) b.classList.add("cb-dim");
-        txt.append(a,hr,b);card.append(portrait(pal),txt);host.append(card);
-      });
-      return cards.length?host:null;
-    }
-    const m=mushiActive();
-    if(!m) return null;
-    const pal=PALETTE.mushi;
-    host.classList.add("cb-mushi");
-    host.style.cssText=`background:${pal.bg};border-color:${pal.border};color:${pal.text}`;
-    const a=document.createElement("span");a.textContent=`Mushi's Ability: EXP Boost! +${A.pick(T.mushiExpPct,m.affection)}% EXP`;
-    const d=document.createElement("i");d.className="cb-divider";d.style.background=pal.border;
-    const b=document.createElement("span");b.textContent="EXP Sharing! 50% Chance";
-    const wrap=document.createElement("div");wrap.className="cb-lines cb-mushi-lines";wrap.append(a,d,b);
-    host.append(portrait(pal),wrap);
-    return host;
+  let dialog=null,selected=null,opener=null,lastRun=null,lastSig="";
+  function closeDetails(){
+    if(dialog?.open)dialog.close();
+  }
+  function renderDetails(card){
+    if(!dialog||!card)return;
+    const pal=PALETTE[card.id];
+    dialog.style.setProperty("--cb-accent",pal.border);
+    const lines=dialog.querySelector(".cb-effect-lines"),sig=JSON.stringify(card);
+    if(lines.dataset.signature===sig)return;
+    lines.dataset.signature=sig;
+    lines.replaceChildren(...card.lines.map((line,i)=>{
+      const item=document.createElement("div");
+      item.textContent=line;
+      if(i===1&&card.status){
+        const state=document.createElement("span");state.className="cb-effect-state";
+        state.textContent=card.status;item.append(state);
+        if(card.dim)item.classList.add("cb-dim");
+      }
+      return item;
+    }));
+  }
+  function openDetails(id,button){
+    const card=activeCards().find(c=>c.id===id);
+    if(dialog||!card||actionLocked||document.querySelector("dialog[open]")||document.getElementById("battlefield")?.classList.contains("love-interest-scene-active"))return;
+    dialog=document.createElement("dialog");
+    dialog.id="companionEffectDialog";dialog.className="cb-effect-dialog";
+    dialog.setAttribute("aria-labelledby","companionEffectTitle");
+    const heading=document.createElement("div");heading.className="cb-effect-heading";
+    const title=document.createElement("strong");title.id="companionEffectTitle";title.textContent=NAMES[id];
+    const x=document.createElement("button");x.type="button";x.className="cb-effect-close";x.textContent="×";x.setAttribute("aria-label","Close companion effects");
+    x.addEventListener("click",closeDetails);
+    heading.append(portrait(PALETTE[id]),title,x);
+    const lines=document.createElement("div");lines.className="cb-effect-lines";
+    dialog.append(heading,lines);document.body.append(dialog);
+    selected=id;opener=button;renderDetails(card);
+    dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetails();}});
+    dialog.addEventListener("close",()=>{dialog.remove();dialog=null;selected=null;if(opener?.isConnected)opener.focus({preventScroll:true});opener=null;},{once:true});
+    dialog.showModal();
   }
 
-  // Two-line fallback only when the single line does not fit.
-  function fit(host){
-    const lines=host?.querySelector(".cb-mushi-lines");
-    if(!lines) return;
-    host.classList.remove("cb-two-line");
-    if(lines.scrollWidth>lines.clientWidth+1) host.classList.add("cb-two-line");
-  }
-
-  function syncHeight(){
-    const h=document.getElementById("companionBanners")?.offsetHeight||0;
-    document.documentElement.style.setProperty("--cb-h",h+"px");
-  }
-
-  let lastSig=null,lastRun=null;
   function render(){
-    const anchor=document.getElementById("commandStage");
-    if(!anchor) return;
-    const sig=signature();
-    const old=document.getElementById("companionBanners");
-    if(currentRun!==lastRun){lastRun=currentRun;clearNote();}
-    if(sig===lastSig&&(sig===""||old)) return;
-    lastSig=sig;old?.remove();
-    if(!sig){syncHeight();return;}
-    const el=build();
-    if(!el) return;
-    anchor.after(el);
-    fit(el);
-    syncHeight();
+    const anchor=document.querySelector("#battlefield .peep-status-stack");
+    const hp=document.getElementById("peepHpText");
+    if(!anchor||!hp)return;
+    if(currentRun!==lastRun){lastRun=currentRun;clearNote();closeDetails();}
+    const cards=activeCards(),sig=cards.map(c=>c.id).join(",");
+    let host=document.getElementById("companionBanners");
+    const scene=document.getElementById("battlefield")?.classList.contains("love-interest-scene-active");
+    const detail=cards.find(c=>c.id===selected);
+    if(dialog?.open){
+      if(!detail||scene||actionLocked)closeDetails();
+      else renderDetails(detail);
+    }
+    if(sig===lastSig&&(sig===""||host))return;
+    lastSig=sig;
+    if(host){host.before(hp);host.remove();}
+    if(!sig)return;
+    host=document.createElement("div");host.id="companionBanners";host.className="cb-hud-row";
+    const strip=document.createElement("div");strip.className="cb-icon-strip";strip.setAttribute("role","group");strip.setAttribute("aria-label","Active companions");
+    for(const card of cards){
+      const pal=PALETTE[card.id],button=document.createElement("button");
+      button.type="button";button.className="cb-icon";button.dataset.companion=card.id;
+      button.setAttribute("aria-label",NAMES[card.id]+" effects");button.setAttribute("aria-haspopup","dialog");
+      button.style.cssText=`background:${pal.bg};border-color:${pal.border};color:${pal.text}`;
+      button.append(portrait(pal));button.addEventListener("click",()=>openDetails(card.id,button));strip.append(button);
+    }
+    hp.before(host);host.append(strip,hp);
   }
+  window.DuckieRefreshCompanionHud=render;
 
   // --- Victory notes (Mushi / Mimori) ---------------------------------------------------
   function clearNote(){document.getElementById("companionNote")?.remove();}
@@ -167,7 +172,7 @@
     for(const l of lines){const d=document.createElement("div");d.textContent=l;txt.append(d);}
     box.append(spriteBox,txt);
     anchor.after(box);
-    // Victory notes remain beside the battle message; banners stay below controls.
+    // Victory notes remain beside the battle message.
   }
   window.DuckieTrimSprite=trimmed;
   window.DuckieCompanionNotes={
@@ -178,8 +183,6 @@
 
   for(const id of ["continueButton","leaveEndlessButton"])
     document.getElementById(id)?.addEventListener("click",clearNote);
-  window.addEventListener("resize",()=>fit(document.getElementById("companionBanners")));
-
-  // The command window stays in its own stage. Banners remain below it.
+  // The command window stays in its own stage. The HUD is read-only.
   setInterval(render,350);
 })();
