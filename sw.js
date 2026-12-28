@@ -128,6 +128,7 @@ const ESSENTIAL_SHELL=[
   "./hub.js?v=24.526",
   "./index.html",
   "./manifest.webmanifest?v=24.527",
+  "./manifest.webmanifest?v=24.527-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
@@ -226,3 +227,4 @@ self.addEventListener('fetch',event=>{
     }catch(error){return Response.error();}
   })());
 });
+
