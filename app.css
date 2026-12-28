@@ -7860,17 +7860,16 @@ body[data-quest-theme="midnight-pixel"] .secondary-button,body[data-quest-theme=
 .saved-outfit-combination {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:8px 0;align-items:stretch}
 .saved-outfit-combination .miho-look-choice {margin:0;min-width:0}
 
-/* Lower both bottom navigation arrows by another 4 CSS pixels.
-   The companion floor calculation subtracts this delta to preserve its line. */
-.stage { --hub-main-arrow-drop: 4px; }
+/* v24.370: lower only the two arrows by exactly 2 CSS pixels.
+   Keep every Home Hub OC rule byte-for-byte unchanged. */
 .stage #roomWingButton.room-wing-button,
 .stage #taskShelfButton.task-shelf-button-v254{
   top:auto!important;
-  bottom:calc(1.2% - 10px - var(--hub-main-arrow-drop))!important;
+  bottom:calc(1.2% - 10px)!important;
 }
 @media(max-width:600px){
  .stage #roomWingButton.room-wing-button,
- .stage #taskShelfButton.task-shelf-button-v254{bottom:calc(1.2% - 10px - var(--hub-main-arrow-drop))!important;}
+ .stage #taskShelfButton.task-shelf-button-v254{bottom:calc(1.2% - 10px)!important;}
 }
 
 #developerProfile { margin-bottom:14px; background:#fffafd; border:2px solid #f3c5d6; border-radius:18px; color:#624455; padding:14px; }
