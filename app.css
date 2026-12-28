@@ -1027,26 +1027,12 @@ button { color: inherit; }
   background: linear-gradient(145deg, rgba(255,255,255,.9), rgba(255,239,245,.82));
   box-shadow: 0 4px 13px rgba(68,40,49,.07);
 }
-.status-peep-preview {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1080 / 1920;
-  max-height: 218px;
+.status-peep-preview.profile-avatar {
+  width: min(100%, 150px);
+  aspect-ratio: 1 / 1;
+  max-height: none;
   justify-self: center;
   align-self: center;
-  overflow: hidden;
-}
-.status-peep-preview img {
-  position: absolute;
-  left: 0;
-  top: -20%;
-  z-index: var(--z, 1);
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transform: scale(1.5);
-  transform-origin: 50% 54%;
-  pointer-events: none;
 }
 .status-profile-copy { min-width: 0; }
 .status-name {
@@ -1199,12 +1185,6 @@ button { color: inherit; }
   .status-profile-card {
     grid-template-columns: 47% minmax(0, 1fr);
     min-height: 198px;
-  }
-  .status-peep-preview { max-height: 198px; }
-  .status-peep-preview img {
-    top: -20%;
-    transform: scale(1.5);
-    transform-origin: 50% 54%;
   }
   .status-stat-card { min-height: 96px; }
 }

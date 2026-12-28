@@ -13794,6 +13794,24 @@ function closeProfileDetail() {
   profileDetailSheet.setAttribute("aria-hidden", "true");
 }
 
+function renderProfileAvatar(avatar, character, unlocked = true) {
+  avatar.innerHTML = "";
+  avatar.dataset.characterId = character.id;
+  applyProfileIconBackground(avatar, character.id);
+
+  if (character.type === "layered") {
+    if (character.id === "momoko") {
+      const portrait=document.createElement("img");
+      portrait.src="assets/momoko/Momoko-change-oc-portrait.png";
+      portrait.alt=""; portrait.className="momoko-change-oc-art";
+      portrait.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;";
+      avatar.append(portrait);
+    } else renderCharacterInto(avatar, character.id);
+    if (unlocked) renderProfileHeadDuck(avatar, character.id);
+  }
+  if (unlocked) applyProfileIconBorder(avatar, character.id);
+}
+
 function renderProfiles() {
   profilesGrid.innerHTML = "";
 
@@ -13819,20 +13837,7 @@ function renderProfiles() {
 
     const avatar = document.createElement("div");
     avatar.className = "profile-avatar";
-    avatar.dataset.characterId = character.id;
-    applyProfileIconBackground(avatar, character.id);
-
-    if (character.type === "layered") {
-      if (character.id === "momoko") {
-        const portrait=document.createElement("img");
-        portrait.src="assets/momoko/Momoko-change-oc-portrait.png";
-        portrait.alt=""; portrait.className="momoko-change-oc-art";
-        portrait.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;";
-        avatar.append(portrait);
-      } else renderCharacterInto(avatar, character.id);
-      if (unlocked) renderProfileHeadDuck(avatar, character.id);
-    }
-    if (unlocked) applyProfileIconBorder(avatar, character.id);
+    renderProfileAvatar(avatar, character, unlocked);
 
     if (!avatar.children.length) {
       const silhouette = document.createElement("div");
@@ -13947,8 +13952,8 @@ function renderStatusCharacter() {
   const character = getCurrentCharacter();
   statusCharacterName.textContent = character.name;
   statusPeepPreview.setAttribute("aria-label", `${character.name} current look`);
-  renderCurrentCharacterInto(statusPeepPreview);
-  renderStatusHeadDuck();
+  statusPeepPreview.classList.add("profile-avatar");
+  renderProfileAvatar(statusPeepPreview, character);
 }
 
 function duckQuestExpNeeded(level) {

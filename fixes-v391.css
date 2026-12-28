@@ -6,3 +6,9 @@
 .stage #roomWingButton.room-wing-button,
 .stage #taskShelfButton.task-shelf-button-v254 {bottom:calc(6.25% - 3px)!important;}
 @media(max-width:600px){.stage #roomWingButton.room-wing-button,.stage #taskShelfButton.task-shelf-button-v254{bottom:calc(6.25% - 3px)!important;}}
+/* Lower the main Home Hub arrows four pixels; leave side-room navigation unchanged.
+   The companion floor anchor compensates exactly for this delta. */
+.stage:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) {--hub-main-arrow-drop:4px;}
+.stage:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #roomWingButton.room-wing-button,
+.stage:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #taskShelfButton.task-shelf-button-v254 {bottom:calc(6.25% - 3px - var(--hub-main-arrow-drop))!important;}
+

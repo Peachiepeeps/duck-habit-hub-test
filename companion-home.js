@@ -88,7 +88,7 @@
   // ---- stage sprites ------------------------------------------------------
   const style = document.createElement("style");
   style.textContent = `
-  .stage[data-character-id="peep"]:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #peepWrap{translate:0 var(--cmp-peep-floor-shift,0px)}
+  .stage[data-character-id]:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #peepWrap{translate:0 var(--cmp-oc-floor-shift,0px)}
   #companionLayer{position:absolute;inset:0;z-index:25;pointer-events:none}
   .cmp-sprite{position:absolute;inset:0;pointer-events:none}
   .cmp-sprite img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
@@ -184,16 +184,17 @@
     const l = probe.getBoundingClientRect();
     if (probe !== lock) probe.remove();
     if (!l.height) return null;
-    return (l.top + l.height / 2 - s.top) / s.height;
+    const arrowDrop = parseFloat(getComputedStyle(stage).getPropertyValue("--hub-main-arrow-drop")) || 0;
+    return (l.top + l.height / 2 - s.top - arrowDrop) / s.height;
   }
-  // Peep's original mobile anchor is independent of the companion floor.
-  // Align the visible base/shoe pixels to Peepers' existing resting line,
-  // without changing the sprite size, hit target, other OCs or other rooms.
-  const peepFootBounds = new Map();
-  function peepImageFoot(img) {
+  // Align each Home Hub OC's actual visible base/footwear to Peep's approved
+  // floor line. Preserve existing sprite size, companion positions and other rooms.
+  let lastFloorOC = null;
+  const ocFootBounds = new Map();
+  function ocImageFoot(img) {
     if (!img.complete || !img.naturalWidth || !img.naturalHeight) return null;
     const src = img.currentSrc || img.src;
-    if (!peepFootBounds.has(src)) {
+    if (!ocFootBounds.has(src)) {
       let foot = null;
       try {
         const canvas = document.createElement("canvas");
@@ -208,9 +209,9 @@
           }
         }
       } catch (_) { /* Preserve the original position if artwork is inaccessible. */ }
-      peepFootBounds.set(src, foot);
+      ocFootBounds.set(src, foot);
     }
-    const foot = peepFootBounds.get(src);
+    const foot = ocFootBounds.get(src);
     if (foot===null) return null;
     const rect = img.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -219,29 +220,35 @@
     const offset = vertical?.endsWith("%") ? parseFloat(vertical)/100 : 0.5;
     return rect.top + (rect.height-height)*offset + height*foot;
   }
-  function alignPeepToPeepers() {
+  function alignHomeOCToFloor() {
     const wrap = document.querySelector("#peepWrap");
     if (!wrap) return;
-    if (save.selectedCharacter!=="peep" || currentRoomView!=="main" ||
+    if (lastFloorOC !== save.selectedCharacter) {
+      wrap.style.removeProperty("--cmp-oc-floor-shift");
+      lastFloorOC = save.selectedCharacter;
+    }
+    if (currentRoomView!=="main" ||
         stage.matches(".closet-open,.room-wing-view,.task-shelf-view")) {
-      wrap.style.removeProperty("--cmp-peep-floor-shift");
+      wrap.style.removeProperty("--cmp-oc-floor-shift");
       return;
     }
     const base = lockLineFraction();
     const stageRect = stage.getBoundingClientRect();
     if (base===null || !stageRect.height) {
-      wrap.style.removeProperty("--cmp-peep-floor-shift");
+      wrap.style.removeProperty("--cmp-oc-floor-shift");
       return;
     }
-    const imgs = [...wrap.querySelectorAll('#peepLayers img[data-asset="base"], #peepLayers img[data-asset*="shoes"]')];
+    const shoeIds = new Set(getCharacterCloset(save.selectedCharacter).find(group => group.id==="shoes")?.options || []);
+    const imgs = [...wrap.querySelectorAll('#peepLayers img[data-asset]')]
+      .filter(img => img.dataset.asset==="base" || shoeIds.has(img.dataset.asset));
     if (!imgs.length) return;
-    const feet = imgs.map(peepImageFoot);
+    const feet = imgs.map(ocImageFoot);
     if (feet.some(y=>y===null)) return;
-    const oldShift = parseFloat(wrap.style.getPropertyValue("--cmp-peep-floor-shift")) || 0;
+    const oldShift = parseFloat(wrap.style.getPropertyValue("--cmp-oc-floor-shift")) || 0;
     const target = stageRect.top + stageRect.height*(base+INFO.peepers.slot[1]);
     const shift = oldShift + target-Math.max(...feet);
     if (Number.isFinite(shift) && Math.abs(shift-oldShift)>.25)
-      wrap.style.setProperty("--cmp-peep-floor-shift", shift+"px");
+      wrap.style.setProperty("--cmp-oc-floor-shift", shift+"px");
   }
 
   function placeSprite(id, wrap) {
@@ -279,7 +286,7 @@
   }
 
   function syncSprites() {
-    alignPeepToPeepers();
+    alignHomeOCToFloor();
     ORDER.forEach(id => {
       const want = spriteVisible(id);
       if (want && !sprites[id]) { sprites[id] = null; mountSprite(id).catch(() => {}); }
