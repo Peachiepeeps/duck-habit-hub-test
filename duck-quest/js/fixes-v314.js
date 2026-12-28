@@ -62,7 +62,12 @@
   // Buddy Pon buttons and leave only the result + Continue button.
   const catchApi=window.DuckieSpecialCatchV298;
   if(catchApi?.offer){
-    catchApi.offer=function({container,enemy,onComplete}){
+    const durableOffer=catchApi.offer;
+    catchApi.offer=function(options){
+      // The opt-in transaction owns selected outcome, retry and acknowledgment.
+      // Do not replace it with the legacy UI's separate debit/capture writes.
+      if(typeof options?.resolveAttempt==="function")return durableOffer.call(this,options);
+      const {container,enemy,onComplete}=options||{};
       if(!container||!enemy||typeof onComplete!=="function")return;
       let attempted=false,done=false,resultText="";
       const section=document.createElement("section");section.className="special-catch-v298 special-catch-v314";container.append(section);

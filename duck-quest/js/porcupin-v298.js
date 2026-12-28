@@ -23,6 +23,7 @@
       const result=await old.apply(this,arguments);
       if(defeated?.id==="porcupin"&&!defeated._cozyDropV298){
         defeated._cozyDropV298=true;
+        if(window.DuckiePorcupinDefeat?.(defeated,rollDrop))return result;
         const reward=rollDrop(defeated);persistAll();
         setMessage(`Porcupin left behind ${reward}! ♡`);
         if(ui.chestCaption&&!ui.chestLayer?.classList.contains("hidden"))ui.chestCaption.textContent="Porcupin's Cozy Drop!";

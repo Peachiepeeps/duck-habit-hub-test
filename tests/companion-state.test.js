@@ -57,7 +57,8 @@ test("sibling reunion fires once at 50 lifetime taps", () => {
 });
 
 function loadScenes(save) {
-  const store = { duckHabitHubSave_v1: JSON.stringify(save) };
+  const liveSentinel = JSON.stringify({coins: 987654, loveInterests: {osamu: {encountered: true}}});
+  const store = { "dd-test:duckHabitHubSave_v1": JSON.stringify(save), duckHabitHubSave_v1: liveSentinel };
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval, clearInterval, Math, Date, JSON, CustomEvent: class {},
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
@@ -69,7 +70,7 @@ function loadScenes(save) {
   sandbox.DuckieCompanions = C;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(root, "duck-quest/js/love-interests-v326.js"), "utf8"), sandbox);
-  return { api: sandbox.DuckieLoveInterests.parents, read: () => JSON.parse(store.duckHabitHubSave_v1) };
+  return { api: sandbox.DuckieLoveInterests.parents, read: () => JSON.parse(store["dd-test:duckHabitHubSave_v1"]), readLive: () => store.duckHabitHubSave_v1, liveSentinel };
 }
 
 function parseTable(md, heading) {
@@ -169,4 +170,77 @@ test("Peepers hunt: 5% roll, three discoveries, unlock stays in inventory", () =
   assert.strictEqual(C.huntActive(S), false);
   assert.strictEqual(C.registerHuntDiscovery(S), null);
   assert.strictEqual(C.rollPeepersHunt(S, () => 0.0), false);
+});
+
+test("parent discovery aliases reconcile independently without replaying or granting rewards", () => {
+  for (const [parent, other] of [["minako", "osamu"], ["osamu", "minako"]]) {
+    for (const firstFlag of ["firstReunionComplete", "encountered"]) {
+      const fixture = {
+        coins: 314,
+        loveInterests: {[parent]: {[firstFlag]: true, repeatFirst: 1, repeatsCompleted: 2}},
+        duckCollectionCounts: {[parent + "-duck"]: 4},
+        tradingCards: {owned: {["r-love-" + parent]: 7}},
+        characterUnlockedItems: {momoko: ["existing-outfit"]}
+      };
+      const loaded = loadScenes(fixture);
+      const s = loaded.read();
+      assert.equal(s.loveInterests[parent].encountered, true);
+      assert.equal(s.loveInterests[parent].firstReunionComplete, true);
+      assert.notEqual(s.loveInterests[other]?.encountered, true);
+      assert.equal(s.loveInterests[parent].repeatFirst, 1);
+      assert.equal(s.loveInterests[parent].repeatsCompleted, 2);
+      assert.equal(s.tradingCards.owned["r-love-" + parent], 7);
+      assert.equal(s.duckCollectionCounts[parent + "-duck"], 4);
+      assert.deepEqual(s.characterUnlockedItems.momoko, ["existing-outfit"]);
+      assert.equal(s.coins, 314);
+      assert.equal(loaded.readLive(), loaded.liveSentinel);
+      const reloaded = loadScenes(s);
+      assert.deepEqual(reloaded.read(), s);
+      reloaded.api.complete(parent, "first");
+      assert.equal(reloaded.read().tradingCards.owned["r-love-" + parent], 7);
+      assert.equal(reloaded.readLive(), reloaded.liveSentinel);
+    }
+  }
+});
+
+test("fresh and partial fixtures use TEST discovery only in both real profile gates", () => {
+  const buddy = fs.readFileSync(path.join(root, "task-buddy-beta.html"), "utf8");
+  const cafe = fs.readFileSync(path.join(root, "bao-cafe/index.html"), "utf8");
+  const buddyGate = buddy.match(/^function angelDemonHubSave\(\).*$/m)[0] + "\n" +
+    buddy.match(/^function angelDemonUnlocked\(id\).*$/m)[0];
+  const cafeGate = cafe.match(/^function cafeCustomerAvailable\(customer\)\{[\s\S]*?^\}/m)[0];
+  for (const save of [{}, {loveInterests:{minako:{firstReunionComplete:true}}},
+    {loveInterests:{osamu:{encountered:true}}}, {loveInterests:{minako:{encountered:false},osamu:{firstReunionComplete:false}}}]) {
+    const sentinel = JSON.stringify({loveInterests:{minako:{encountered:true},osamu:{encountered:true}}});
+    const vmContext = vm.createContext({
+      PARENT_NPCS: ["minako", "osamu"], CAFE_PARENT_NAMES: {Minako:"minako", Osamu:"osamu"},
+      localStorage: {getItem: key => key === "dd-test:duckHabitHubSave_v1" ? JSON.stringify(save) : sentinel}
+    });
+    vm.runInContext(buddyGate + "\n" + cafeGate, vmContext);
+    for (const id of ["minako","osamu"]) {
+      const expected = save.loveInterests?.[id]?.encountered === true || save.loveInterests?.[id]?.firstReunionComplete === true;
+      assert.equal(vmContext.angelDemonUnlocked(id), expected);
+      assert.equal(vmContext.cafeCustomerAvailable({name:id[0].toUpperCase()+id.slice(1)}), expected);
+    }
+    assert.equal(vmContext.cafeCustomerAvailable({name:"Moriko"}), true);
+  }
+});
+
+test("first reunion keeps existing card and duck copies, grants only once, and preserves live sentinel", () => {
+  for (const parent of ["minako","osamu"]) {
+    const {api,read,readLive,liveSentinel} = loadScenes({
+      coins: 77,
+      tradingCards:{owned:{["r-love-"+parent]:3}},
+      duckCollectionCounts:{[parent+"-duck"]:2},
+      unlockedDucks:[parent+"-duck"]
+    });
+    assert.equal(api.resolve(parent), parent+"-first");
+    api.complete(parent,"first");
+    api.complete(parent,"first");
+    const s=read();
+    assert.equal(s.tradingCards.owned["r-love-"+parent],4);
+    assert.equal(s.duckCollectionCounts[parent+"-duck"],2);
+    assert.equal(s.coins,77);
+    assert.equal(readLive(),liveSentinel);
+  }
 });

@@ -1078,12 +1078,22 @@ kiri: {
   let bypassNextRoll = false;
 
   function load(){
+    if(window.DuckieVictoryReunionLoad)return window.DuckieVictoryReunionLoad();
     try { return JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"); }
     catch (_) { return {}; }
   }
 
-  function save(data){
+  function save(data, parentTransaction=false){
+    if(window.DuckieVictoryReunionLoad){
+      if(window.DuckieQuestLoveRewardSync?.(data,{parentTransaction:true}))return;
+      throw Error("Saved reunion reward sync failed");
+    }
     if (typeof window.DuckieQuestLoveRewardSync === "function") {
+      // Parent completion cannot fall back to a stale whole-save write after the live Quest bridge fails.
+      if (parentTransaction) {
+        if (window.DuckieQuestLoveRewardSync(data, {parentTransaction:true})) return;
+        throw new Error("Parent reward could not be saved");
+      }
       try {
         if (window.DuckieQuestLoveRewardSync(data)) return;
       } catch (_) {}
@@ -1145,7 +1155,8 @@ kiri: {
   }
 
   function notifyUnlock(id){
-    window.dispatchEvent(new CustomEvent("duckie-love-interest-unlocked", { detail: { id } }));
+    const notice=()=>window.dispatchEvent(new CustomEvent("duckie-love-interest-unlocked", { detail: { id } }));
+    if(window.DuckieVictoryReunionNotices)window.DuckieVictoryReunionNotices.push(notice);else notice();
   }
 
   function grantCard(data, cardId, amount){
@@ -1425,7 +1436,7 @@ kiri: {
     });
   }
 
-  function showScene(sceneId, onFinished){
+  function showScene(sceneId, onFinished, recovered=null){
     const scene = SCENES[sceneId];
     if (!scene || open) return false;
     document.querySelector("#questCardRewardV311")?.remove();
@@ -1457,6 +1468,26 @@ kiri: {
     state.left.onload = () => sizeSceneSprite(state.left, scene.id, scene.leftId);
     state.right.onload = () => sizeSceneSprite(state.right, scene.id, scene.rightId);
     sceneKitties(state);
+
+    const closeScene = () => {
+          if (state.resizeHandler) window.removeEventListener("resize", state.resizeHandler);
+          if (state.expressionTimer) { clearTimeout(state.expressionTimer); state.expressionTimer = null; }
+          state.left.onload = null;
+          state.right.onload = null;
+          state.heart.classList.add("hidden");
+          el.querySelectorAll(".lain-rescue-kitty-v359").forEach(node=>node.remove());
+          el.classList.add("hidden");
+          el.setAttribute("aria-hidden", "true");
+          actions.innerHTML = "";
+          actions.classList.add("hidden");
+          message.classList.remove("love-interest-reward-message-hidden-v290");
+          markSceneUi(false);
+          open = false;
+          if (typeof onFinished === "function") {
+            if(!recovered)bypassNextRoll = true;
+            onFinished();
+          }
+        };
 
     let index = 0;
     const render = () => {
@@ -1507,17 +1538,36 @@ kiri: {
         if(!scene.parent) state.heart.classList.remove("hidden");
         const isParentScene = Boolean(scene.parent);
         const isRepeat = !isParentScene && !scene.id.includes("-") && Boolean(load().loveInterests?.[scene.id]?.encountered);
-        scene.reward();
+        if (isParentScene) {
+          try { scene.reward(); }
+          catch (error) {
+            // Keep the final dialogue open and allow the same completion to be retried.
+            // The Quest bridge rolls back its in-memory reward fields on a failed write.
+            console.warn("Parent scene reward save failed:", error);
+            next.disabled = false;
+            let notice = row.querySelector("[data-parent-save-error]");
+            if (!notice) {
+              notice = document.createElement("span");
+              notice.setAttribute("data-parent-save-error", "");
+              notice.setAttribute("role", "alert");
+              row.append(notice);
+            }
+            notice.textContent = "Could not save your rewards. Please try Finish again.";
+            return;
+          }
+        } else {
+          const reward=()=>{
+            scene.reward();
          // V24.412: completed single-character conversations count toward playable unlock.
          // Do not count paired bonus scenes as two separate interactions.
-         // Parent scenes deliberately do not count toward this counter.
+         // Parent ordinary progress is committed separately with its rewards.
          if(!isParentScene && CHARACTERS[scene.id] && !scene.id.includes('-')){
            const encounterSave=load();ensureAll(encounterSave);
            const entry=encounterSave.loveInterests[scene.id] || (encounterSave.loveInterests[scene.id]={});
            const previous=Math.max(0,Math.floor(Number(entry.duckQuestEncountersV412)||0));
            entry.duckQuestEncountersV412=Math.min(10,previous+1);
            save(encounterSave);
-           if(previous===9){window.dispatchEvent(new CustomEvent('duckie-npc-quest-unlocked',{detail:{id:scene.id}}));}
+           if(previous===9){const notice=()=>window.dispatchEvent(new CustomEvent('duckie-npc-quest-unlocked',{detail:{id:scene.id}}));if(window.DuckieVictoryReunionNotices)window.DuckieVictoryReunionNotices.push(notice);else notice();}
          }
          if(isRepeat){
           const cfg=CHARACTERS[scene.id], data=load();
@@ -1528,28 +1578,22 @@ kiri: {
             save(data);
           }
         }
+          };
+          try {
+            if(scene.id==="yukine"&&window.DuckieVictoryCommitReunion?.(isRepeat,reward)){}
+            else reward();
+          } catch(error) {
+            next.disabled=false;
+            let notice=row.querySelector("[data-reunion-save-error]");
+            if(!notice){notice=document.createElement("span");notice.dataset.reunionSaveError="";row.append(notice);}
+            notice.textContent="Could not save your rewards. Please try Finish again.";
+            return;
+          }
+        }
         message.classList.add("love-interest-reward-message-hidden-v290");
         actions.innerHTML = "";
 
-        const closeScene = () => {
-          if (state.resizeHandler) window.removeEventListener("resize", state.resizeHandler);
-          if (state.expressionTimer) { clearTimeout(state.expressionTimer); state.expressionTimer = null; }
-          state.left.onload = null;
-          state.right.onload = null;
-          state.heart.classList.add("hidden");
-          el.querySelectorAll(".lain-rescue-kitty-v359").forEach(node=>node.remove());
-          el.classList.add("hidden");
-          el.setAttribute("aria-hidden", "true");
-          actions.innerHTML = "";
-          actions.classList.add("hidden");
-          message.classList.remove("love-interest-reward-message-hidden-v290");
-          markSceneUi(false);
-          open = false;
-          if (typeof onFinished === "function") {
-            bypassNextRoll = true;
-            onFinished();
-          }
-        };
+
 
         if(scene.kind==="intro") buildCompanionWelcomePopup(scene,state,closeScene);
         else actions.append(buildSceneRewardPopup(scene,closeScene,isRepeat));
@@ -1565,6 +1609,12 @@ kiri: {
     state.resizeHandler = () => { sizeSceneSprite(state.left, scene.id, scene.leftId); sizeSceneSprite(state.right, scene.id, scene.rightId); };
     window.addEventListener("resize", state.resizeHandler);
     render();
+    if(recovered?.rewarded){
+      message.classList.add("love-interest-reward-message-hidden-v290");
+      actions.innerHTML="";
+      actions.append(buildSceneRewardPopup(scene,closeScene,Boolean(recovered.repeat)));
+      actions.classList.remove("hidden");
+    }
     startSceneAnimation(state);
     return true;
   }
@@ -1574,7 +1624,20 @@ kiri: {
     const root = ensureAll(data);
     let shouldSave = false;
     for (const key of ["lukio", "shinobu", "cheryln", "hibiki", "devlin", "yuzuru", "westley", "circe", "quin", "kiri", "midori", "luka", "cybil", "nico", "nene", "moriko", "jenson", "shin", "bubble", "lain", "tamao", "ranger", "lovell", "collin", "beau", "ein",     "ideno", "hinaru", "yukine", "minako", "osamu"]) {
-      if (!root.loveInterests[key]?.encountered) continue;
+      const record = root.loveInterests[key];
+      if (key === "minako" || key === "osamu") {
+        // Either recorded first-reunion flag is sufficient discovery evidence.
+        // Repair only discovery aliases; never replay or regrant parent rewards.
+        if (record.firstReunionComplete === true || record.encountered === true) {
+          if (record.encountered !== true || record.firstReunionComplete !== true) {
+            record.encountered = true;
+            record.firstReunionComplete = true;
+            shouldSave = true;
+          }
+        }
+        continue;
+      }
+      if (!record?.encountered) continue;
       unlockCharacter(data, key, { grantCard: key === "lukio", grantDuck: true, grantOutfit: true });
       shouldSave = true;
     }
@@ -1734,7 +1797,7 @@ kiri: {
   function resolveParentScene(parent){
     const data = load();
     const st = ensureAll(data).loveInterests[parent];
-    if (!st.firstReunionComplete && !st.encountered) return `${parent}-first`;
+    if (st.firstReunionComplete !== true && st.encountered !== true) return `${parent}-first`;
     const companionId = PARENT_SCRIPTS[parent].companion;
     const locked = !(window.DuckieCompanions && window.DuckieCompanions.get(data, companionId)?.unlocked);
     if (locked && !st.introCompleted && Math.random() < PARENT_INTRO_CHANCE) return `${parent}-intro`;
@@ -1746,26 +1809,42 @@ kiri: {
     return `${parent}-repeat${(st.repeatFirst + done) % 2}`;
   }
 
+  // Scene completion remains usable independently of the Quest game script.
+  // Mirrors the Quest roster's bounded, evidenced ordinary reunion counter.
+  function parentQuestEncounterCount(record){
+    const count=value=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):0;
+    const first=record?.firstReunionComplete===true||record?.encountered===true;
+    return Math.min(10,Math.max(count(record?.duckQuestEncountersV412),first?1+count(record?.repeatsCompleted):0));
+  }
+
   function completeParentScene(parent, kind, sceneId){
     const data = load();
     const st = ensureAll(data).loveInterests[parent];
     const cfg = CHARACTERS[parent];
+    const previous = parentQuestEncounterCount(st);
+    let ordinaryCompleted = false;
     if (kind === 'first') {
-      if (!st.firstReunionComplete) {
+      if (st.firstReunionComplete !== true && st.encountered !== true) {
         unlockCharacter(data, parent, { grantDuck: true, grantOutfit: true });
         grantCard(data, cfg.cardId, 1);
         st.cardUnlocked = true;
         st.firstReunionComplete = true;
+        ordinaryCompleted = true;
       }
     } else if (kind === 'repeat') {
       data.duckCollectionCounts[cfg.duckId] = Math.max(1, Math.floor(Number(data.duckCollectionCounts[cfg.duckId]) || 1)) + 1;
       grantCard(data, cfg.cardId, 1);
       st.repeatsCompleted = Math.max(0, Math.floor(Number(st.repeatsCompleted) || 0)) + 1;
+      ordinaryCompleted = true;
     } else if (kind === 'intro') {
       st.introCompleted = true;
       if (window.DuckieCompanions) window.DuckieCompanions.unlock(data, PARENT_SCRIPTS[parent].companion);
     }
-    save(data);
+    if (ordinaryCompleted) st.duckQuestEncountersV412 = Math.min(10, previous + 1);
+    save(data, true);
+    if (ordinaryCompleted && previous === 9) {
+      window.dispatchEvent(new CustomEvent('duckie-npc-quest-unlocked',{detail:{id:parent}}));
+    }
   }
 
   // Trims the transparent border from the full-size PNG, then draws the creature centred in a square canvas.
@@ -1942,6 +2021,15 @@ kiri: {
   window.DuckieLoveInterests.chance = SHARED_CHANCE;
   window.DuckieLoveInterests.maybeBeforeNextEncounter = maybeBeforeNextEncounter;
   window.DuckieLoveInterests.trigger = showScene;
+  // Only the Shiyu final-boss transaction opts in. No focus consumption or
+  // other scene selection is reconstructed; the original shared roll/choice is used.
+  window.DuckieLoveInterests.canRecoverShiyuBoss=()=>!luvBirdieFocus(load());
+  window.DuckieLoveInterests.selectShiyuBossScene=()=>{
+    if(open||activeCharacterId()!=="shiyu"||luvBirdieFocus(load()))throw Error("Unsupported boss reunion");
+    const data=load(),ids=eligibleScenes();
+    return ids.length&&Math.random()<SHARED_CHANCE?chooseScene(ids,data):null;
+  };
+  window.DuckieLoveInterests.skipNextRoll=()=>{bypassNextRoll=true;};
   window.DuckieLoveInterests.parents = { scripts: PARENT_SCRIPTS, scenes: SCENES, resolve: resolveParentScene, complete: completeParentScene };
   window.triggerYukineEncounter = function(){return showScene('yukine');};
   window.triggerRangerEncounter = function(){return showScene('ranger');};

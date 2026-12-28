@@ -90,9 +90,25 @@ function getAreaConfig(areaId){
 
 // v24.154 — Stitched borders use a crisp assist outline only for light colors; Sakura/Sparkle stay clean.
 // Internal save keys still use the legacy area/rank names so existing player progress remains compatible.
-const QUEST_NPC_HEROES = Object.freeze({"lukio":{"name":"Lukio","idle":["assets/love-interests/lukio/Lukio-idle-1.png","assets/love-interests/lukio/Lukio-idle-2.png"]},"shinobu":{"name":"Shinobu","idle":["assets/love-interests/shinobu/Shinobu-idle-1.png","assets/love-interests/shinobu/Shinobu-idle-2.png"]},"cheryln":{"name":"Cheryln","idle":["assets/love-interests/cheryln/Cheryln-idle-1.png","assets/love-interests/cheryln/Cheryln-idle-2.png"]},"hibiki":{"name":"Hibiki","idle":["assets/love-interests/hibiki/Hibiki-idle-1.png","assets/love-interests/hibiki/Hibiki-idle-2.png"]},"devlin":{"name":"Devlin","idle":["assets/love-interests/devlin/Devlin-idle-1.png","assets/love-interests/devlin/Devlin-idle-2.png"]},"yuzuru":{"name":"Yuzuru","idle":["assets/love-interests/yuzuru/Yuzuru-idle-1.png","assets/love-interests/yuzuru/Yuzuru-idle-2.png"]},"westley":{"name":"Westley","idle":["assets/love-interests/westley/Westley-idle-1.png","assets/love-interests/westley/Westley-idle-2.png"]},"circe":{"name":"Circe","idle":["assets/love-interests/circe/Circe-idle-1.png","assets/love-interests/circe/Circe-idle-2.png"]},"quin":{"name":"Quin","idle":["assets/love-interests/quin/Quin-idle-1.png","assets/love-interests/quin/Quin-idle-2.png"]},"kiri":{"name":"Kiri","idle":["assets/love-interests/kiri/Kiri-idle-1.png","assets/love-interests/kiri/Kiri-idle-2.png"]},"midori":{"name":"Midori","idle":["assets/love-interests/midori/Midori-opened.png","assets/love-interests/midori/Midori-opened.png"]},"luka":{"name":"Luka","idle":["assets/love-interests/luka/Luka-idle-1.png","assets/love-interests/luka/Luka-idle-2.png"]},"cybil":{"name":"Cybil","idle":["assets/love-interests/cybil/Cybil-idle-1.png","assets/love-interests/cybil/Cybil-idle-2.png"]},"nico":{"name":"Nico","idle":["assets/love-interests/nico/Nico-idle-1.png","assets/love-interests/nico/Nico-idle-2.png"]},"nene":{"name":"Nene","idle":["assets/love-interests/nene/Nene-idle-1.png","assets/love-interests/nene/Nene-idle-2.png"]},"moriko":{"name":"Moriko","idle":["assets/love-interests/moriko/Moriko-idle-1.png","assets/love-interests/moriko/Moriko-idle-2.png"]},"jenson":{"name":"Jenson","idle":["assets/love-interests/jenson/Jenson-Sprite-idle-1.png","assets/love-interests/jenson/Jenson-Sprite-idle-2.png"]},"shin":{"name":"Shin","idle":["assets/love-interests/shin/Shin-idle-1.png","assets/love-interests/shin/Shin-idle-2.png"]},"bubble":{"name":"Bubble","idle":["assets/love-interests/bubble/Bubble-idle-1.png","assets/love-interests/bubble/Bubble-idle-2.png"]},"lain":{"name":"Lain","idle":["assets/love-interests/lain/Lain-idle-1.png","assets/love-interests/lain/Lain-idle-2.png"]},"tamao":{"name":"Tamao","idle":["assets/love-interests/tamao/Tamao-idle-1.png","assets/love-interests/tamao/Tamao-idle-2.png"]},"ranger":{"name":"Ranger","idle":["assets/love-interests/ranger/Ranger-idle-1.png","assets/love-interests/ranger/Ranger-idle-2.png"]},"lovell":{"name":"Lovell","idle":["assets/love-interests/lovell/Lovell-idle-1.png","assets/love-interests/lovell/Lovell-idle-2.png"]},"collin":{"name":"Collin","idle":["assets/love-interests/collin/Collin-idle-1.png","assets/love-interests/collin/Collin-idle-2.png"]},"beau":{"name":"Beau","idle":["assets/love-interests/beau/Beau-idle-1.png","assets/love-interests/beau/Beau-idle-2.png"]},"ein":{"name":"Ein","idle":["assets/love-interests/ein/Ein-idle-1.png","assets/love-interests/ein/Ein-idle-2.png"]},"ideno":{"name":"Ideno","idle":["assets/love-interests/ideno/Ideno-idle-1.png","assets/love-interests/ideno/Ideno-idle-2.png"]},"hinaru":{"name":"Hinaru","idle":["assets/love-interests/hinaru/Hinaru-idle-1.png","assets/love-interests/hinaru/Hinaru-idle-2.png"]},"yukine":{"name":"Yukine","idle":["assets/love-interests/yukine/Yukine-idle-1.png","assets/love-interests/yukine/Yukine-idle-2.png"]},"demon":{"name":"Demon","idle":["assets/encounters/demon/Demon-sprite-idle-1.png","assets/encounters/demon/Demon-sprite-idle-2.png"]}});
+const QUEST_NPC_HEROES = Object.freeze({"lukio":{"name":"Lukio","idle":["assets/love-interests/lukio/Lukio-idle-1.png","assets/love-interests/lukio/Lukio-idle-2.png"]},"shinobu":{"name":"Shinobu","idle":["assets/love-interests/shinobu/Shinobu-idle-1.png","assets/love-interests/shinobu/Shinobu-idle-2.png"]},"cheryln":{"name":"Cheryln","idle":["assets/love-interests/cheryln/Cheryln-idle-1.png","assets/love-interests/cheryln/Cheryln-idle-2.png"]},"hibiki":{"name":"Hibiki","idle":["assets/love-interests/hibiki/Hibiki-idle-1.png","assets/love-interests/hibiki/Hibiki-idle-2.png"]},"devlin":{"name":"Devlin","idle":["assets/love-interests/devlin/Devlin-idle-1.png","assets/love-interests/devlin/Devlin-idle-2.png"]},"yuzuru":{"name":"Yuzuru","idle":["assets/love-interests/yuzuru/Yuzuru-idle-1.png","assets/love-interests/yuzuru/Yuzuru-idle-2.png"]},"westley":{"name":"Westley","idle":["assets/love-interests/westley/Westley-idle-1.png","assets/love-interests/westley/Westley-idle-2.png"]},"circe":{"name":"Circe","idle":["assets/love-interests/circe/Circe-idle-1.png","assets/love-interests/circe/Circe-idle-2.png"]},"quin":{"name":"Quin","idle":["assets/love-interests/quin/Quin-idle-1.png","assets/love-interests/quin/Quin-idle-2.png"]},"kiri":{"name":"Kiri","idle":["assets/love-interests/kiri/Kiri-idle-1.png","assets/love-interests/kiri/Kiri-idle-2.png"]},"midori":{"name":"Midori","idle":["assets/love-interests/midori/Midori-opened.png","assets/love-interests/midori/Midori-opened.png"]},"luka":{"name":"Luka","idle":["assets/love-interests/luka/Luka-idle-1.png","assets/love-interests/luka/Luka-idle-2.png"]},"cybil":{"name":"Cybil","idle":["assets/love-interests/cybil/Cybil-idle-1.png","assets/love-interests/cybil/Cybil-idle-2.png"]},"nico":{"name":"Nico","idle":["assets/love-interests/nico/Nico-idle-1.png","assets/love-interests/nico/Nico-idle-2.png"]},"nene":{"name":"Nene","idle":["assets/love-interests/nene/Nene-idle-1.png","assets/love-interests/nene/Nene-idle-2.png"]},"moriko":{"name":"Moriko","idle":["assets/love-interests/moriko/Moriko-idle-1.png","assets/love-interests/moriko/Moriko-idle-2.png"]},"jenson":{"name":"Jenson","idle":["assets/love-interests/jenson/Jenson-Sprite-idle-1.png","assets/love-interests/jenson/Jenson-Sprite-idle-2.png"]},"shin":{"name":"Shin","idle":["assets/love-interests/shin/Shin-idle-1.png","assets/love-interests/shin/Shin-idle-2.png"]},"bubble":{"name":"Bubble","idle":["assets/love-interests/bubble/Bubble-idle-1.png","assets/love-interests/bubble/Bubble-idle-2.png"]},"lain":{"name":"Lain","idle":["assets/love-interests/lain/Lain-idle-1.png","assets/love-interests/lain/Lain-idle-2.png"]},"tamao":{"name":"Tamao","idle":["assets/love-interests/tamao/Tamao-idle-1.png","assets/love-interests/tamao/Tamao-idle-2.png"]},"ranger":{"name":"Ranger","idle":["assets/love-interests/ranger/Ranger-idle-1.png","assets/love-interests/ranger/Ranger-idle-2.png"]},"lovell":{"name":"Lovell","idle":["assets/love-interests/lovell/Lovell-idle-1.png","assets/love-interests/lovell/Lovell-idle-2.png"]},"collin":{"name":"Collin","idle":["assets/love-interests/collin/Collin-idle-1.png","assets/love-interests/collin/Collin-idle-2.png"]},"beau":{"name":"Beau","idle":["assets/love-interests/beau/Beau-idle-1.png","assets/love-interests/beau/Beau-idle-2.png"]},"ein":{"name":"Ein","idle":["assets/love-interests/ein/Ein-idle-1.png","assets/love-interests/ein/Ein-idle-2.png"]},"ideno":{"name":"Ideno","idle":["assets/love-interests/ideno/Ideno-idle-1.png","assets/love-interests/ideno/Ideno-idle-2.png"]},"hinaru":{"name":"Hinaru","idle":["assets/love-interests/hinaru/Hinaru-idle-1.png","assets/love-interests/hinaru/Hinaru-idle-2.png"]},"yukine":{"name":"Yukine","idle":["assets/love-interests/yukine/Yukine-idle-1.png","assets/love-interests/yukine/Yukine-idle-2.png"]},"demon":{"name":"Demon","idle":["assets/encounters/demon/Demon-sprite-idle-1.png","assets/encounters/demon/Demon-sprite-idle-2.png"]},"minako":{"name":"Minako","idle":["assets/love-interests/minako/Minako-idle-1.png","assets/love-interests/minako/Minako-idle-2.png"]},"osamu":{"name":"Osamu","idle":["assets/love-interests/osamu/Osamu-idle-1.png","assets/love-interests/osamu/Osamu-idle-2.png"]}});
 const QUEST_NPC_IDS = Object.freeze(Object.keys(QUEST_NPC_HEROES));
-function npcQuestEncounterCount(id){return id==="demon"?Math.max(0,Number(hubSave?.angelDemonReunion?.totalEncounters)||0):Math.max(0,Number(hubSave?.loveInterests?.[id]?.duckQuestEncountersV412)||0);}
+// The recorded first completion and completed ordinary repeats are durable evidence.
+function parentQuestEncounterCount(record){
+  const count=value=>Number.isFinite(Number(value))?Math.max(0,Math.floor(Number(value))):0;
+  const first=record?.firstReunionComplete===true||record?.encountered===true;
+  return Math.min(10,Math.max(count(record?.duckQuestEncountersV412),first?1+count(record?.repeatsCompleted):0));
+}
+function npcQuestEncounterCount(id){
+  if(id==="minako"||id==="osamu")return parentQuestEncounterCount(hubSave?.loveInterests?.[id]);
+  return id==="demon"?Math.max(0,Number(hubSave?.angelDemonReunion?.totalEncounters)||0):Math.max(0,Number(hubSave?.loveInterests?.[id]?.duckQuestEncountersV412)||0);
+}
+function npcQuestDiscovered(id){
+  if(id==="minako"||id==="osamu"){
+    const record=hubSave?.loveInterests?.[id];
+    return record?.firstReunionComplete===true||record?.encountered===true||npcQuestUnlocked(id);
+  }
+  return id==="demon"?Boolean(hubSave?.angelDemonReunion?.firstMet):Boolean(hubSave?.loveInterests?.[id]?.encountered);
+}
 function npcQuestUnlocked(id){return Boolean(QUEST_NPC_HEROES[id] && npcQuestEncounterCount(id)>=10);}
 function taskBuddyHappiness(id){try{return Math.max(0,Math.min(100,Number(JSON.parse(localStorage.getItem('dd-test:duckieTaskBuddyRoom_v7')||'{}')?.buddyProgress?.[id]?.happiness)||0));}catch(_){return 0;}}
 const QUEST_CHARACTER_IDS = Object.freeze(["peep","miko","io","miho","annika","shiyu","angel","momoko",...QUEST_NPC_IDS]);
@@ -2623,13 +2639,14 @@ async function tryEnemySpecialVariantMove(){
     await pop(); return true;
   }
   if(power.type==="hero-next-attack-down"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.75);
     setMessage(`${currentEnemy.name} used ${power.name} ${heroDisplayName()}'s next attack is weakened!`);
     await pop(); return true;
   }
   if(power.type==="attack-stun"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.25,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0 && Math.random()<Number(power.stunChance||.20)){
+    if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.()) && !window.DuckieMomokoEnemyMove?.emergencyTriggered() && Math.random()<Number(power.stunChance||.20)){
       skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),1);
       setMessage(`${power.name} stunned ${heroDisplayName()}!`); await sleep(420);
     }
@@ -2637,7 +2654,7 @@ async function tryEnemySpecialVariantMove(){
   }
   if(power.type==="attack-paralyze"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.25,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0 && Math.random()<Number(power.paralyzeChance||.35)){
+    if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.()) && !window.DuckieMomokoEnemyMove?.emergencyTriggered() && Math.random()<Number(power.paralyzeChance||.35)){
       skillState.heroParalysisMoves=Math.max(Number(skillState.heroParalysisMoves||0),Number(power.paralyzeMoves)||5);
       skillState.heroParalysisFailChance=Number(power.paralyzeFailChance)||.10;
       setMessage(`${heroDisplayName()} was paralyzed! For the next ${skillState.heroParalysisMoves} attacks, there is a 10% chance they can't attack.`);
@@ -2650,6 +2667,7 @@ async function tryEnemySpecialVariantMove(){
     return true;
   }
   if(power.type==="hero-attack-down"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     skillState.heroAttackDownTurns=Math.max(Number(skillState.heroAttackDownTurns||0),Number(power.duration)||2);
     skillState.heroAttackDownMultiplier=Math.min(Number(skillState.heroAttackDownMultiplier||1),Number(power.heroAttackMultiplier)||.80);
     setMessage(`${currentEnemy.name} used ${power.name} ${heroDisplayName()}'s Attack fell by ${Math.round((1-(Number(power.heroAttackMultiplier)||.80))*100)}% for ${Number(power.duration)||2} attacks.`);
@@ -2658,10 +2676,14 @@ async function tryEnemySpecialVariantMove(){
   if(power.type==="double-hit"){
     setMessage(`${currentEnemy.name} used ${power.name}`); await sleep(220);
     const hits=Math.max(2,Number(power.hits)||2);
-    for(let i=0;i<hits && currentRun?.hp>0;i++){
-      await performEnemyAttack(Number(power.multiplier)||1.25,`${power.name} Hit ${i+1}!`);
-      if(i<hits-1 && currentRun?.hp>0) await sleep(120);
-    }
+    window.DuckieMomokoEnemyMove?.begin();
+    try{
+      for(let i=0;i<hits && currentRun?.hp>0;i++){
+        await performEnemyAttack(Number(power.multiplier)||1.25,`${power.name} Hit ${i+1}!`);
+        if(window.DuckieMomokoEnemyMove?.stopped())break;
+        if(i<hits-1 && currentRun?.hp>0) await sleep(120);
+      }
+    }finally{window.DuckieMomokoEnemyMove?.end();}
     return true;
   }
   if(power.type==="recoil-attack"){
@@ -2677,7 +2699,7 @@ async function tryEnemySpecialVariantMove(){
   }
   if(power.type==="attack-hero-next-down"){
     const dealt=await performEnemyAttack(Number(power.multiplier)||1.30,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0){
+    if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.()) && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
       skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.80);
       setMessage(`${power.name} weakened ${heroDisplayName()}'s next attack!`); await sleep(360);
     }
@@ -2695,12 +2717,14 @@ async function tryEnemySpecialVariantMove(){
     await pop(); return true;
   }
   if(power.type==="hero-stun-chance"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     const landed=Math.random()<Number(power.statusChance||.25);
     if(landed) skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),Number(power.stunTurns)||1);
     setMessage(`${currentEnemy.name} used ${power.name}${landed?` ${heroDisplayName()} is too dazed to attack next turn!`:" It sparkled harmlessly this time."}`);
     await pop(); return true;
   }
   if(power.type==="hero-sleep-chance"){
+    if(await window.DuckieMomokoEnemyMove?.dodgeStatus(`${currentEnemy.name} used ${power.name}`))return true;
     const landed=Math.random()<Number(power.statusChance||.25);
     if(landed) skillState.heroSleepTurns=Math.max(Number(skillState.heroSleepTurns||0),Number(power.sleepTurns)||2);
     setMessage(`${currentEnemy.name} used ${power.name}${landed?` ${heroDisplayName()} fell asleep for ${Number(power.sleepTurns)||2} turns!`:" ${heroDisplayName()} stayed awake!"}`);
@@ -3949,9 +3973,19 @@ function persistAll() {
 // separate script, while Duck Quest keeps an in-memory hubSave object. Merge
 // only the reward-bearing fields here so a subsequent persistAll() cannot
 // overwrite a freshly-earned duck, outfit, or Trading Card.
-window.DuckieQuestLoveRewardSync = function(incoming){
+window.DuckieQuestLoveRewardSync = function(incoming, options){
+  // Parent rewards are committed as one storage write. Isolate just the fields
+  // this bridge mutates so a failed write cannot leave phantom rewards in RAM.
+  let previousRewardFields=null;
   try{
     if(!incoming || typeof incoming!=="object") return false;
+    if(options?.parentTransaction===true){
+      const keys=["loveInterests","loveInterestPairs","characterUnlockedItems","companions","unlockedDucks","duckCollectionCounts","tradingCards"];
+      previousRewardFields=keys.map(key=>({key,had:Object.prototype.hasOwnProperty.call(hubSave,key),value:hubSave[key]}));
+      for(const entry of previousRewardFields){
+        if(entry.value!==undefined)hubSave[entry.key]=JSON.parse(JSON.stringify(entry.value));
+      }
+    }
 
     if(!hubSave.loveInterests || typeof hubSave.loveInterests!=="object") hubSave.loveInterests={};
     for(const [id,state] of Object.entries(incoming.loveInterests||{})){
@@ -4006,6 +4040,12 @@ window.DuckieQuestLoveRewardSync = function(incoming){
     persistAll();
     return true;
   }catch(error){
+    if(previousRewardFields){
+      for(const entry of previousRewardFields){
+        if(entry.had)hubSave[entry.key]=entry.value;
+        else delete hubSave[entry.key];
+      }
+    }
     console.warn("Love-interest reward sync failed:",error);
     return false;
   }
@@ -4844,7 +4884,7 @@ function renderQuestOcPicker(){
   if(!ui.questOcPicker) return;
   const names=QUEST_CHARACTER_NAMES;
   ui.questOcPicker.innerHTML="";
-  QUEST_CHARACTER_IDS.filter(id=>!QUEST_NPC_HEROES[id] ? availableQuestCharacters().includes(id) : (id==="demon"?Boolean(hubSave?.angelDemonReunion?.firstMet):Boolean(hubSave?.loveInterests?.[id]?.encountered))).forEach(id=>{
+  QUEST_CHARACTER_IDS.filter(id=>!QUEST_NPC_HEROES[id] ? availableQuestCharacters().includes(id) : npcQuestDiscovered(id)).forEach(id=>{
     const button=document.createElement("button");
     button.type="button";
     button.className=`quest-oc-choice${id===activeCharacterId?" current":""}`;
@@ -4891,7 +4931,7 @@ function renderQuestOcPicker(){
 function renderSwitchOcButton(){
   if(!ui.switchQuestOc) return;
   const available=availableQuestCharacters();
-  if(available.length<2 && !QUEST_NPC_IDS.some(id=>id==="demon"?hubSave?.angelDemonReunion?.firstMet:hubSave?.loveInterests?.[id]?.encountered)){
+  if(available.length<2 && !QUEST_NPC_IDS.some(npcQuestDiscovered)){
     ui.switchQuestOc.classList.add("hidden");
     closeQuestOcPicker();
     return;
@@ -7173,6 +7213,7 @@ async function hurtEnemyNonLethal(dmg=1) {
     currentEnemy.variantGuardHitsRemaining=Math.max(0,Number(currentEnemy.variantGuardHitsRemaining||0)-1);
     setMessage(`${currentEnemy.variantGuardName||"Special Guard"} reduced the damage!`);
   }
+  finalDmg=window.DuckieMomokoMomentum?.damage(finalDmg)??finalDmg;
   currentEnemy.hpNow=Math.max(1,before-finalDmg);
   const dealt=Math.max(0,before-currentEnemy.hpNow);
   const refs=activeEnemyUi();
@@ -7211,6 +7252,7 @@ async function hurtEnemy(dmg) {
     currentEnemy.shellHitsRemaining--;
     setMessage(`${currentEnemy.name}'s Harden Shell reduced the damage!`);
   }
+  if(currentEnemy.hpNow>0)finalDmg=window.DuckieMomokoMomentum?.damage(finalDmg)??finalDmg;
   currentEnemy.hpNow=Math.max(0,currentEnemy.hpNow-finalDmg);
   const refs=activeEnemyUi();
   if(refs.sprite){refs.sprite.src=currentEnemy.hurt; refs.sprite.classList.add("hurt-pop");}
@@ -7525,7 +7567,8 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   if(target) selectCurrentEnemy(target);
   const rate=buddyPonCatchRate(pon,target);
   if(rate<=0 || hubInventoryQty(pon.id)<=0) return;
-  if(!consumeHubItem(pon.id,1)) return;
+  const captureTx=window.DuckieCaptureStart?.(pon,target);
+  if(!captureTx&&!consumeHubItem(pon.id,1)) return;
 
   closeCommandWindow();
   actionLocked=true;
@@ -7536,8 +7579,28 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   await sleep(760);
 
   const success=rate>=1 || Math.random()<rate;
+  let savedCatch;
+  if(captureTx){
+    savedCatch=window.DuckieCaptureResolve(captureTx,success,target);
+    if(savedCatch.pending){
+      if(!success){
+        // A failed throw still spends one Pon. Retry only the saved debit,
+        // never the roll or the enemy action.
+        const retry=document.createElement("button");
+        retry.type="button";retry.className="pixel-button primary";
+        retry.textContent="Retry save";
+        ui.commandGrid.classList.remove("hidden");ui.commandGrid.append(retry);
+        retry.onclick=async()=>{
+          retry.disabled=true;
+          if(window.DuckieCaptureResolve(captureTx,false,target).pending){retry.disabled=false;return;}
+          retry.remove();await finishMiss();
+        };
+      }
+      return;
+    }
+  }
   if(success) {
-    const buddy=captureBuddy(target);
+    const buddy=savedCatch?.buddy||captureBuddy(target);
     renderEnemyName(target);
     renderBuddyHomeCount();
     setMessage(`${target.name}${target.shiny?" ✨":""} became your Lil Guy! You now own ×${buddy.quantity}.`);
@@ -7552,6 +7615,8 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
     return;
   }
 
+  await finishMiss();
+  async function finishMiss(){
   setMessage(`${target.name}${target.shiny?" ✨":""} slipped out of the ${pon.name}!`);
   await sleep(520);
   // A failed throw is the OC's Item action, just like a healing item.
@@ -7561,6 +7626,7 @@ async function attemptBattleCapture(ponId,targetOverride=null) {
   renderCommandButtons();
   renderSkills();
   renderBattleItems();
+  }
 }
 
 function renderBefriendChoices() {
@@ -8047,7 +8113,9 @@ function applyRewards(rewards) {
   ensureCurrentRunRewardCollections();
   const affectionMultiplier=affectionRewardMultiplier();
   rewards.coins=Math.max(0,Math.round((Number(rewards.coins)||0)*affectionMultiplier));
-  rewards.exp=Math.max(0,Math.round((Number(rewards.exp)||0)*affectionMultiplier));
+  const potentialExp=Math.max(0,(Number(rewards.exp)||0)*affectionMultiplier);
+  rewards.exp=window.DuckieMushiReward?.exp(potentialExp)??Math.round(potentialExp);
+  window.DuckiePeepersReward?.adjust(rewards);
   // Lucky Fluff is a flat +5–12 coin bonus, so charms/affection do not inflate it.
   if(rewards.luckyFluffBonus) rewards.coins+=Math.max(0,Math.round(Number(rewards.luckyFluffBonus)||0));
   hubSave.coins=Math.max(0,Number(hubSave.coins)||0)+rewards.coins;
@@ -8473,7 +8541,14 @@ ui.skipBefriend?.addEventListener("click",finishBefriendStep);
 ui.itemBackButton?.addEventListener("click",closeCommandWindow);
 ui.purchasePonButton?.addEventListener("click",togglePonPurchasePanel);
 ui.closePonPurchaseButton?.addEventListener("click",()=>ui.ponPurchasePanel?.classList.add("hidden"));
-document.querySelector("#continueButton").addEventListener("click",nextEncounter);
+document.querySelector("#continueButton").addEventListener("click",()=>{
+  if(pendingChest?.eventType&&pendingChest?.victoryId){
+    try{window.DuckieVictoryAcknowledge?.(pendingChest);}
+    catch(error){if(!error?.duckieBattleRewardRetry)throw error;setMessage("Could not save event continuation. Please retry Continue.");return;}
+    pendingChest=null;
+  }
+  nextEncounter();
+});
 ui.leaveEndlessButton?.addEventListener("click",leaveEndlessAfterFloor);
 document.querySelector("#runAgain").addEventListener("click",()=>{
   if(currentRun?.mode==="endless"){ beginEndlessRun(endlessProgress().checkpoint); return; }

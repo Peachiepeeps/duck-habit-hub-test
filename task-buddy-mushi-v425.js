@@ -34,7 +34,7 @@
  function hubSave(){try{return JSON.parse(localStorage.getItem(HUB_KEY)||'{}')}catch(e){return {}}}
  function done(){
   if(localStorage.getItem(DONE_KEY)==='1')return true;
-  const m=hubSave().companions?.mushi;
+  const m=hubSave().companions?.items?.mushi;
   return !!(m&&m.unlocked);
  }
  function el(tag,cl,tx){const n=document.createElement(tag);if(cl)n.className=cl;if(tx!==undefined)n.textContent=tx;return n}

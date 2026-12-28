@@ -1,0 +1,65 @@
+name: Update 1 disposable browser regression
+
+on:
+  push:
+    branches: [dev/update1-parent-progression]
+    paths:
+      - '.github/workflows/update1-disposable-tests.yml'
+      - 'tests/**'
+      - 'duck-quest/**'
+      - '*.js'
+      - '*.html'
+      - 'bao-cafe/**'
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate (source only)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.js
+            /*.html
+            /*.json
+            /*.css
+            /duck-quest/
+            /bao-cafe/
+            /tests/
+            /docs/duckie-days-update-1/
+            !*.zip
+            !*.png
+            !*.webp
+            !*.mp3
+            !*.wav
+      - name: Confirm exact revision
+        id: revision
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --version
+          python3 --version
+      - name: Node companion regressions
+        run: node --test tests/companion-*.test.js
+      - name: Install disposable browser
+        id: browser
+        if: ${{ !cancelled() && steps.revision.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dd-test-venv"
+          "$RUNNER_TEMP/dd-test-venv/bin/python" -m pip install playwright==1.62.0
+          "$RUNNER_TEMP/dd-test-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Run all three browser suites with isolated local profiles
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: |
+          result=0
+          for suite in parent-progression-browser companion-integration-browser companion-combat-conformance-browser; do
+            echo "::group::$suite"
+            "$RUNNER_TEMP/dd-test-venv/bin/python" "tests/$suite.py" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"

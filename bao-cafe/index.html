@@ -679,7 +679,7 @@ CAFE_FAVORITES.Osamu={"bases":["milkTea","blackTea","icedCoffee"],"flavors":["Ca
 function cafeCustomerAvailable(customer){
   const id=CAFE_PARENT_NAMES[customer?.name];
   if(!id)return true;
-  try{return JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}')?.loveInterests?.[id]?.encountered===true;}catch(e){return false;}
+  try{const record=JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}')?.loveInterests?.[id];return record?.encountered===true||record?.firstReunionComplete===true;}catch(e){return false;}
 }
 const CAFE_FAVORITE_BONUS=50;
 let cafeOrderMode='favorites';

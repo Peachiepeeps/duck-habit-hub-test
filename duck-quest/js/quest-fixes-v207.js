@@ -76,11 +76,14 @@
     ui.chestSprite.classList.remove('opening');
     ui.chestSprite.src=v.closed;
     ui.chestSprite.alt=v.label;
+    if(data?.hiddenTreasure)ui.chestCaption.textContent='Hidden Treasure! JACKPOT!';
   };
 
   const previousStartEnemy=startEnemy;
   startEnemy=function(enemyId,options={}){
     const result=previousStartEnemy(enemyId,options);
+    // The forced Amethyst reveal already has its shiny stats/art. Retain only its exact chest identity.
+    if(enemyId==='mimic' && currentEnemy?.shiny && options.forceShiny && options.mimicChestStyle==='amethyst') currentEnemy.mimicChestStyle='amethyst';
     if(enemyId==='mimic' && currentEnemy && !options.forceShiny){
       const v=CHESTS[String(options.mimicChestStyle || currentEnemy.mimicChestStyle || 'regular')] || CHESTS.regular;
       currentEnemy.name=v.mimicName;
@@ -118,6 +121,8 @@
     if(!pendingChest || ui.chestLayer.classList.contains('hidden')) return;
 
     if(pendingChest.opened){
+      try{if(window.DuckieVictoryFinishBoss?.(pendingChest))return;window.DuckieVictoryAcknowledge?.(pendingChest);}
+      catch(error){if(!error?.duckieBattleRewardRetry)throw error;setMessage("Could not save victory continuation. Please reopen Duck Quest or retry Continue.");return;}
       pendingChest=null;
       ui.openChest.disabled=true;
       ui.openChest.textContent='Open';
@@ -175,8 +180,21 @@
       ui.chestSprite.src=v.open;
     }
 
-    const rewards=generateRewards(pendingChest);
-    applyRewards(rewards);
+    let rewards;
+    try{
+      // A selected non-Mimic mystery outcome is already known. Save that
+      // exact choice before selecting any reward, never reroll the reveal.
+      if(pendingChest.hiddenTreasure)window.DuckieVictoryCheckpointEvent?.(pendingChest);
+      window.DuckieVictoryBegin?.(pendingChest);
+      rewards=window.DuckieBattleRewardRetryInput?.()||generateRewards(pendingChest);
+      applyRewards(rewards);
+    }
+    catch(error){
+      if(!error?.duckieBattleRewardRetry)throw error;
+      ui.openChest.disabled=false;actionLocked=false;
+      setMessage("Could not save battle rewards. Please tap Open to retry.");
+      return;
+    }
     if(currentRun){
       if(typeof refillActiveHeroHpV210==='function') refillActiveHeroHpV210();
       else { currentRun.hp=currentRun.maxHp; renderPeepHp(); }
@@ -188,8 +206,23 @@
     pendingChest.opened=true;
     actionLocked=false;
     patchMimicBuddyAssets();
-    persistAll();
+    // The companion transaction already committed all reward-bearing fields.
+    // Do not fail (or overwrite a newer save) on a redundant second write.
+    // Legacy and non-transactional chests retain their original save behavior.
+    if(!window.DuckieBattleRewardCommitted?.(pendingChest))persistAll();
+    else window.DuckieGiftMimicRenderReward?.(rewards);
   }
+
+  window.DuckieVictoryRenderOpened=rewards=>{
+    if(pendingChest.eventType&&window.DuckieVictoryRenderEventOpened){window.DuckieVictoryRenderEventOpened(rewards);return;}
+    ui.chestSprite.src=visual(pendingChest).open;
+    if(typeof refillActiveHeroHpV210==='function')refillActiveHeroHpV210();
+    const parts=rewardParts(rewards);
+    setMessage(parts.length ? `Rewards: ${parts.join(' · ')}` : 'The chest was empty.');
+    ui.openChest.textContent='Continue';ui.openChest.disabled=false;
+    pendingChest.opened=true;actionLocked=false;
+    window.DuckieGiftMimicRenderReward?.(rewards);
+  };
 
   // Replace the global handler directly — no window.* bridge and no stacked wrappers.
   openPendingChest=openPendingChestV207;

@@ -11,11 +11,15 @@ Use the latest explicit owner decisions, then these clarifications and the [Upda
 - Mushi’s introduction belongs in the shared Task Buddy Room. Placement remains in Shiyu’s Home Hub. Para-Para has Speed Boost and Swift Momentum. Renji has Attack Boost and Protective Counterattack.
 - [Combat](docs/duckie-days-update-1/04-Combat.md) includes the final Mimic, Rare and Jackpot rules. Preserve separate original rolls and protected outcomes. [Save checks](docs/duckie-days-update-1/05-Saves-and-tests.md) and [art inventory](docs/duckie-days-update-1/06-Art.md) are references for targeted work.
 
+- **Approved — independent parent playable Quest progression (Option A, December 27, 2026).** Minako and Osamu each become playable after ten independently completed ordinary Duck Quest reunions, including that parent’s first reunion, excluding special companion introductions. Count only successfully saved completions, never unfinished dialogue or refresh. Preserve evidenced ordinary history and earned progress without guessing missing history or replaying rewards. Each first ordinary reunion still immediately opens that parent’s Task Buddy and Bao Café profiles. Use normal NPC Quest skills/progression and original parent art; preserve unrelated NPC counting and existing rewards.
+
 ## Open or provisional
 
 - No approved numerical tap cooldown or debounce recovered. Animation timing is separate. No approved post-gift sentence recovered. Do not invent values or change existing behavior without checking.
-- Provisional owner preference: exclude special parent introductions from the ten-interaction playable counter until clarified. Preserve earned progress and ordinary counting. Flag conflicts before changing code.
 - Stage 1 was archived. Its historical Git SHA and branch were not verified. Do not assume an old checkpoint is the current branch.
 
 ## Test profile
 The owner selected Option C on December 26, 2026. The separate developer profile has editable coins, Task Bucks, main character unlocks and inventory. Never initialize it from production data.
+
+## Individual companion controls
+Approved in the separate TEST developer profile for all six companions. Offer lock, unlock, placement and individual reset for natural introduction testing. These controls never belong in the live game.

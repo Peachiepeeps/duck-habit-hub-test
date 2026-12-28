@@ -337,7 +337,7 @@
     if(Math.random()>=Math.max(0,Math.min(1,Number(power.chance)||.30)))return false;
     currentEnemy.variantSpecialUses=Math.max(0,Number(currentEnemy.variantSpecialUses)||0)+1;
     const dealt=await performEnemyAttack(Number(power.multiplier)||.95,`${currentEnemy.name} used ${power.name}`);
-    if(currentRun?.hp>0 && dealt>0){
+    if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.()) && !window.DuckieMomokoEnemyMove?.emergencyTriggered()){
       skillState.heroNextAttackMultiplier=Math.min(Number(skillState.heroNextAttackMultiplier||1),Number(power.heroAttackMultiplier)||.80);
       const stunned=Math.random()<Number(power.stunChance||.25);
       if(stunned)skillState.heroStunTurns=Math.max(Number(skillState.heroStunTurns||0),1);
@@ -351,14 +351,21 @@
 
   // Normal enemy move names + second move at OC Lv. 25.
   const v313BattleState={heroArmorBreakHits:0,heroArmorBreakMultiplier:1};
-  const previousStartEncounterV313=startEncounter;
-  startEncounter=function(){
+  // Armor break is local to this later wrapper, not in the core skillState.
+  // Mimori's emergency cleanse must clear both stores.
+  function clearHeroArmorBreakV313(){
     v313BattleState.heroArmorBreakHits=0;
     v313BattleState.heroArmorBreakMultiplier=1;
+  }
+  window.DuckieV313ClearHeroArmorBreak=clearHeroArmorBreakV313;
+  const previousStartEncounterV313=startEncounter;
+  startEncounter=function(){
+    clearHeroArmorBreakV313();
     return previousStartEncounterV313.apply(this,arguments);
   };
 
   const previousPerformEnemyAttackV313=performEnemyAttack;
+  window.DuckieV313HasNormalMove=()=>!!(currentEnemy&&NORMAL_MOVES[currentEnemy.id]);
   performEnemyAttack=async function(multiplier=1,label="",lifeDrainHeal=0){
     let effectiveMultiplier=Number(multiplier)||1;
     if(v313BattleState.heroArmorBreakHits>0){
@@ -391,17 +398,18 @@
 
       const crit=move.critChance && Math.random()<Number(move.critChance);
       const moveMultiplier=(Number(move.multiplier)||1)*(crit?(Number(move.critMultiplier)||1.5):1);
-      const dealt=await previousPerformEnemyAttackV313(
-        effectiveMultiplier*moveMultiplier,
-        `${currentEnemy.name} used ${move.name}`,
-        lifeDrainHeal
-      );
+      const attackArgs=[effectiveMultiplier*moveMultiplier,`${currentEnemy.name} used ${move.name}`,lifeDrainHeal];
+      const resolve=window.DuckieMomokoEnemyMove?.resolveDirectAttack;
+      const dealt=resolve
+        ? await resolve.call(this,previousPerformEnemyAttackV313,...attackArgs)
+        : await previousPerformEnemyAttackV313(...attackArgs);
 
-      if(currentRun?.hp>0 && dealt>0){
-        if(crit){
+      if(currentRun?.hp>0 && (dealt>0 || window.DuckieMomokoEnemyMove?.directDamagePrevented?.())){
+        if(crit&&dealt>0){
           setMessage(`${currentEnemy.name}'s ${move.name} landed a CRITICAL hit!`);
           await sleep(260);
         }
+        if(window.DuckieMomokoEnemyMove?.emergencyTriggered())return dealt;
         if(move.effect==="weaken-next" && Math.random()<Number(move.chance||.30)){
           skillState.heroNextAttackMultiplier=Math.min(
             Number(skillState.heroNextAttackMultiplier||1),

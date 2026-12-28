@@ -242,6 +242,11 @@
     }
     if(wrap.childElementCount){ui.chestCaption?.before(wrap);requestAnimationFrame(()=>wrap.classList.add("show"));}
   }
+  window.DuckieGiftMimicRenderReward=rewards=>{
+    if(!rewards?.v264GiftGranted||!pendingChest?.giftReward)return;
+    showGiftRewardVisual(rewards.v264GiftGranted,pendingChest.giftReward);
+    ui.chestCaption.textContent=rewards.v264GiftGranted.notes?.length?rewards.v264GiftGranted.notes.join(" · "):"Card reward collected!";
+  };
   function finishGiftReward(message){
     stopGiftAnimation();ui.openChest?.classList.add("hidden");setMessage(message);
     if(currentRun?.mode==="endless")markEndlessFloorComplete();
@@ -390,7 +395,7 @@
       const giftReward=pendingChest?.giftReward?{...pendingChest.giftReward}:null;
       lastGiftGrantV264=null;
       const result=await oldOpenChestV264();
-      if(giftReward&&lastGiftGrantV264){
+      if(giftReward&&lastGiftGrantV264&&pendingChest?.opened){
         showGiftRewardVisual(lastGiftGrantV264,giftReward);
         ui.chestCaption.textContent=lastGiftGrantV264.notes?.length?lastGiftGrantV264.notes.join(" · "):"Card reward collected!";
       }
