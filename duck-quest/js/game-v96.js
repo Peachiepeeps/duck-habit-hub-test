@@ -4033,6 +4033,12 @@ window.DuckieQuestLoveRewardSync = function(incoming, options){
     for(const [cardId,count] of Object.entries(incomingCards.owned||{})){
       hubSave.tradingCards.owned[cardId]=Math.max(Number(hubSave.tradingCards.owned[cardId]||0),Number(count||0));
     }
+    for(const [cardId,rarity] of Object.entries(incomingCards.crafting?.rarity||{})){
+      const card=window.DuckieTradingCards?.byId?.[cardId];
+      if(rarity!=="super-rare"||!card||card.rarity==="fabled"||!(Number(incomingCards.owned?.[cardId])>0))continue;
+      const cs=window.DuckieTradingCards.cardCraft.ensure(hubSave);
+      cs.crafting.rarity[cardId]="super-rare";
+    }
     const unseenNow=Array.isArray(hubSave.tradingCards.unseen)?hubSave.tradingCards.unseen:[];
     const unseenIncoming=Array.isArray(incomingCards.unseen)?incomingCards.unseen:[];
     hubSave.tradingCards.unseen=[...new Set([...unseenNow,...unseenIncoming])];

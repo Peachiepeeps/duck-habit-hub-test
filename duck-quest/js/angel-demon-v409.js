@@ -196,16 +196,26 @@
     }
    }
    hubSave.angelDemonReunion={firstMet:true,totalEncounters:Math.max(0,Number(hubSave.angelDemonReunion?.totalEncounters)||0)+1};
+   if(scene.srCardId)window.DuckieTradingCards.grantSuperRare(hubSave,scene.srCardId,{source:"reunion"});
    persistAll();
    return first?'Demon Duck + 7 Demon-themed outfit pieces for Angel! Demon can now join the Task Buddy Room ♡':'Demon Duck + Demon Trading Card ♡';
  }
  function finish(){
    if(!scene||scene.finished)return;
+   if(scene.srCardId===undefined)scene.srCardId=window.DuckieTradingCards?.rollReunionSuperRare(["u-oc-angel","r-demon-sibling"])||null;
+   const keys=["unlockedDucks","duckCollectionCounts","characterUnlockedItems","tradingCards","angelDemonReunion"];
+   const before=keys.map(key=>[key,Object.hasOwn(hubSave,key),hubSave[key]===undefined?undefined:JSON.parse(JSON.stringify(hubSave[key]))]);
+   let text;
+   try{text=reward();}
+   catch(error){
+    for(const [key,had,value] of before){if(had)hubSave[key]=value;else delete hubSave[key];}
+    setMessage("Could not save your rewards. Please try Receive Gift again.");
+    return;
+   }
    scene.finished=true;
    clearInterval(scene.timer);
    if(scene.expressionTimer){clearTimeout(scene.expressionTimer);scene.expressionTimer=null;}
    if(scene.resize)window.removeEventListener('resize',scene.resize);
-   const text=reward();
    const holder=ui.eventChoiceActions;
    if(holder){holder.innerHTML='';const button=document.createElement('button');button.type='button';button.className='pixel-button primary angel-demon-next';button.textContent='Continue Exploring ♡';button.addEventListener('click',()=>{
     if(!scene)return;
@@ -213,7 +223,7 @@
     hideEventChoices();
     nextEncounter();
    },{once:true});holder.appendChild(button);}
-   setMessage('Sibling Reunion Reward! '+text);
+   setMessage('Sibling Reunion Reward! '+text+(scene.srCardId?' · '+window.DuckieTradingCards.byId[scene.srCardId].name+' Super Rare Trading Card ✨':''));
  }
  // 5% of eligible STAGE ENCOUNTER roll slots, on ALL SIX areas, only with Angel in the active party.
  const previousBuild=buildEncounterFromPool;
