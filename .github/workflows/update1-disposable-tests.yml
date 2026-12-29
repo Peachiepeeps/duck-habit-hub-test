@@ -57,7 +57,7 @@ jobs:
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: |
           result=0
-          for suite in parent-progression-browser companion-integration-browser companion-combat-conformance-browser new-content-gifts-browser new-content-super-rare-browser; do
+          for suite in parent-progression-browser companion-integration-browser companion-combat-conformance-browser new-content-gifts-browser new-content-super-rare-browser new-content-companions-browser; do
             echo "::group::$suite"
             "$RUNNER_TEMP/dd-test-venv/bin/python" "tests/$suite.py" || result=1
             echo "::endgroup::"
