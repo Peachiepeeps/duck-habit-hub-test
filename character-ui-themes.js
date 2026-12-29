@@ -88,12 +88,34 @@
   document.head.appendChild(style);
   // Separate mini-game documents use the same saved selection without writing a save.
   // Apply only to UI chrome, never to sprite artwork, gameplay tiles or drink controls.
+  // The actual Bao stations are same-origin srcdoc documents. Reapply on each
+  // station navigation; don't touch result mirrors, drink ingredients or swatches.
+  function applyStationTheme(theme){
+    const frame=document.getElementById("stationFrame");
+    if(!frame)return;
+    const install=()=>{
+      try{
+        const doc=frame.contentDocument;if(!doc?.head)return;
+        doc.getElementById("dd-station-theme")?.remove();
+        if(!theme||theme.id==="classic-cream")return;
+        const p=theme.palette,st=doc.createElement("style");st.id="dd-station-theme";
+        st.textContent=`
+          :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,#continueBtn,#newOrder){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
+          :is(.modal,.modalCard,.menuCard,.menuPanel,.popup,.dialogCard){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+        `;
+        doc.head.appendChild(st);
+      }catch(_){}
+    };
+    if(frame._ddThemeLoad)frame.removeEventListener("load",frame._ddThemeLoad);
+    frame._ddThemeLoad=install;frame.addEventListener("load",install);install();
+  }
   const apply=()=>{
     let id;
     try{id=JSON.parse(localStorage.getItem("dd-test:duckHabitHubSave_v1")||"{}").duckQuest?.uiTheme}catch(_){}
     const theme=(document.body?.classList.contains("dd-themed-module")?moduleThemes:themes).find(t=>t.id===id);
     if(theme && id!=="classic-cream")document.documentElement.dataset.ddCharacterTheme=id;
     else delete document.documentElement.dataset.ddCharacterTheme;
+    if(document.body?.classList.contains("dd-themed-module"))applyStationTheme(theme);
     if(theme && id!=="classic-cream" && document.body?.classList.contains("dd-themed-module")){
       document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=theme.themeColor);
     }
@@ -108,6 +130,9 @@ html[data-dd-character-theme] body.dd-themed-module{background-color:var(--dd-th
 html[data-dd-character-theme] body.dd-themed-module:not(.dd-art-background){background-image:linear-gradient(var(--dd-theme-bg),var(--dd-theme-bg2))!important}
 html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.room-card,.modal,.duckdoku-card,.table-panel,.sort-topbar,.top-bar,.result-card,.settings-card,.dialog-card,.modal-card,.coin-pill,.stat-pill,.top-stat,.hud-pill,.rule-card,.bearChoice,.panel,.card,.pill,.round-button,.pill-button,.mode-button,.room-close,.close,.primary-button,.secondary-button,.buy-life,.back-button,.menu-button){background-color:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.bearChoice.selected,.mode-button.active,.primary-button,.buy-life,.pill-button,.round-button,.room-close,.close,.screenCard>button,.pickCard>button){background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;box-shadow:none}
+html[data-dd-character-theme] .dd-themed-module :is(.pickActions button,.previewActions button,.resultActions button,.controls button,.hub-return-btn,.helper-button,.level-pager-button,.modal-close,.primary-action,.soft-action,.duration-choice,.start-choice,.toast-button,.menu-tile,.menu-pixel,.small-action,.compact-gift-tab,.shop-switch,.task-actions button,.rowbuttons button,.actions button){background:var(--dd-theme-button)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important;text-shadow:none!important}
+html[data-dd-character-theme] .dd-themed-module :is(.resultsWindow,.stat-card,.shop-item,.task-row,.coin-window,.game-info,.stat,#rotateNotice,#winToast,#coinBox,.empty-state,.result-stats){background-color:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important}
+html[data-dd-character-theme] .dd-themed-module :is(.duration-choice.selected,.start-choice.selected,.compact-gift-tab.active,.shop-switch.active){background:var(--dd-theme-selected)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.pickIntro,.miniHint,.panel-subtitle,.title-wrap p,.mini-title small){color:var(--dd-theme-muted)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.topbar,.top-bar,.sort-topbar,.room-head,.modal-top,.title-wrap,.mini-title){color:var(--dd-theme-ink)!important}
 `;
