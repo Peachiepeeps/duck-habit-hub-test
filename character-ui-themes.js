@@ -1,0 +1,166 @@
+/* Character themes: one palette and unlock catalog shared across Duckie Days. */
+(function(){
+  "use strict";
+  const rows=[
+    ["shiyu","Shiyu Lavender Ribbon","#fff7eb","#f5d9ff","#ffe5e9","#473325","#d4bfb2"],
+    ["angel","Angel Amethyst Night","#454545","#e9d9fa","#8249bf","#212121","#f5f0fa"],
+    ["momoko","Momoko Peach Blossom","#faefde","#ffc2d0","#f2c888","#423326","#ede39f"],
+    ["lukio","Lukio Moonlit Garden","#5d618f","#e7a7bf","#bababa","#34465e","#a8c7a6"],
+    ["shinobu","Shinobu Woodland Hearth","#faecdc","#db6366","#a9bf8d","#36230e","#c7a997"],
+    ["cheryln","Cheryln Honeybee","#fffae5","#e8d1ba","#fff485","#38332c","#666462"],
+    ["hibiki","Hibiki Autumn Flame","#fff3f0","#ffd287","#ffbcab","#9e1f00","#e0c3ad"],
+    ["devlin","Devlin Coastal Linen","#fcf5f6","#a9b5c2","#8e9499","#3d4145","#d9b9a0"],
+    ["yuzuru","Yuzuru Icy Orchid","#fafeff","#ceeaf5","#e6c5fa","#170a57","#ffbdf5"],
+    ["westley","Westley Vanilla Sunshine","#474747","#fcf438","#fffbad","#40403c","#fffff2"],
+    ["circe","Circe Enchanted Lagoon","#47454d","#b8f2e6","#ffcce6","#3e0e61","#b383d6"],
+    ["quin","Quin Meadow Picnic","#f2e0d5","#c5e6ba","#c6e3f5","#4d2c1d","#ffc9de"],
+    ["kiri","Kiri Violet Truffle","#3e3842","#c270db","#ffade6","#710791","#9e6e62"],
+    ["midori","Midori Mint Soda","#4e5251","#a2e3b0","#7ac28a","#263f3d","#f28d8d"],
+    ["luka","Luka Teal Nebula","#4b5254","#7fc8f5","#578cad","#093047","#77828d"],
+    ["cybil","Cybil Apricot Sky","#f7fafc","#4c6170","#b9d9ee","#2a2f33","#f5c39d"],
+    ["nico","Nico Cherry Cocoa","#471d27","#a11230","#474247","#171417","#755449"],
+    ["nene","Nene Raspberry Cream","#fcf2f6","#ffe0ec","#ffa6c8","#4c021f","#f55d97"],
+    ["moriko","Moriko Strawberry Grove","#f7eadf","#d87579","#bd4d52","#3b0a01","#94c27e"],
+    ["jenson","Jenson Starlight","#fcfbf7","#9c9c9c","#a8b3c4","#0e1429","#f7f3da"],
+    ["shin","Shin Olive Lagoon","#fcfff0","#abede3","#a7b57b","#1a2e2b","#e3a19e"],
+    ["bubble","Bubble Candy Pop","#fffafc","#ffbad8","#c3edfa","#473644","#f7b0c1"],
+    ["lain","Lain Lime Circuit","#423c32","#9ffc7e","#5fab43","#29342a","#496136"],
+    ["tamao","Tamao Plum Mochi","#fbf5ff","#b96cf0","#bd518b","#170c06","#755948"],
+    ["ranger","Ranger Golden Trail","#1f1f1f","#ffde70","#ff9e4a","#0a0907","#f0ede4"],
+    ["lovell","Lovell Periwinkle Linen","#faffff","#bdbfbf","#dbcaef","#32303d","#e3dacc"],
+    ["collin","Collin Tidal Sunset","#edf7fa","#b0b0b0","#facc9d","#0e1b36","#6985c2"],
+    ["beau","Beau Gilded Forest","#292929","#4d945f","#8a6853","#331a09","#e8cc76"],
+    ["ein","Ein Honey Rose","#fffbed","#e3dab1","#bda08e","#362b20","#edb8ca"],
+    ["ideno","Ideno Crimson Midnight","#38383b","#cc6758","#7c87c2","#131424","#f5f5fc"],
+    ["hinaru","Hinaru Marigold","#faf3e8","#fcbe72","#dbc4af","#452701","#f0dd89"],
+    ["yukine","Yukine Winter Pine","#292938","#9ddff5","#a1f0b0","#0a0a3d","#f2f2f7"],
+    ["demon","Demon Amber Sky","#f7feff","#b1ebfa","#647fe3","#453700","#ffea94"],
+    ["minako","Minako Sunrise Petals","#fff9e0","#ffec9e","#ffcd99","#302511","#ffc7d1"],
+    ["osamu","Osamu Maple Tea","#fff5df","#d47c39","#9c7959","#592a06","#ebce44"]
+  ];
+  const main=new Set(["shiyu","angel","momoko"]);
+  const mix=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+  const luminance=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+  const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+  const makeTheme=([character,name,paper,primary,secondary,border,extra],legacy=false)=>{
+    let ink=mix(border,"#17151b",.67), muted=mix(border,"#17151b",.48);
+    let bg=mix(primary,paper,.28), bg2=mix(secondary,paper,.4), soft=mix(primary,paper,.78), selected=mix(secondary,paper,.35), button=mix(primary,paper,.22);
+    // Keep the five approved swatches exact. Shared text is used across the
+    // Hub, Quest and standalone menus; derive accessible surfaces when needed.
+    if(!legacy){
+      const light=contrast("#ffffff",paper)>contrast("#000000",paper);
+      const target=light?"#ffffff":"#000000";
+      // Allow headroom for the Hub's translucent stripe overlay.
+      const threshold=Math.min(5.2,contrast(target,paper));
+      const readable=fg=>{for(let i=0;i<101;i++){const c=mix(fg,target,i/100);if(contrast(c,paper)>=threshold)return c;}return target;};
+      ink=readable(light?mix(border,target,.9):ink);
+      muted=readable(light?mix(border,target,.8):muted);
+      const surface=c=>{for(let i=0;i<101;i++){const v=mix(c,paper,i/100);if(Math.min(contrast(ink,v),contrast(muted,v))>=threshold)return v;}return paper;};
+      [bg,bg2,soft,selected,button]=[bg,bg2,soft,selected,button].map(surface);
+    }
+    const inventory=extra||soft;
+    const accentInk=c=>contrast(ink,c)>=4.5?ink:contrast("#ffffff",c)>=contrast("#000000",c)?"#ffffff":"#000000";
+    const inventoryInk=accentInk(inventory);
+    const palette={paper,primary,secondary,border,ink,muted,bg,bg2,soft,selected,button,inventory,inventoryInk,primaryInk:accentInk(primary),secondaryInk:accentInk(secondary)};
+    return Object.freeze({id:legacy?character:"character-"+character,name,description:"A palette inspired by "+name.split(" ")[0]+".",swatches:[paper,primary,secondary,border,...(extra?[extra]:[])],themeColor:bg,requirement:main.has(character)?{stage:"meadow",level:10,character}:{npc:character,encounters:10},palette});
+  };
+  const themes=rows.map(r=>makeTheme(r));
+  window.DuckieCharacterThemes=Object.freeze(themes);
+  // Existing palettes retain their original Hub/Quest styling. For the standalone
+  // modules, use readable equivalents of the same colors, rather than reverting to pink.
+  const legacyRows=[
+    ["classic-cream","Classic Cream","#fff7e5","#f4a7c1","#f6c6d6","#8c625d"],
+    ["peep-picnic","Peep Picnic","#fff9f4","#e991b2","#9ed8cb","#805e68"],
+    ["miko-moonlight","Miko Moonlight","#f8f3e3","#86b8af","#d6bd72","#20292a"],
+    ["io-sweetheart","Io Sweetheart","#fff7fb","#e9619b","#f4b5c9","#84556c"],
+    ["miho-tea-room","Miho Silent Space","#f7eef0","#b98592","#d7c0c7","#20191e"],
+    ["annika-crimson","Annika Crimson","#fff7f4","#d98494","#f4d6dc","#843e4b"],
+    ["meadow-bloom","Meadow Bloom","#f8f5d9","#a7c99e","#e6a9be","#536f4e"],
+    ["ocean-breeze","Ocean Breeze","#f3fbff","#83bfd9","#e8a9af","#4a7284"],
+    ["candy-pop","Candy Pop","#fff7fc","#ed8fbc","#c9a9ec","#865b8a"],
+    ["cloud-dream","Cloud Dream","#f7fbff","#a9c9ee","#c6b4e8","#627594"],
+    ["matcha-cream","Matcha Cream","#fbf7e8","#88aa78","#c9dbae","#465044"],
+    ["seafoam-pearl","Seafoam Pearl","#f8fffc","#61b5ad","#eadbb1","#385653"],
+    ["strawberry-milk","Strawberry Milk","#fff8f4","#df788d","#f3c2ca","#99465c"],
+    ["lavender-starlight","Lavender Starlight","#fbf9ff","#a38bd3","#ead7a9","#504862"],
+    ["rose-arcade","Rose Arcade","#fff6fa","#d95f91","#eaa2bd","#7d5266"],
+    ["mint-circuit","Mint Circuit","#f5fffb","#4faaa0","#a8ded2","#344e4a"],
+    ["midnight-pixel","Midnight Pixel","#f2f2ff","#a7abe3","#bfc4ec","#262b52"],
+    ["peach-sunset","Peach Sunset","#fff8f3","#df826f","#efb6ad","#9a6259"],
+    ["rose-gold-royale","Rose-Gold Royale","#fff8f2","#b96e77","#e2b7aa","#7e5355"]
+  ];
+  const moduleThemes=[...themes,...legacyRows.map(r=>makeTheme(r,true))];
+  const hubFallback=new Set(["matcha-cream","seafoam-pearl","strawberry-milk","lavender-starlight"]);
+  window.DuckieHubThemeFallback=moduleThemes.filter(t=>hubFallback.has(t.id));
+  function variables(p){
+    return {
+      "--ink":p.ink,"--paper":p.paper,"--pink":p.primary,"--pink-dark":p.muted,"--shadow":"0 6px 0 "+mix(p.border,p.paper,.65),
+      "--hub-bg-a":p.bg,"--hub-bg-b":p.bg2,"--hub-stage":p.paper,"--hub-panel":p.paper,"--hub-panel-soft":p.soft,"--hub-panel-accent":p.selected,"--hub-border":p.border,"--hub-border-strong":p.border,"--hub-button":p.button,"--hub-button-secondary":p.soft,"--hub-button-text":p.ink,"--hub-button-secondary-text":p.ink,"--hub-muted":p.muted,"--hub-chip":p.selected,
+      "--cream":p.paper,"--deep-pink":p.muted,"--brown":p.ink,"--brown-2":p.muted,"--panel":p.paper,"--border":p.border,"--quest-bg-a":p.bg,"--quest-bg-b":p.bg2,"--quest-surface":p.paper,"--quest-surface-2":p.soft,"--quest-soft":p.soft,"--quest-button":p.button,"--quest-selected":p.selected,"--quest-accent":p.primary,"--quest-accent-2":p.secondary,"--quest-muted":p.muted,"--quest-title-shadow":p.paper,
+      "--dd-theme-primary-ink":p.primaryInk,"--dd-theme-secondary-ink":p.secondaryInk,"--dd-theme-inventory":p.inventory,"--dd-theme-inventory-ink":p.inventoryInk,"--dd-theme-paper":p.paper,"--dd-theme-ink":p.ink,"--dd-theme-muted":p.muted,"--dd-theme-border":p.border,"--dd-theme-bg":p.bg,"--dd-theme-bg2":p.bg2,"--dd-theme-soft":p.soft,"--dd-theme-button":p.button,"--dd-theme-selected":p.selected
+    };
+  }
+  const style=document.createElement("style");
+  style.id="dd-character-theme-style";
+  style.textContent=moduleThemes.map(t=>`html[data-dd-character-theme="${t.id}"]${themes.includes(t)?`,body[data-quest-theme="${t.id}"]`:hubFallback.has(t.id)?`,body.dd-themed-hub[data-quest-theme="${t.id}"]`:""}{${Object.entries(variables(t.palette)).map(([k,v])=>k+":"+v).join(";")}}`).join("\n");
+  document.head.appendChild(style);
+  // Separate mini-game documents use the same saved selection without writing a save.
+  // Apply only to UI chrome, never to sprite artwork, gameplay tiles or drink controls.
+  // The actual Bao stations are same-origin srcdoc documents. Reapply on each
+  // station navigation; don't touch result mirrors, drink ingredients or swatches.
+  function applyStationTheme(theme){
+    const frame=document.getElementById("stationFrame");
+    if(!frame)return;
+    const install=()=>{
+      try{
+        const doc=frame.contentDocument;if(!doc?.head)return;
+        doc.getElementById("dd-station-theme")?.remove();
+        if(!theme||theme.id==="classic-cream")return;
+        const p=theme.palette,st=doc.createElement("style");st.id="dd-station-theme";
+        st.textContent=`
+          :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,#continueBtn,#newOrder){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
+          :is(.modal,.modalCard,.menuCard,.menuPanel,.popup,.dialogCard){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+        `;
+        doc.head.appendChild(st);
+      }catch(_){}
+    };
+    if(frame._ddThemeLoad)frame.removeEventListener("load",frame._ddThemeLoad);
+    frame._ddThemeLoad=install;frame.addEventListener("load",install);install();
+  }
+  const apply=()=>{
+    let id;
+    try{id=JSON.parse(localStorage.getItem("dd-test:duckHabitHubSave_v1")||"{}").duckQuest?.uiTheme}catch(_){}
+    const theme=(document.body?.classList.contains("dd-themed-module")?moduleThemes:themes).find(t=>t.id===id);
+    if(theme && id!=="classic-cream")document.documentElement.dataset.ddCharacterTheme=id;
+    else delete document.documentElement.dataset.ddCharacterTheme;
+    if(document.body?.classList.contains("dd-themed-module"))applyStationTheme(theme);
+    if(theme && id!=="classic-cream" && document.body?.classList.contains("dd-themed-module")){
+      document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=theme.themeColor);
+    }
+  };
+  window.addEventListener("storage",apply);
+  window.addEventListener("pageshow",apply);
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply);else apply();
+  // Module chrome. Explicit UI selectors avoid recoloring semantic game controls or art.
+  const chrome=document.createElement("style");
+  chrome.textContent=`
+body[data-quest-theme^="character-"] :is(.pixel-button.primary,.area-option.selected,.buddy-filter.selected){color:var(--dd-theme-primary-ink)!important}
+body[data-quest-theme^="character-"] :is(.level-badge,.buddy-count-pill){color:var(--dd-theme-secondary-ink)!important}
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"],
+body.dd-themed-hub[data-quest-theme^="character-"] #inventoryPanel .inventory-tab.active{
+  background:var(--dd-theme-inventory)!important;color:var(--dd-theme-inventory-ink)!important;border-color:var(--hub-border)!important;
+}
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"] span{color:inherit!important}
+
+html[data-dd-character-theme] body.dd-themed-module{background-color:var(--dd-theme-bg)!important;color:var(--dd-theme-ink)!important;--ink:var(--dd-theme-ink);--panel:var(--dd-theme-paper);--bg:var(--dd-theme-bg);--line:var(--dd-theme-border);--plum:var(--dd-theme-border);--pale:var(--dd-theme-soft)}
+html[data-dd-character-theme] body.dd-themed-module:not(.dd-art-background){background-image:linear-gradient(var(--dd-theme-bg),var(--dd-theme-bg2))!important}
+html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.room-card,.modal,.duckdoku-card,.table-panel,.sort-topbar,.top-bar,.result-card,.settings-card,.dialog-card,.modal-card,.coin-pill,.stat-pill,.top-stat,.hud-pill,.rule-card,.bearChoice,.panel,.card,.pill,.round-button,.pill-button,.mode-button,.room-close,.close,.primary-button,.secondary-button,.buy-life,.back-button,.menu-button){background-color:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important}
+html[data-dd-character-theme] .dd-themed-module :is(.bearChoice.selected,.mode-button.active,.primary-button,.buy-life,.pill-button,.round-button,.room-close,.close,.screenCard>button,.pickCard>button){background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;box-shadow:none}
+html[data-dd-character-theme] .dd-themed-module :is(.pickActions button,.previewActions button,.resultActions button,.controls button,.hub-return-btn,.helper-button,.level-pager-button,.modal-close,.primary-action,.soft-action,.duration-choice,.start-choice,.toast-button,.menu-tile,.menu-pixel,.small-action,.compact-gift-tab,.shop-switch,.task-actions button,.rowbuttons button,.actions button){background:var(--dd-theme-button)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important;text-shadow:none!important}
+html[data-dd-character-theme] .dd-themed-module :is(.resultsWindow,.stat-card,.shop-item,.task-row,.coin-window,.game-info,.stat,#rotateNotice,#winToast,#coinBox,.empty-state,.result-stats){background-color:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important}
+html[data-dd-character-theme] .dd-themed-module :is(.duration-choice.selected,.start-choice.selected,.compact-gift-tab.active,.shop-switch.active){background:var(--dd-theme-selected)!important}
+html[data-dd-character-theme] .dd-themed-module :is(.pickIntro,.miniHint,.panel-subtitle,.title-wrap p,.mini-title small){color:var(--dd-theme-muted)!important}
+html[data-dd-character-theme] .dd-themed-module :is(.topbar,.top-bar,.sort-topbar,.room-head,.modal-top,.title-wrap,.mini-title){color:var(--dd-theme-ink)!important}
+`;
+  document.head.appendChild(chrome);
+})();

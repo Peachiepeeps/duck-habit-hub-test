@@ -4721,6 +4721,7 @@ let save = loadSave();
 ensureDuckipediaRoseGoldShimmerCharm({ notify: false });
 
 const DUCK_QUEST_UI_THEME_META = Object.freeze({
+  ...Object.fromEntries([...window.DuckieCharacterThemes,...window.DuckieHubThemeFallback].map(t=>[t.id,{themeColor:t.themeColor}])),
   "classic-cream": { themeColor: "#f6c6d6" },
   "peep-picnic": { themeColor: "#f4c6d6" },
   "miko-moonlight": { themeColor: "#ded5bd" },
@@ -4745,6 +4746,7 @@ function currentQuestUiThemeIdFromSave(source = save) {
 }
 
 function applyQuestThemeToHub(source = save) {
+  document.body.classList.add("dd-themed-hub");
   const themeId = currentQuestUiThemeIdFromSave(source);
   const meta = DUCK_QUEST_UI_THEME_META[themeId] || DUCK_QUEST_UI_THEME_META["classic-cream"];
   document.body.dataset.questTheme = themeId;

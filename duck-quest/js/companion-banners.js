@@ -15,7 +15,7 @@
     mimori:{bg:"#EDD5F2",border:"#B979B5",text:"#863B80",img:"assets/companions/Mimori.png",crop:[0,0.9]},
     peepers:{bg:"#FFFAEC",border:"#DFC5A0",text:"#9C7746",img:"assets/companions/Peeper.png",crop:"full"},
     mushi:{bg:"#FFD1C2",border:"#E6947F",text:"#A44935",img:"assets/companions/Mushi.png",crop:[0,0.84]},
-    fuwafuwa:{bg:"#FCE0ED",border:"#D989AA",text:"#9F4E70",img:"../assets/companions/Fuwa-Fuwa.png",crop:[0,0.62,true]}
+    fuwafuwa:{bg:"#FCE0ED",border:"#D989AA",text:"#9F4E70",img:"../assets/companions/Fuwa-Fuwa.png",crop:[0,0.62,true,0.08]}
   };
   const ORDER=["parapara","renji","nemunemu","mimori"];
   const NAMES={parapara:"Para-Para",renji:"Renji",nemunemu:"Nemu-Nemu",mimori:"Mimori",mushi:"Mushi",peepers:"Peepers",fuwafuwa:"Fuwa-Fuwa"};
@@ -64,7 +64,7 @@
             if(right<left){left=x0;right=x1;}
           }
           const cw=right-left+1,s=Math.max(cw,ch);o.width=s;o.height=s;
-          o.getContext("2d").drawImage(im,left,cy0,cw,ch,Math.round((s-cw)/2),s-ch,cw,ch);
+          o.getContext("2d").drawImage(im,left,cy0,cw,ch,Math.round((s-cw)/2),Math.max(0,s-ch-Math.round(s*(part[3]||0))),cw,ch);
         }else{
           o.width=bw;o.height=bh;o.getContext("2d").drawImage(im,x0,y0,bw,bh,0,0,bw,bh);
         }

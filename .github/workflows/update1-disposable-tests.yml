@@ -10,6 +10,11 @@ on:
       - '*.js'
       - '*.html'
       - 'bao-cafe/**'
+      - 'bakery/**'
+      - 'duckdoku/**'
+      - 'memory-game/**'
+      - 'sort-game/**'
+      - 'crane-game/**'
 
 permissions:
   contents: read
@@ -31,6 +36,12 @@ jobs:
             /*.css
             /duck-quest/
             /bao-cafe/
+            /bakery/
+            /duckdoku/
+            /memory-game/
+            /sort-game/
+            /crane-game/
+            /manifest.webmanifest
             /tests/
             /docs/duckie-days-update-1/
             !*.zip
@@ -42,6 +53,9 @@ jobs:
         id: revision
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for page in bakery/index.html bao-cafe/index.html duckdoku/index.html memory-game/index.html sort-game/index.html crane-game/play-v24-40.html task-buddy-beta.html; do
+            test -f "$page" || { echo "Missing required browser source: $page"; exit 1; }
+          done
           node --version
           python3 --version
       - name: Node companion regressions
