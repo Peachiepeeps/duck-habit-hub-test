@@ -15,7 +15,7 @@
     mimori:{bg:"#EDD5F2",border:"#B979B5",text:"#863B80",img:"assets/companions/Mimori.png",crop:[0,0.9]},
     peepers:{bg:"#FFFAEC",border:"#DFC5A0",text:"#9C7746",img:"assets/companions/Peeper.png",crop:"full"},
     mushi:{bg:"#FFD1C2",border:"#E6947F",text:"#A44935",img:"assets/companions/Mushi.png",crop:[0,0.84]},
-    fuwafuwa:{bg:"#FCE0ED",border:"#D989AA",text:"#9F4E70",img:"../assets/companions/Fuwa-Fuwa.png",crop:"full"}
+    fuwafuwa:{bg:"#FCE0ED",border:"#D989AA",text:"#9F4E70",img:"../assets/companions/Fuwa-Fuwa.png",crop:[0,0.62,true]}
   };
   const ORDER=["parapara","renji","nemunemu","mimori"];
   const NAMES={parapara:"Para-Para",renji:"Renji",nemunemu:"Nemu-Nemu",mimori:"Mimori",mushi:"Mushi",peepers:"Peepers",fuwafuwa:"Fuwa-Fuwa"};
@@ -55,8 +55,16 @@
         const o=document.createElement("canvas");
         if(Array.isArray(part)){
           const cy0=y0+Math.round(part[0]*bh),cy1=y0+Math.round(part[1]*bh),ch=Math.max(1,cy1-cy0);
-          const s=Math.max(bw,ch);o.width=s;o.height=s;
-          o.getContext("2d").drawImage(im,x0,cy0,bw,ch,Math.round((s-bw)/2),s-ch,bw,ch);
+          // The optional third flag trims horizontal whitespace within this
+          // band (Fuwa's lower tail otherwise leaves the face off-centre).
+          let left=x0,right=x1;
+          if(part[2]){
+            left=w;right=-1;
+            for(let y=cy0;y<cy1;y++)for(let xx=x0;xx<=x1;xx++)if(d[(y*w+xx)*4+3]>16){left=Math.min(left,xx);right=Math.max(right,xx);}
+            if(right<left){left=x0;right=x1;}
+          }
+          const cw=right-left+1,s=Math.max(cw,ch);o.width=s;o.height=s;
+          o.getContext("2d").drawImage(im,left,cy0,cw,ch,Math.round((s-cw)/2),s-ch,cw,ch);
         }else{
           o.width=bw;o.height=bh;o.getContext("2d").drawImage(im,x0,y0,bw,bh,0,0,bw,bh);
         }

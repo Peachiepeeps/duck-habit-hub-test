@@ -7879,3 +7879,12 @@ body[data-quest-theme="midnight-pixel"] .secondary-button,body[data-quest-theme=
 #developerProfile :is(input[type=number],select,button) { display:block; width:100%; min-height:42px; font-size:16px; padding:7px; margin:5px 0 10px; border:1px solid #edbccd; border-radius:12px; background:white; color:inherit; box-sizing:border-box; }
 #developerProfile input[type=checkbox] { accent-color:#ae4778; margin-right:6px; }
 #developerProfile button { background:#ffd7e6; font-weight:bold; }
+
+/* Main Home Hub six-level shelf: transparent, accessible hit targets follow
+   the same native 9:16 geometry as its displayed ducks. Other views and the
+   Peepers hunt retain their existing independent controls. */
+#mainShelfTargets{position:absolute;inset:0;z-index:26;pointer-events:none}
+#mainShelfTargets button{position:absolute;left:0;width:20%;height:12%;transform:translateY(-50%);border:0;background:transparent;padding:0;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+#mainShelfTargets button:focus-visible{outline:2px dashed #b57c96;outline-offset:-3px;border-radius:8px}
+.stage:is(.room-wing-view,.task-shelf-view,.closet-open,.cmp-hunting) #mainShelfTargets{display:none!important}
+@media(max-width:600px){#mainShelfTargets{bottom:auto;height:177.7778vw}}

@@ -95,7 +95,7 @@
   style.textContent = `
   .stage[data-character-id]:not(.closet-open):not(.room-wing-view):not(.task-shelf-view) #peepWrap{translate:0 var(--cmp-oc-floor-shift,0px)}
   #companionLayer{position:absolute;inset:0;z-index:25;pointer-events:none}
-  .cmp-sprite{position:absolute;inset:0;pointer-events:none}
+  .cmp-sprite{position:absolute;inset:0 0 auto;width:100%;height:auto;aspect-ratio:9/16;pointer-events:none}
   .cmp-sprite img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
   .cmp-sprite button{position:absolute;pointer-events:auto;background:transparent;border:0;padding:0;cursor:pointer;min-width:44px;min-height:44px;transform:translate(var(--tx,0),var(--ty,0))}
   #companionPaw{position:absolute;z-index:91;left:86%;top:69%;width:9.5%;aspect-ratio:1;border-radius:50%;border:2px solid #E8B8CB;background:#FFF1F6;font-size:clamp(14px,4.5vw,22px);cursor:pointer;display:none;padding:0}
@@ -286,11 +286,17 @@
       wrap.style.setProperty("--cmp-oc-floor-shift", shift+"px");
   }
 
+  // Original companion sheets are 1080×1920. Keep their native proportions
+  // at the existing width-based scale, even when the phone stage is taller.
+  function placeCanvas(wrap, box, x, y) {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const canvasH = w * 1920 / 1080;
+    wrap.style.transform = `translate(${w * (x - (box.x0 + box.x1) / 2)}px,${h * y - canvasH * box.y1}px)`;
+  }
   function placeSprite(id, wrap) {
     const box = wrap._box, [sx, off] = INFO[id].slot;
     const base = lockLineFraction() ?? feetFraction();
-    const dx = sx - (box.x0 + box.x1) / 2, dy = base + off - box.y1;
-    wrap.style.transform = `translate(${dx * 100}%,${dy * 100}%)`;
+    placeCanvas(wrap, box, sx, base + off);
   }
 
   async function mountSprite(id) {
@@ -437,7 +443,7 @@
     if (hunt && (hunt.n !== n || hunt.parent !== spot.parent)) huntClear();
     if (!hunt) {
       const box = await loadBox("peepers");
-      if (hunt || !huntOn()) return;
+      if (hunt || !huntOn() || currentRoomView !== spot.view) return;
       const art = el("div", "cmp-sprite"); art.style.zIndex = spot.z;
       const img = el("img"); img.alt = ""; img.src = ART + INFO.peepers.normal;
       art.appendChild(img);
@@ -468,9 +474,8 @@
       stage.appendChild(hit);
       hunt = { art, hit, box, n, parent: spot.parent };
     }
-    const dx = spot.x - (hunt.box.x0 + hunt.box.x1) / 2, dy = spot.y - hunt.box.y1;
-    const t = `translate(${dx * 100}%,${dy * 100}%)`;
-    hunt.art.style.transform = t; hunt.hit.style.transform = t;
+    placeCanvas(hunt.art, hunt.box, spot.x, spot.y);
+    placeCanvas(hunt.hit, hunt.box, spot.x, spot.y);
     stage.classList.add("cmp-hunting");
   }
   // The first two hunt sightings retain their original layout.
