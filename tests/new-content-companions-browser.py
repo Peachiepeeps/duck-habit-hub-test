@@ -406,19 +406,38 @@ with sync_playwright() as p:
  assert boundary=={'locked':True,'unlocked':True,'old':True,'ids':35,'total':54},boundary
  q.evaluate("()=>{syncQuestThemeIntoHubSave();persistAll();openUiThemePicker()}")
  assert q.locator('[data-theme-id^=character-]').count()==35
+ palette_data=q.evaluate("()=>Object.fromEntries(DuckieCharacterThemes.map(t=>[t.id,t.swatches]))")
+ assert len(palette_data)==35 and all(len(v)==5 and len(set(v))==5 for v in palette_data.values()),palette_data
+ expected_palettes={'character-shiyu': ['#fff7eb', '#f5d9ff', '#ffe5e9', '#473325', '#d4bfb2'], 'character-angel': ['#454545', '#e9d9fa', '#8249bf', '#212121', '#f5f0fa'], 'character-momoko': ['#faefde', '#ffc2d0', '#f2c888', '#423326', '#ede39f'], 'character-lukio': ['#5d618f', '#e7a7bf', '#bababa', '#34465e', '#a8c7a6'], 'character-shinobu': ['#faecdc', '#db6366', '#a9bf8d', '#36230e', '#c7a997'], 'character-cheryln': ['#fffae5', '#e8d1ba', '#fff485', '#38332c', '#666462'], 'character-hibiki': ['#fff3f0', '#ffd287', '#ffbcab', '#9e1f00', '#e0c3ad'], 'character-devlin': ['#fcf5f6', '#a9b5c2', '#8e9499', '#3d4145', '#d9b9a0'], 'character-yuzuru': ['#fafeff', '#ceeaf5', '#e6c5fa', '#170a57', '#ffbdf5'], 'character-westley': ['#474747', '#fcf438', '#fffbad', '#40403c', '#fffff2'], 'character-circe': ['#47454d', '#b8f2e6', '#ffcce6', '#3e0e61', '#b383d6'], 'character-quin': ['#f2e0d5', '#c5e6ba', '#c6e3f5', '#4d2c1d', '#ffc9de'], 'character-kiri': ['#3e3842', '#c270db', '#ffade6', '#710791', '#9e6e62'], 'character-midori': ['#4e5251', '#a2e3b0', '#7ac28a', '#263f3d', '#f28d8d'], 'character-luka': ['#4b5254', '#7fc8f5', '#578cad', '#093047', '#77828d'], 'character-cybil': ['#f7fafc', '#4c6170', '#b9d9ee', '#2a2f33', '#f5c39d'], 'character-nico': ['#471d27', '#a11230', '#474247', '#171417', '#755449'], 'character-nene': ['#fcf2f6', '#ffe0ec', '#ffa6c8', '#4c021f', '#f55d97'], 'character-moriko': ['#f7eadf', '#d87579', '#bd4d52', '#3b0a01', '#94c27e'], 'character-jenson': ['#fcfbf7', '#9c9c9c', '#a8b3c4', '#0e1429', '#f7f3da'], 'character-shin': ['#fcfff0', '#abede3', '#a7b57b', '#1a2e2b', '#e3a19e'], 'character-bubble': ['#fffafc', '#ffbad8', '#c3edfa', '#473644', '#f7b0c1'], 'character-lain': ['#423c32', '#9ffc7e', '#5fab43', '#29342a', '#496136'], 'character-tamao': ['#fbf5ff', '#b96cf0', '#bd518b', '#170c06', '#755948'], 'character-ranger': ['#1f1f1f', '#ffde70', '#ff9e4a', '#0a0907', '#f0ede4'], 'character-lovell': ['#faffff', '#bdbfbf', '#dbcaef', '#32303d', '#e3dacc'], 'character-collin': ['#edf7fa', '#b0b0b0', '#facc9d', '#0e1b36', '#6985c2'], 'character-beau': ['#292929', '#4d945f', '#8a6853', '#331a09', '#e8cc76'], 'character-ein': ['#fffbed', '#e3dab1', '#bda08e', '#362b20', '#edb8ca'], 'character-ideno': ['#38383b', '#cc6758', '#7c87c2', '#131424', '#f5f5fc'], 'character-hinaru': ['#faf3e8', '#fcbe72', '#dbc4af', '#452701', '#f0dd89'], 'character-yukine': ['#292938', '#9ddff5', '#a1f0b0', '#0a0a3d', '#f2f2f7'], 'character-demon': ['#f7feff', '#b1ebfa', '#647fe3', '#453700', '#ffea94'], 'character-minako': ['#fff9e0', '#ffec9e', '#ffcd99', '#302511', '#ffc7d1'], 'character-osamu': ['#fff5df', '#d47c39', '#9c7959', '#592a06', '#ebce44']}
+ assert palette_data==expected_palettes,(palette_data,expected_palettes)
+
  q.locator('[data-theme-id=character-angel]').click()
  assert q.evaluate("()=>document.body.dataset.questTheme")=='character-angel'
  contrast=q.evaluate("""()=>{const luminance=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const c=getComputedStyle(document.body),get=k=>c.getPropertyValue(k).trim();return {id:t.id,ratio:Math.min(...['--quest-bg-a','--quest-bg-b','--quest-surface','--quest-surface-2','--quest-button','--quest-selected'].flatMap(bg=>['--brown','--quest-muted'].map(fg=>ratio(get(fg),get(bg)))))} })}""")
  assert all(x['ratio']>=4.5 for x in contrast),contrast
+ accent_contrast=q.evaluate("""()=>{const L=h=>h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieCharacterThemes.map(t=>Math.min(R(t.palette.primary,t.palette.primaryInk),R(t.palette.secondary,t.palette.secondaryInk)))}""")
+ assert all(x>=4.5 for x in accent_contrast),accent_contrast
  q.evaluate("()=>{questSave.uiTheme='character-angel';applyQuestUiTheme();syncQuestThemeIntoHubSave();persistAll()}")
  q.goto(URL+'/index.html',wait_until='domcontentloaded')
  q.wait_for_function("()=>document.body.dataset.questTheme==='character-angel'")
- assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#f9f6ff'
+ assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#454545'
+ # Inspect the actual Inventory book button under each of the 35 theme rules,
+ # without writing any test theme selection to the real storage.
+ inventory_styles=q.evaluate("""()=>{const e=document.querySelector('.book-grid button[data-book-page=inventory]'),prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const s=getComputedStyle(e),p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
+ assert len(inventory_styles)==35 and all(x['actual'] and x['distinct'] and x['ratio']>=4.5 for x in inventory_styles),inventory_styles
+ print('PASS all 35 five-color palettes use their fifth swatch on the actual Inventory button with readable foreground',flush=True)
+
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
+  print('Checking theme module',path,flush=True)
   module=fresh.new_page()
+  module.on('pageerror',lambda error: print('Theme module page error:',path,error,flush=True))
   module.goto(URL+'/'+path,wait_until='domcontentloaded')
-  module.wait_for_function("()=>document.documentElement.dataset.ddCharacterTheme==='character-angel'")
-  assert module.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim()")=='#f9f6ff',path
+  try:
+   module.wait_for_function("()=>document.documentElement.dataset.ddCharacterTheme==='character-angel'",timeout=10000)
+  except Exception:
+   print('Theme module diagnostic',path,module.url,module.evaluate("()=>({theme:document.documentElement.dataset.ddCharacterTheme||null,saved:JSON.parse(localStorage.getItem('dd-test:duckHabitHubSave_v1')||'{}').duckQuest?.uiTheme||null,body:document.body?.className,script:!!window.DuckieCharacterThemes,themeScript:[...document.scripts].filter(s=>s.src.includes('character-ui-themes')).map(s=>s.src)})"),flush=True)
+   raise
+  assert module.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim()")=='#454545',path
   assert module.locator(selector).count()>0,path
   actual=module.locator(selector).evaluate("e=>{const s=getComputedStyle(e),rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';return {bg:s.backgroundColor,fg:s.color,expected:[rgb(s.getPropertyValue('--dd-theme-paper')),rgb(s.getPropertyValue('--dd-theme-button'))],ink:rgb(s.getPropertyValue('--dd-theme-ink'))}}")
   assert actual['bg'] in actual['expected'] and actual['fg']==actual['ink'],(path,actual)
