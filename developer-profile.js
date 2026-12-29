@@ -23,6 +23,9 @@
   }
   const C = window.DuckieCompanions;
   const controls = new Map();
+  const eventKey = 'dd-test:duckieTaskBuddyEvents_v424';
+  let eventSnapshot;
+  const near = new Map();
   const section = document.createElement('div');
   section.style.cssText = 'margin:14px 0;padding:12px;border-radius:14px;background:#f1f7fc';
   const title = document.createElement('strong');
@@ -39,6 +42,89 @@
     label.append(name + ' · ' + (CHARACTERS[owner]?.name || owner), stats, select);
     section.append(label);
     controls.set(id, {select, stats});
+  }
+  const nearTitle = document.createElement('strong');
+  nearTitle.textContent = 'One away from unlocking';
+  const nearNote = document.createElement('p');
+  nearNote.textContent = 'TEST only: fill missing progress to 49/50. Existing progress is kept; the next normal completion or discovery earns the companion. No request rewards are granted by the shortcut.';
+  section.append(nearTitle, nearNote);
+  for (const [id, text] of [['fuwafuwa', 'Fuwa-Fuwa — prepare 49 completed requests'], ['pep', 'Pep — prepare 49 distinct ducks']]) {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.name = 'near-' + id;
+    const stats = document.createElement('span');
+    label.append(box, document.createTextNode(text), stats);
+    section.append(label);
+    near.set(id, {box, stats});
+    box.onchange = () => {
+      const select = controls.get(id).select;
+      if (box.checked) select.value = '';
+      select.disabled = box.checked;
+    };
+  }
+  function parseEvents(raw) {
+    if (raw === null) return {};
+    const state = JSON.parse(raw);
+    if (!state || typeof state !== 'object' || Array.isArray(state)) throw Error('Invalid TEST request data');
+    return state;
+  }
+  const knownDucks = state => new Set((Array.isArray(state.unlockedDucks) ? state.unlockedDucks : [])
+    .map(normalizeDuckId).filter(id => id && Object.hasOwn(DUCKS, id)));
+  function refreshNear() {
+    eventSnapshot = localStorage.getItem(eventKey);
+    let eventState;
+    try { eventState = parseEvents(eventSnapshot); } catch (_) { eventState = null; }
+    const counts = {fuwafuwa:eventState ? C.requestIds(eventState).length : null, pep:knownDucks(save).size};
+    for (const [id, {box, stats}] of near) {
+      const r = C.get(structuredClone(save), id);
+      const target = id === 'fuwafuwa' ? C.REQUEST_THRESHOLD : C.DUCK_THRESHOLD;
+      const n = counts[id];
+      box.checked = false;
+      controls.get(id).select.disabled = false;
+      box.disabled = r.unlocked || n === null || n >= target;
+      stats.textContent = n === null ? ' · Request data unavailable' : ' · ' + n + '/' + target + (r.unlocked ? ' · Already unlocked' : n >= target ? ' · Threshold reached' : '');
+    }
+  }
+  // Build a TEST-only patch; do not manufacture request events or rewards,
+  // and do not call the real duck award functions for fixture discoveries.
+  function prepareNear(next, eventRaw) {
+    let events = null;
+    if (near.get('fuwafuwa').box.checked) {
+      const r = C.get(next, 'fuwafuwa');
+      const state = parseEvents(eventRaw);
+      const ids = new Set(C.requestIds(state));
+      if (r.unlocked || ids.size >= C.REQUEST_THRESHOLD) throw Error('Fuwa-Fuwa progress has changed.');
+      let i = 1;
+      while (ids.size < C.REQUEST_THRESHOLD - 1) ids.add('dd-test:near-fuwa:' + i++);
+      // Preserve actual retained historical IDs, pending events, and every
+      // other field. This intentionally grants no Task Bucks or happiness.
+      if (C.requestIds(state).length !== ids.size) {
+        state.fuwaCompletedRequestIds = [...ids];
+        events = JSON.stringify(state);
+      }
+      delete r.flags.testAutoUnlockBlocked;
+    }
+    if (near.get('pep').box.checked) {
+      const r = C.get(next, 'pep');
+      const ids = knownDucks(next);
+      if (r.unlocked || ids.size >= C.DUCK_THRESHOLD) throw Error('Pep progress has changed.');
+      if (!Array.isArray(next.unlockedDucks)) next.unlockedDucks = [];
+      if (!next.duckCollectionCounts || typeof next.duckCollectionCounts !== 'object' || Array.isArray(next.duckCollectionCounts)) next.duckCollectionCounts = {};
+      // Fill non-common ducks first so a new player still has easy gacha
+      // discoveries available. Never overwrite existing counts or discoveries.
+      const candidates = Object.keys(DUCKS).filter(id => !ids.has(id))
+        .sort((a,b) => Number(gachaRarityForDuck(a)==='common') - Number(gachaRarityForDuck(b)==='common'));
+      for (const id of candidates) {
+        if (ids.size >= C.DUCK_THRESHOLD - 1) break;
+        next.unlockedDucks.push(id);
+        next.duckCollectionCounts[id] = Math.max(1, Number(next.duckCollectionCounts[id]) || 0);
+        ids.add(id);
+      }
+      if (ids.size !== C.DUCK_THRESHOLD - 1) throw Error('Not enough available ducks.');
+      delete r.flags.testAutoUnlockBlocked;
+    }
+    return events;
   }
   function refreshCompanions() {
     const copy = structuredClone(save);
@@ -97,13 +183,15 @@
     field('bucks').value = save.taskProgression?.duckBucks || 0;
     for (const [id, box] of checks) box.checked = isCharacterUnlocked(id);
     refreshCompanions();
+    refreshNear();
     amount();
     status.textContent = '';
   }
   panel.querySelector('details').ontoggle = e => { if (e.target.open) refresh(); };
   panel.onsubmit = event => {
     event.preventDefault();
-    if (snapshot !== localStorage.getItem(STORAGE_KEY)) {
+    if (snapshot !== localStorage.getItem(STORAGE_KEY) ||
+        (near.get('fuwafuwa').box.checked && eventSnapshot !== localStorage.getItem(eventKey))) {
       refresh();
       status.textContent = 'Progress changed. Check the refreshed values and try again.';
       return;
@@ -122,9 +210,17 @@
       if (values[2]) next.inventory[item.value] = values[2];
       else delete next.inventory[item.value];
     }
+    if ([...near].some(([id, c]) => c.box.checked && controls.get(id).select.value)) {
+      status.textContent = 'Use either near-unlock preparation or a direct companion change.';
+      return;
+    }
     if (!applyCompanions(next)) return;
+    let eventPatch;
+    try { eventPatch = prepareNear(next, eventSnapshot); }
+    catch (e) { status.textContent = e.message; return; }
     C.rescaleEggs(next);
     const removed = [];
+    let eventWritten = false;
     try {
       if (controls.get('mushi').select.value === 'reset') {
         for (const key of mushiKeys) {
@@ -135,9 +231,17 @@
           }
         }
       }
+      if (eventPatch !== null) {
+        localStorage.setItem(eventKey, eventPatch);
+        eventWritten = true;
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       save = next;
     } catch {
+      if (eventWritten) {
+        if (eventSnapshot === null) localStorage.removeItem(eventKey);
+        else localStorage.setItem(eventKey, eventSnapshot);
+      }
       for (const [key, old] of removed) localStorage.setItem(key, old);
       status.textContent = 'Could not save changes. Check device storage.';
       return;
