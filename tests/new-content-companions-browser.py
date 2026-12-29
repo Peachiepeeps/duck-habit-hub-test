@@ -337,6 +337,10 @@ with sync_playwright() as p:
  def anchor(name):
   b=q.get_by_role('button',name='Pet '+name,exact=True)
   b.wait_for(state='visible')
+  # Sprite transforms are refreshed by the production 400ms pulse. After
+  # resizing, wait for the current floor line rather than sample stale
+  # pre-resize pixels. The fresh fixture has a visible locked shelf.
+  q.wait_for_function("""name=>{const b=[...document.querySelectorAll('#companionLayer button')].find(x=>x.getAttribute('aria-label')==='Pet '+name),lock=document.querySelector('#taskShelfLock'),stage=document.querySelector('#stage');if(!b||!lock||!lock.offsetParent)return false;const e=b.parentElement,r=e.getBoundingClientRect(),s=stage.getBoundingClientRect(),a=e._box,l=lock.getBoundingClientRect(),drop=parseFloat(getComputedStyle(stage).getPropertyValue('--hub-main-arrow-drop'))||0;return !!a&&Math.abs(r.top+r.height*a.y1-(l.top+l.height/2-drop+s.height*.012))<1}""",arg=name)
   return b.evaluate("""b=>{const e=b.parentElement,r=e.getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect(),a=e._box;return [(r.left+r.width*(a.x0+a.x1)/2-s.left)/s.width,(r.top+r.height*a.y1-s.top)/s.height]}""")
  for width,height in [(390,844),(320,568)]:
   q.set_viewport_size({'width':width,'height':height})
