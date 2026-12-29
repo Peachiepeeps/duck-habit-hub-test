@@ -586,15 +586,21 @@
     return card;
   }
 
+  // OC-specific quest love letters are reserved for their human recipients.
+  function companionGiftAllowed(itemId) {
+    return typeof itemId === "string" && !!ITEMS[itemId] && !ITEMS[itemId].loveLetterCharacterId && !itemId.startsWith("love-letter-");
+  }
+
   function giftPool(id) {
     const ids = new Set();
     Object.keys(ITEMS).forEach(k => { if (ITEMS[k].giftable) ids.add(k); });
     PREFS[id].fav.concat(PREFS[id].dis).forEach(k => { if (ITEMS[k]) ids.add(k); });
-    return Array.from(ids).map(k => ({ id: k, pref: prefOf(id, k), name: ITEMS[k].name, qty: inventoryQuantity(k) }))
+    return Array.from(ids).filter(companionGiftAllowed).map(k => ({ id: k, pref: prefOf(id, k), name: ITEMS[k].name, qty: inventoryQuantity(k) }))
       .sort((a, b) => RANK[a.pref] - RANK[b.pref] || a.name.localeCompare(b.name));
   }
 
   function renderGift(id, sel) {
+    if (!companionGiftAllowed(sel)) sel = null;
     const card = el("div", "cmp-card");
     card.appendChild(xBtn(() => open({ name: "profile", id })));
     card.appendChild(el("div", "cmp-title", "Select a Gift"));
@@ -616,7 +622,9 @@
   }
 
   function renderQty(v) {
-    const { id, item } = v, item0 = ITEMS[item];
+    const { id, item } = v;
+    if (!companionGiftAllowed(item)) return renderGift(id, null);
+    const item0 = ITEMS[item];
     const max = Math.max(1, Math.min(10, inventoryQuantity(item)));
     const card = el("div", "cmp-card");
     card.appendChild(xBtn(() => open({ name: "gift", id, sel: item })));
@@ -641,6 +649,7 @@
   }
 
   function commitGift(id, itemId, qty) {
+    if (!companionGiftAllowed(itemId)) { open({ name: "gift", id, sel: null }); return; }
     const n = Math.max(1, Math.min(10, inventoryQuantity(itemId), qty));
     if (inventoryQuantity(itemId) < 1 || !removeInventoryItem(itemId, n)) { open({ name: "gift", id, sel: null }); return; }
     const r = rec(id);
