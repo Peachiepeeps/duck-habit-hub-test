@@ -65,6 +65,7 @@
       if (action === 'reset') {
         delete next.companions.items[id];
         C.ensure(next);
+        if(id==="fuwafuwa"||id==="pep")C.get(next,id).flags.testAutoUnlockBlocked=true;
         const parent = {parapara:'minako', renji:'osamu'}[id];
         if (parent && next.loveInterests?.[parent]) next.loveInterests[parent].introCompleted = false;
         // Reunion completion belongs to the initiating sibling, not the one earned.
@@ -78,7 +79,9 @@
         C.setPlacement(next, id, 'inventory');
         r.unlocked = false;
         r.unlockedAt = 0;
+        if(id==="fuwafuwa"||id==="pep")r.flags.testAutoUnlockBlocked=true;
       } else {
+        delete r.flags.testAutoUnlockBlocked;
         C.unlock(next, id);
         C.setPlacement(next, id, action);
       }
@@ -120,6 +123,7 @@
       else delete next.inventory[item.value];
     }
     if (!applyCompanions(next)) return;
+    C.rescaleEggs(next);
     const removed = [];
     try {
       if (controls.get('mushi').select.value === 'reset') {

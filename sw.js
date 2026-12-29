@@ -1,26 +1,32 @@
-const APP_CACHE='dd-test-app-24.532';
-const MEDIA_CACHE='dd-test-media-24.532';
+const APP_CACHE='dd-test-app-24.533';
+const MEDIA_CACHE='dd-test-media-24.533';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
+const ESSENTIAL_MEDIA=[
+  "./assets/companions/Fuwa-Fuwa.png",
+  "./assets/companions/Fuwa-Fuwa-wink.png",
+  "./assets/companions/Pep-idle-1.png",
+  "./assets/companions/Pep-squish.png"
+];
 const ESSENTIAL_SHELL=[
   "./angel-demon-host-v409.js?v=24.526",
   "./angel-demon-trading-card-v409.js?v=24.526",
-  "./app.css?v=24.532",
-  "./app.js?v=24.532",
+  "./app.css?v=24.533",
+  "./app.js?v=24.533",
   "./bakery/index.html",
   "./bao-cafe/index.html",
-  "./companion-abilities.js?v=24.526",
-  "./companion-home.js?v=24.532",
-  "./companion-state.js?v=24.526",
+  "./companion-abilities.js?v=24.533",
+  "./companion-home.js?v=24.533",
+  "./companion-state.js?v=24.533",
   "./crane-game/index.html",
   "./crane-game/play-v24-40.html",
   "./crane-game/script-v24-40.js?v=24.526",
   "./crane-game/style-v24-40.css?v=24.526-255",
-  "./developer-profile.js?v=24.532",
+  "./developer-profile.js?v=24.533",
   "./duck-quest-v11-portrait-skills.js?v=buddy-v11",
   "./duck-quest/css/bao-cafe-v299.css?v=24.526-299",
-  "./duck-quest/css/character-roster-v411.css?v=24.532",
-  "./duck-quest/css/companion-banners.css?v=24.532",
+  "./duck-quest/css/character-roster-v411.css?v=24.533",
+  "./duck-quest/css/companion-banners.css?v=24.533",
   "./duck-quest/css/fixes-v289.css?v=24.526-289",
   "./duck-quest/css/fixes-v290.css?v=24.526-290",
   "./duck-quest/css/fixes-v291.css?v=24.526-291",
@@ -44,12 +50,12 @@ const ESSENTIAL_SHELL=[
   "./duck-quest/css/special-encounters-v264.css?v=24.526-264",
   "./duck-quest/css/style-v82.css?v=24.526",
   "./duck-quest/index.html",
-  "./duck-quest/js/angel-demon-v409.js?v=24.526",
+  "./duck-quest/js/angel-demon-v409.js?v=24.533",
   "./duck-quest/js/bao-cafe-v299.js?v=24.526",
   "./duck-quest/js/boost-items-v213.js?v=24.526-346",
   "./duck-quest/js/boost-labels-v215.js?v=24.526-255",
-  "./duck-quest/js/companion-banners.js?v=24.532",
-  "./duck-quest/js/companion-combat.js?v=24.526",
+  "./duck-quest/js/companion-banners.js?v=24.533",
+  "./duck-quest/js/companion-combat.js?v=24.533",
   "./duck-quest/js/dash-background-fix-v226.js?v=24.526-255",
   "./duck-quest/js/dash-home-v180.js?v=24.526-255",
   "./duck-quest/js/dash-screen-v184.js?v=24.526-255",
@@ -62,18 +68,18 @@ const ESSENTIAL_SHELL=[
   "./duck-quest/js/fixes-v318.js?v=24.526",
   "./duck-quest/js/fixes-v341.js?v=24.526",
   "./duck-quest/js/fixes-v347.js?v=24.526",
-  "./duck-quest/js/game-v96.js?v=24.532&buddy=v11",
+  "./duck-quest/js/game-v96.js?v=24.533&buddy=v11",
   "./duck-quest/js/gimmick-encounters-v288.js?v=24.526",
   "./duck-quest/js/hatchery-egg-position-v192.js?v=24.526-343",
   "./duck-quest/js/hatchery-ui-v193.js?v=24.526-255",
-  "./duck-quest/js/hatchery-v179.js?v=24.526-345",
+  "./duck-quest/js/hatchery-v179.js?v=24.533",
   "./duck-quest/js/io-transformation-v317.js?v=24.526",
   "./duck-quest/js/lil-guys-capture-v336.js?v=24.526",
-  "./duck-quest/js/love-interests-v326.js?v=24.526",
+  "./duck-quest/js/love-interests-v326.js?v=24.533",
   "./duck-quest/js/lover-assist-v385.js?v=24.526",
   "./duck-quest/js/merchant-fix-v218.js?v=24.526-255",
   "./duck-quest/js/new-enemies-v313.js?v=24.526",
-  "./duck-quest/js/peepers-combat.js?v=24.532",
+  "./duck-quest/js/peepers-combat.js?v=24.533",
   "./duck-quest/js/peepers-hunt.js?v=24.526",
   "./duck-quest/js/porcupin-v298.js?v=24.526",
   "./duck-quest/js/quest-fixes-v204.js?v=24.526-255",
@@ -118,7 +124,7 @@ const ESSENTIAL_SHELL=[
   "./fixes-v325.css?v=24.526",
   "./fixes-v326.js?v=24.526",
   "./fixes-v390.js?v=24.526",
-  "./fixes-v391.css?v=24.532",
+  "./fixes-v391.css?v=24.533",
   "./fixes-v391.js?v=24.526",
   "./gimmick-hub-v288.js?v=24.526",
   "./home-makeover.css?v=24.526",
@@ -127,8 +133,8 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.532",
-  "./manifest.webmanifest?v=24.532-287",
+  "./manifest.webmanifest?v=24.533",
+  "./manifest.webmanifest?v=24.533-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
@@ -145,12 +151,12 @@ const ESSENTIAL_SHELL=[
   "./special-tasks-v17.js?v=24.526",
   "./task-buddy-beta.css?v=24.526",
   "./task-buddy-beta.html",
-  "./task-buddy-beta.html?v=24.532",
-  "./task-buddy-beta.js?v=24.532",
+  "./task-buddy-beta.html?v=24.533",
+  "./task-buddy-beta.js?v=24.533",
   "./task-buddy-dialogues-v424.js?v=24.526",
   "./task-buddy-events-v424.css?v=24.526",
-  "./task-buddy-events-v424.js?v=24.526",
-  "./task-buddy-mushi-v425.js?v=24.532",
+  "./task-buddy-events-v424.js?v=24.533",
+  "./task-buddy-mushi-v425.js?v=24.533",
   "./task-collectible-art-v393.css?v=24.526",
   "./task-collectible-art-v393.js?v=24.526",
   "./task-reminders.css?v=24.526",
@@ -159,15 +165,14 @@ const ESSENTIAL_SHELL=[
   "./tasks.js?v=24.526",
   "./trading-cards-bao-cafe-v299.js?v=24.526",
   "./trading-cards-base.css?v=24.526",
-  "./trading-cards-base.js?v=24.526",
+  "./trading-cards-base.js?v=24.533",
   "./trading-cards-extra.css?v=24.526",
-  "./trading-cards-extra.js?v=24.526",
-  "./trading-cards-extra.js?v=mimic-normalize-v8",
+  "./trading-cards-extra.js?v=24.533",
   "./trading-cards-gimmicks-v288.js?v=24.526",
   "./trading-cards-lil-guys-v336.css?v=24.526",
   "./trading-cards-lil-guys-v336.js?v=24.526",
   "./trading-cards-sock-gremlin-v297.js?v=24.526",
-  "./trading-cards-ui.js?v=24.526",
+  "./trading-cards-ui.js?v=24.533",
   "./trading-cards-universal-v298.js?v=24.526",
   "./trading-cards-v317.js?v=24.526",
   "./trading-cards-v425.js?v=24.526",
@@ -178,7 +183,10 @@ const ESSENTIAL_SHELL=[
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting();});
 self.addEventListener('install',event=>{
   self.skipWaiting();
-  event.waitUntil(caches.open(APP_CACHE).then(cache=>cache.addAll(ESSENTIAL_SHELL)));
+  event.waitUntil(Promise.all([
+    caches.open(APP_CACHE).then(cache=>cache.addAll(ESSENTIAL_SHELL.map(url=>new Request(url,{cache:'reload'})))),
+    caches.open(MEDIA_CACHE).then(cache=>cache.addAll(ESSENTIAL_MEDIA.map(url=>new Request(url,{cache:'reload'}))))
+  ]));
 });
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>
@@ -190,7 +198,9 @@ async function pruneMediaCache(){
   const cache=await caches.open(MEDIA_CACHE);
   const keys=await cache.keys();
   if(keys.length>MAX_MEDIA_ENTRIES){
-    await Promise.all(keys.slice(0,keys.length-MAX_MEDIA_ENTRIES).map(req=>cache.delete(req)));
+    const pinned=new Set(ESSENTIAL_MEDIA.map(path=>new URL(path,self.registration.scope).href));
+    const removable=keys.filter(req=>!pinned.has(req.url));
+    await Promise.all(removable.slice(0,keys.length-MAX_MEDIA_ENTRIES).map(req=>cache.delete(req)));
   }
 }
 self.addEventListener('fetch',event=>{

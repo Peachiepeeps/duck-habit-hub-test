@@ -14,10 +14,11 @@
     renji:{bg:"#FFF3CB",border:"#E6C461",text:"#957832",img:"assets/companions/Renji.png",crop:[0,0.8]},
     mimori:{bg:"#EDD5F2",border:"#B979B5",text:"#863B80",img:"assets/companions/Mimori.png",crop:[0,0.9]},
     peepers:{bg:"#FFFAEC",border:"#DFC5A0",text:"#9C7746",img:"assets/companions/Peeper.png",crop:"full"},
-    mushi:{bg:"#FFD1C2",border:"#E6947F",text:"#A44935",img:"assets/companions/Mushi.png",crop:[0,0.84]}
+    mushi:{bg:"#FFD1C2",border:"#E6947F",text:"#A44935",img:"assets/companions/Mushi.png",crop:[0,0.84]},
+    fuwafuwa:{bg:"#FCE0ED",border:"#D989AA",text:"#9F4E70",img:"../assets/companions/Fuwa-Fuwa.png",crop:"full"}
   };
   const ORDER=["parapara","renji","nemunemu","mimori"];
-  const NAMES={parapara:"Para-Para",renji:"Renji",nemunemu:"Nemu-Nemu",mimori:"Mimori",mushi:"Mushi",peepers:"Peepers"};
+  const NAMES={parapara:"Para-Para",renji:"Renji",nemunemu:"Nemu-Nemu",mimori:"Mimori",mushi:"Mushi",peepers:"Peepers",fuwafuwa:"Fuwa-Fuwa"};
   const T=A.TABLES;
 
   function rec(id,owner){
@@ -80,6 +81,8 @@
       const status=id==="parapara"?(dim?"Not ready":"Ready"):id==="mimori"?(dim?"Used this cycle":"Ready"):"";
       return [{id,lines:[first,second],status,dim}];
     });
+    const f=activeCharacterId==="angel"&&rec("fuwafuwa","angel");
+    if(f)return [{id:"fuwafuwa",lines:[`Petal Protect: ${A.pick(T.petalProtectPct,f.affection)}% max HP`,"Once per run on a defeating direct attack"],status:fx().petalUsed?"Used this run":"Ready",dim:!!fx().petalUsed}];
     const m=activeCharacterId==="shiyu"&&rec("mushi","shiyu");
     if(m) return [{id:"mushi",lines:[`EXP Boost! +${A.pick(T.mushiExpPct,m.affection)}% EXP`,"EXP Sharing! 50% Chance"],status:""}];
     const pep=activeCharacterId==="peep"&&window.DuckiePeepersHud?.();

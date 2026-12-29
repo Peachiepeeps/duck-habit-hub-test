@@ -537,10 +537,11 @@
   function persistSceneChoice(j){
     const {raw,data}=guardedReceipt(j);
     if(Object.hasOwn(j,"reunion"))return j;
-    const selected=stagedSceneChoice?.id===j.id&&stagedSceneChoice.raw===raw?stagedSceneChoice.selected:
-      window.DuckieLoveInterests.selectShiyuBossScene();
-    stagedSceneChoice={id:j.id,raw,selected};
-    const receipt={...j,reunion:{scene:selected,rewarded:false}};
+    const staged=stagedSceneChoice?.id===j.id&&stagedSceneChoice.raw===raw?stagedSceneChoice:null;
+    const selected=staged?staged.selected:window.DuckieLoveInterests.selectShiyuBossScene();
+    const srCardId=staged?staged.srCardId:window.DuckieLoveInterests.selectSceneSR(selected);
+    stagedSceneChoice={id:j.id,raw,selected,srCardId};
+    const receipt={...j,reunion:{scene:selected,rewarded:false,srCardId}};
     data[VICTORY]=receipt;
     try{localStorage.setItem(HUB_SAVE_KEY,JSON.stringify(data));}catch(error){throw saveError(error);}
     hubSave[VICTORY]=receipt;observedVictoryRaw=localStorage.getItem(HUB_SAVE_KEY);stagedSceneChoice=null;
@@ -564,7 +565,7 @@
       window.DuckieVictoryReunionLoad=()=>clone(hubSave);
       window.DuckieVictoryReunionNotices=notices;
       reward();
-      hubSave[VICTORY]={...j,reunion:{scene:"yukine",rewarded:true,repeat:Boolean(repeat)}};
+      hubSave[VICTORY]={...j,reunion:{...j.reunion,scene:"yukine",rewarded:true,repeat:Boolean(repeat)}};
       persistAll=realPersist;realPersist();
     }catch(error){restore(before);throw saveError(error);}
     finally{persistAll=realPersist;delete window.DuckieVictoryReunionLoad;delete window.DuckieVictoryReunionNotices;}

@@ -33,8 +33,9 @@
   }
   // The engine's explicit multi-hit enemy move is one companion opportunity.
   window.DuckieMomokoEnemyMove={
-    begin(){if(activeCharacterId==="momoko")enemyMove={run:currentRun,enemy:currentEnemy,attempted:false,prevented:false,positive:false};},
+    begin(){if(activeCharacterId==="momoko"||activeCharacterId==="angel")enemyMove={run:currentRun,enemy:currentEnemy,attempted:false,prevented:false,positive:false};},
     stopped(){return !!enemyMove?.prevented;},
+    petalProtected(){if(enemyMove?.run===currentRun&&enemyMove?.enemy===currentEnemy)enemyMove.prevented=true;},
     emergencyTriggered(){return emergencyTriggered;},
     // Only the immediately preceding damaging action may use this result.
     // Companion prevention blocks direct damage, not accompanying statuses.

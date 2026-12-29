@@ -15,9 +15,11 @@
     renji:    { name: "Renji",     normal: "Renji.png",     alt: "Renji-neutral.png",     mode: "alt",    size: [153, 250],     slot: [0.43, 0.035] },
     mimori:   { name: "Mimori",    normal: "Mimori.png",    alt: "Mimori-laugh.png",      mode: "alt",    size: [264, 199], slot: [0.80, 0.012] },
     mushi:    { name: "Mushi",     normal: "Mushi.png",     alt: "Mushi-pout.png",        mode: "alt",    size: [359, 295], slot: [0.34, 0.012] },
-    peepers:  { name: "Peepers",   normal: "Peeper.png",    alt: "Peepers-squish.png",    mode: "bounce", size: [83, 82],   slot: [0.35, 0.012] }
+    peepers:  { name: "Peepers",   normal: "Peeper.png",    alt: "Peepers-squish.png",    mode: "bounce", size: [83, 82],   slot: [0.35, 0.012] },
+    fuwafuwa: { name: "Fuwa-Fuwa", normal: "Fuwa-Fuwa.png", alt: "Fuwa-Fuwa-wink.png", mode: "alt", size: [202,193], slot: [0.71,-0.015] },
+    pep: { name: "Pep", normal: "Pep-idle-1.png", alt: "Pep-squish.png", mode: "bounce", size: [164,145], slot: [0.70,0.012] }
   };
-  const ORDER = ["parapara", "nemunemu", "renji", "mimori", "mushi", "peepers"];
+  const ORDER = ["parapara", "nemunemu", "renji", "mimori", "mushi", "peepers", "fuwafuwa", "pep"];
 
   // Item ids for the exact display names in 03-Companions.md §2.2.
   const PREFS = {
@@ -26,7 +28,9 @@
     renji:    { fav: ["lemon", "lime", "knife", "eyebrows"], dis: ["milk-tea", "milk", "fancy-milk-tea"] },
     mimori:   { fav: ["champagne", "concha", "chocolate-brioche", "croissant", "milk"], dis: ["pill", "ghost", "vampire-teeth"] },
     mushi:    { fav: ["mushroom", "heart-locket", "teddy-bear", "flower"], dis: ["burger", "pizza"] },
-    peepers:  { fav: ["bread-loaf", "croissant", "sunglasses"], dis: ["lemon", "lime"] }
+    peepers:  { fav: ["bread-loaf", "croissant", "sunglasses"], dis: ["lemon", "lime"] },
+    fuwafuwa: { fav: ["flower", "bouquet", "parfait"], dis: ["champagne", "gummy-bear", "lime"] },
+    pep: { fav: ["lollipop", "lemon", "pudding"], dis: ["water", "mushroom"] }
   };
   const POINTS = { fav: 5, neu: 2, dis: 0 };
   const COLORS = { fav: "#FAD6E7", neu: "#F1E1CF", dis: "#DCEAF9" };
@@ -511,6 +515,8 @@
       case "renji": return [`Attack Boost +${p("renjiAtkPct")}% ATK — Increases Momoko's Attack stat.`, `Protective Counterattack ${p("renjiCounterChance")}% Chance — At 30% HP or below. 200% ATK base damage.`];
       case "mimori": return [`Regeneration ${p("mimoriRegenPct")}% — Every completed combat round`, `Emergency Healing ${p("mimoriEmergencyPct")}%`];
       case "mushi": return [`EXP Boost +${p("mushiExpPct")}%`, `EXP Sharing 50% chance · 50% EXP (100% at max level)`];
+      case "fuwafuwa": return [`Petal Protect — Once per run, protects Angel from a defeating direct attack and leaves ${p("petalProtectPct")}% max HP.`];
+      case "pep": return [`Warm Comfort — All eggs hatch ${p("warmComfortPct")}% sooner while Pep is placed. Already-earned progress is kept.`];
       case "peepers": { const m = A.mimicStrength(aff); return [`Lucky Boost +${A.peepersStrength(aff)}%`, "Randomly selects 1 of 13 abilities.", `Lucky & Healthy Mimic +${m.half}%`]; }
     }
     return [];
@@ -586,15 +592,21 @@
     return card;
   }
 
+  // OC-specific quest love letters are reserved for their human recipients.
+  function companionGiftAllowed(itemId) {
+    return typeof itemId === "string" && !!ITEMS[itemId] && !ITEMS[itemId].loveLetterCharacterId && !itemId.startsWith("love-letter-");
+  }
+
   function giftPool(id) {
     const ids = new Set();
     Object.keys(ITEMS).forEach(k => { if (ITEMS[k].giftable) ids.add(k); });
     PREFS[id].fav.concat(PREFS[id].dis).forEach(k => { if (ITEMS[k]) ids.add(k); });
-    return Array.from(ids).map(k => ({ id: k, pref: prefOf(id, k), name: ITEMS[k].name, qty: inventoryQuantity(k) }))
+    return Array.from(ids).filter(companionGiftAllowed).map(k => ({ id: k, pref: prefOf(id, k), name: ITEMS[k].name, qty: inventoryQuantity(k) }))
       .sort((a, b) => RANK[a.pref] - RANK[b.pref] || a.name.localeCompare(b.name));
   }
 
   function renderGift(id, sel) {
+    if (!companionGiftAllowed(sel)) sel = null;
     const card = el("div", "cmp-card");
     card.appendChild(xBtn(() => open({ name: "profile", id })));
     card.appendChild(el("div", "cmp-title", "Select a Gift"));
@@ -616,7 +628,9 @@
   }
 
   function renderQty(v) {
-    const { id, item } = v, item0 = ITEMS[item];
+    const { id, item } = v;
+    if (!companionGiftAllowed(item)) return renderGift(id, null);
+    const item0 = ITEMS[item];
     const max = Math.max(1, Math.min(10, inventoryQuantity(item)));
     const card = el("div", "cmp-card");
     card.appendChild(xBtn(() => open({ name: "gift", id, sel: item })));
@@ -641,6 +655,7 @@
   }
 
   function commitGift(id, itemId, qty) {
+    if (!companionGiftAllowed(itemId)) { open({ name: "gift", id, sel: null }); return; }
     const n = Math.max(1, Math.min(10, inventoryQuantity(itemId), qty));
     if (inventoryQuantity(itemId) < 1 || !removeInventoryItem(itemId, n)) { open({ name: "gift", id, sel: null }); return; }
     const r = rec(id);
@@ -678,7 +693,22 @@
   paw.addEventListener("click", ev => { ev.stopPropagation(); if (owned().length) open({ name: "menu" }); });
   overlay.addEventListener("click", ev => { if (ev.target === overlay && !view.name.startsWith("reunion")) closeAll(); });
 
-  setInterval(() => { checkReunions(); syncSprites(); syncHunt().catch(() => {}); syncPaw(); if (view.name !== "closed" && !view.name.startsWith("reunion") && !owned().length) closeAll(); }, 400);
+  function checkEarned(){
+    let events=null;
+    try{events=JSON.parse(localStorage.getItem("dd-test:duckieTaskBuddyEvents_v424")||"null")}catch(_){}
+    const ducks=(save.unlockedDucks||[]).map(normalizeDuckId).filter(id=>id&&DUCKS[id]);
+    const previous=structuredClone(save.companions);
+    const got=C.unlockEarned(save,events,ducks);
+    if(got.length){
+      try{persist();}catch(error){save.companions=previous;console.warn("Could not persist earned companion",error);return;}
+      for(const id of got)showToast(INFO[id].name+" joined your companion inventory! ♡");
+      syncPaw();
+      if(view.name==="menu")render();
+    }
+  }
+  window.addEventListener("storage",e=>{if(e.key==="dd-test:duckieTaskBuddyEvents_v424")checkEarned();});
+  checkEarned();
+  setInterval(() => { checkEarned(); checkReunions(); syncSprites(); syncHunt().catch(() => {}); syncPaw(); if (view.name !== "closed" && !view.name.startsWith("reunion") && !owned().length) closeAll(); }, 400);
   syncSprites(); syncPaw();
 
   window.DuckieCompanionHome = { open: () => open({ name: "menu" }), sync: () => { syncSprites(); syncHunt().catch(() => {}); syncPaw(); }, PREFS };

@@ -2,7 +2,7 @@
 // isolated Node VM. DOM presentation and unrelated engine dependencies are stubs.
 // No real save, browser, or deployment. A browser rerun is still required.
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path'),vm=require('node:vm');
-const A=require('../companion-abilities.js');
+const A=require('../companion-abilities.js'), C=require('../companion-state.js');
 const root=process.env.DD_QUEST_SOURCE||path.join(__dirname,'../duck-quest/js');
 const engine=fs.readFileSync(path.join(root,'game-v96.js'),'utf8');
 function source(name){
@@ -22,8 +22,8 @@ function fixture(hero, boost='coin', options={}){
  const elements=[]; function elem(tag){const e={tag,style:{},children:[],classList:{add(){},remove(){}},append(...v){this.children.push(...v)},addEventListener(k,f){this[k]=f},remove(){this.removed=true;for(const child of this.children)child?.remove?.()}};elements.push(e);return e}
  let rolls=[],calls=0;const math=Object.create(Math);math.random=()=>{calls++;return rolls.length?rolls.shift():.99};
  const c={console,Math:math,MAX_LEVEL:999,HUB_SAVE_KEY:key,hubSave,questSave,activeCharacterId:hero,QUEST_CHARACTER_IDS:ids,QUEST_NPC_HEROES:{nico:{idle:['nico.png']}},QUEST_CHARACTER_NAMES:Object.fromEntries(ids.map(x=>[x,x])),npcQuestUnlocked:id=>id==='nico',currentRun:{mode:'stage',hp:42,maxHp:42,coinsEarned:0,expEarned:0,happinessEarned:0,companionFx:{runId:'TEST-run',cycle:0,victories:0}},currentEnemy:{name:'TEST Enemy',id:'strawbunny',hpNow:100,maxHp:100,attackNow:100},pendingChest:{enemy:{id:'strawbunny'}},skillState:{},modifiers:{},notes:[],localStorage:{getItem(k){return files.get(k)||null},setItem(k,v){assert.equal(k,key);writes++;if(fail&&writes===fail)throw Error('TEST write fault');files.set(k,v)}},document:{createElement:elem,createTextNode:x=>x,body:elem('body'),getElementById:id=>elements.find(e=>e.id===id&&!e.removed)},setTimeout(){},requestAnimationFrame(){},activeHeroProgress(){return c.questSave[c.activeCharacterId]},affectionRewardMultiplier(id=hero){return c.modifiers[id]||1},grantQuestHappiness:n=>n,unlockLevelIconBackgrounds:()=>[],renderMeta(){},renderBattleItems(){},renderPeepHp(){},renderEnemyHp(){},setMessage(){},showFloat(){},sleep:async()=>{},activeEnemyUi:()=>({sprite:elem('img')}),activeHeroVisual:()=>elem('img'),heroDisplayName:()=>hero,heroSkillDealsDamage:()=>true,peepStats:()=>({attack:10,defense:2,maxHp:42}),activeCharmByFamily:()=>null,setHeroFrame(){},heroHurtFrame(){},addHeroVisualClass(){},removeHeroVisualClass(){},restoreHeroIdleFrame(){},applyEnemyBurnTick:async()=>false,enemyTurn:async()=>{},useSkill:async()=>{},enemyTurnSequence:async()=>{},endRun(){},enemyDefeated:async()=>options.defeatReady?true:undefined,beginRun(){},startEncounter(){},DuckieCompanionAbilities:A,DuckieCompanionNotes:{mushi:lines=>c.notes.push(lines)}};
- c.window=c;vm.createContext(c);
- for(const n of ['persistAll','expNeeded','ensureCurrentRunRewardCollections','grantExp','availableQuestCharacters','applyRewards','tryEnemySpecialVariantMove','performEnemyAttack'])vm.runInContext(source(n),c);
+ c.window=c;c.DuckieCompanions=C;vm.createContext(c);
+ for(const n of ['syncWarmComfort','persistAll','expNeeded','ensureCurrentRunRewardCollections','grantExp','availableQuestCharacters','applyRewards','tryEnemySpecialVariantMove','performEnemyAttack'])vm.runInContext(source(n),c);
  if(options.v313){
   // Load the exact production v313 move table and wrapper block before the
   // companion wrappers, in the order used by Quest HTML. Unrelated UI/scene

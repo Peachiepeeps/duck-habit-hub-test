@@ -884,6 +884,7 @@
   function effectiveRarity(card,data){
     if(!card || card.rarity==="fabled") return card?.rarity || "common";
     const current=craftFor(card.id,data).rarity;
+    if(current==="super-rare"||card.rarity==="super-rare") return "super-rare";
     if(card.rarity==="rare") return "rare";
     if(card.rarity==="uncommon") return current==="rare" ? "rare" : "uncommon";
     if(card.rarity==="common") return current==="rare" ? "rare" : current==="uncommon" ? "uncommon" : "common";
@@ -899,6 +900,23 @@
   TC.cardCraft={ensure:ensureCraftState,craftFor,effectiveRarity,variantOptions,variantMap:VARIANT_OPTIONS};
   TC.variantOptions=variantOptions;
   TC.effectiveRarity=effectiveRarity;
+  // One SR copy uses the existing grant/variant ledger plus a monotonic display upgrade.
+  TC.grantSuperRare=function(data,id,opts={}){
+    const card=TC.byId[id];
+    if(!card||card.rarity==="fabled")return null;
+    const before=TC.effectiveRarity(card,data);
+    const result=TC.grantCard(data,id,1,opts);
+    if(!result)return null;
+    const state=TC.cardCraft.ensure(data);
+    state.crafting.rarity[id]="super-rare";
+    if(before!=="super-rare"&&!state.unseen.includes(id))state.unseen.push(id);
+    return result;
+  };
+  TC.rollReunionSuperRare=function(ids){
+    const candidates=[...new Set(ids)].filter(id=>TC.byId[id]&&TC.byId[id].rarity!=="fabled");
+    if(!candidates.length||Math.random()>=.02)return null;
+    return candidates[Math.floor(Math.random()*candidates.length)];
+  };
 
   const baseCreateFace=TC.createFace;
   TC.createFace=function(cardOrId,opts={}){

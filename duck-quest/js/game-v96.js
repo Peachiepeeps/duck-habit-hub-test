@@ -3957,7 +3957,32 @@ for(const characterId of QUEST_CHARACTER_IDS){
   }
 }
 
+function syncWarmComfort(){
+  const C=window.DuckieCompanions;
+  if(!C)return;
+  let latest;
+  try{latest=JSON.parse(localStorage.getItem(HUB_SAVE_KEY)||"null")}catch(_){return}
+  const pep=latest?.companions?.items?.pep;
+  if(!pep?.unlocked&&!hubSave.companions?.items?.pep?.unlocked)return;
+  if(pep){
+    hubSave.companions=hubSave.companions||{version:1,items:{}};
+    hubSave.companions.items=hubSave.companions.items||{};
+    hubSave.companions.items.pep=C.merge(hubSave.companions,latest.companions).items.pep;
+  }
+  const slots=questSave.eggs?.incubators,old=latest?.duckQuest?.eggs?.incubators;
+  if(Array.isArray(slots)&&Array.isArray(old)){
+    for(let i=0;i<slots.length;i++){
+      const a=slots[i],b=old[i];
+      if(a&&b&&a.type===b.type&&a.startAt===b.startAt&&Number(b.warmChangedAt||0)>Number(a.warmChangedAt||0)){
+        a.endAt=b.endAt;a.warmFactor=b.warmFactor;a.warmChangedAt=b.warmChangedAt;
+      }
+    }
+  }
+  hubSave.duckQuest=questSave;
+  C.rescaleEggs(hubSave);
+}
 function persistAll() {
+  syncWarmComfort();
   const peep=questSave.peep||defaultCharacterQuestProgress();
   questSave.areas=JSON.parse(JSON.stringify(peep.areas));
   questSave.lastArea=peep.lastArea;
@@ -4032,6 +4057,12 @@ window.DuckieQuestLoveRewardSync = function(incoming, options){
     const incomingCards=incoming.tradingCards && typeof incoming.tradingCards==="object"?incoming.tradingCards:{};
     for(const [cardId,count] of Object.entries(incomingCards.owned||{})){
       hubSave.tradingCards.owned[cardId]=Math.max(Number(hubSave.tradingCards.owned[cardId]||0),Number(count||0));
+    }
+    for(const [cardId,rarity] of Object.entries(incomingCards.crafting?.rarity||{})){
+      const card=window.DuckieTradingCards?.byId?.[cardId];
+      if(rarity!=="super-rare"||!card||card.rarity==="fabled"||!(Number(incomingCards.owned?.[cardId])>0))continue;
+      const cs=window.DuckieTradingCards.cardCraft.ensure(hubSave);
+      cs.crafting.rarity[cardId]="super-rare";
     }
     const unseenNow=Array.isArray(hubSave.tradingCards.unseen)?hubSave.tradingCards.unseen:[];
     const unseenIncoming=Array.isArray(incomingCards.unseen)?incomingCards.unseen:[];
@@ -7313,7 +7344,17 @@ async function performEnemyAttack(multiplier=1,label="",lifeDrainHeal=0){
     skillState.angelShieldHp-=blocked;dmg-=blocked;
     if(blocked)showFloat(`Shield -${blocked}`,"heal","peep");
   }
-  currentRun.hp=Math.max(0,currentRun.hp-dmg);
+  // Petal Protect is evaluated only here, after real direct damage and
+  // Angel's existing shield, not on poison/burn, misses, or self-costs.
+  const fuwa=hubSave?.companions?.items?.fuwafuwa;
+  const petal=activeCharacterId==="angel"&&fuwa?.unlocked===true&&fuwa.owner==="angel"&&fuwa.placement==="placed"&&currentRun.hp>0&&dmg>=currentRun.hp&&!currentRun.companionFx?.petalUsed;
+  if(petal){
+    currentRun.companionFx=currentRun.companionFx||{momentum:false,emergencyUsed:false};
+    currentRun.companionFx.petalUsed=true;
+    window.DuckieMomokoEnemyMove?.petalProtected?.();
+    const pct=window.DuckieCompanionAbilities.pick(window.DuckieCompanionAbilities.TABLES.petalProtectPct,fuwa.affection);
+    currentRun.hp=Math.max(1,Math.min(currentRun.maxHp,Math.ceil(currentRun.maxHp*pct/100)));
+  }else currentRun.hp=Math.max(0,currentRun.hp-dmg);
   setHeroFrame(heroHurtFrame());addHeroVisualClass("hurt-pop");
   showFloat(`-${dmg}`,"damage","peep");renderPeepHp();
   if(lifeDrainHeal>0 && currentEnemy.hpNow>0){
@@ -7324,7 +7365,8 @@ async function performEnemyAttack(multiplier=1,label="",lifeDrainHeal=0){
   }
   await sleep(420);removeHeroVisualClass("hurt-pop");refs.sprite?.classList.remove("attack-pop");
   restoreHeroIdleFrame();
-  if(currentRun.hp<=0) endRun(false);
+  if(petal){setMessage("Fuwa-Fuwa's Petal Protect saved Angel with a flurry of petals! ♡");showFloat("Petal Protect!","heal","peep");await sleep(900);}
+  else if(currentRun.hp<=0) endRun(false);
   else if(!label) setMessage(crit?`${currentEnemy.name} landed a critical hit!`:`${heroDisplayName()} is ready!`);
   return dmg;
 }
@@ -8949,9 +8991,10 @@ setInterval(()=>{
     questSave.eggs.incubators=Array.from({length:6},(_,i)=>{
       const x=questSave.eggs.incubators[i];
       if(!x || typeof x!=='object') return null;
-      return {type:x.type==='shiny'?'shiny':x.type==='rare'?'rare':'common',startAt:Math.max(0,Number(x.startAt)||0),endAt:Math.max(0,Number(x.endAt)||0)};
+      return {type:x.type==='shiny'?'shiny':x.type==='rare'?'rare':'common',startAt:Math.max(0,Number(x.startAt)||0),endAt:Math.max(0,Number(x.endAt)||0),...(Number.isFinite(x.warmFactor)?{warmFactor:x.warmFactor}:{}),...(Number.isFinite(x.warmChangedAt)?{warmChangedAt:x.warmChangedAt}:{})};
     });
     if(!questSave.eggs.lastHatch || typeof questSave.eggs.lastHatch!=='object') questSave.eggs.lastHatch=null;
+    syncWarmComfort();
   }
   ensureExpansionSave();
 
@@ -9007,7 +9050,7 @@ setInterval(()=>{
   function eggDefinition(type){return type==='shiny'?{type:'shiny',name:'Shiny Egg',image:'assets/gimmicks/shiny-egg.png',ms:SHINY_EGG_MS}:type==='rare'?{type:'rare',name:'Rare Egg',image:'assets/eggs/Rare-egg.png',ms:RARE_EGG_MS}:{type:'common',name:'Common Egg',image:'assets/eggs/Common-egg.png',ms:COMMON_EGG_MS};}
   function fmtRemaining(ms){const sec=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;if(h)return `${h}h ${String(m).padStart(2,'0')}m`;return `${m}m ${String(s).padStart(2,'0')}s`;}
   function emptyIncubator(){ensureExpansionSave();return questSave.eggs.incubators.findIndex(x=>!x);}
-  function startEgg(type,preferredSlot=null,replace=false){const def=eggDefinition(type);const target=Number.isInteger(preferredSlot)&&preferredSlot>=0&&preferredSlot<6?preferredSlot:emptyIncubator();if(target<0){setMessage('All six nests are busy!');return false;}const existing=questSave.eggs.incubators[target];if(existing&&!replace){setMessage('That nest already has an egg.');return false;}if(specialQty(`${type}-egg`)<=0){setMessage(`You do not have a ${def.name}.`);return false;}if(!useInventory(`${type}-egg`,1))return false;if(existing&&replace)addInventory(`${existing.type}-egg`,1);const now=Date.now();questSave.eggs.incubators[target]={type,startAt:now,endAt:now+def.ms};persistAll();renderHatchery();refreshFeatureBadges();closeEggInventory();closeHatchDetail();return true;}
+  function startEgg(type,preferredSlot=null,replace=false){const def=eggDefinition(type);const target=Number.isInteger(preferredSlot)&&preferredSlot>=0&&preferredSlot<6?preferredSlot:emptyIncubator();if(target<0){setMessage('All six nests are busy!');return false;}const existing=questSave.eggs.incubators[target];if(existing&&!replace){setMessage('That nest already has an egg.');return false;}if(specialQty(`${type}-egg`)<=0){setMessage(`You do not have a ${def.name}.`);return false;}if(!useInventory(`${type}-egg`,1))return false;if(existing&&replace)addInventory(`${existing.type}-egg`,1);const now=Date.now();const factor=window.DuckieCompanions?.warmFactor(hubSave)||1;questSave.eggs.incubators[target]={type,startAt:now,endAt:now+def.ms*factor,warmFactor:factor,warmChangedAt:now};persistAll();renderHatchery();refreshFeatureBadges();closeEggInventory();closeHatchDetail();return true;}
   function baseEggCandidates(type){const excluded=new Set(['mimic','rotten-egg','lucky-cat','angy-duck','plushbun','gift-mimic']);if(type==='shiny')return BUDDY_CATALOG.filter(e=>e.shiny&&!excluded.has(e.enemyId));const normals=BUDDY_CATALOG.filter(e=>!e.shiny&&!excluded.has(e.enemyId));if(type==='common')return normals.filter(e=>!e.boss);const bosses=normals.filter(e=>e.boss),nonboss=normals.filter(e=>!e.boss);return Math.random()<.65?bosses:nonboss;}
   function rollEggBuddy(type){const pool=baseEggCandidates(type);let entry=pool[Math.floor(Math.random()*pool.length)]||BUDDY_CATALOG.find(e=>!e.shiny&&!e.boss);if(type==='shiny')return entry;const shinyRate=type==='rare'?RARE_EGG_SHINY_RATE:BASE_SHINY_RATE;if(entry&&Math.random()<shinyRate){const shiny=BUDDY_CATALOG.find(e=>e.enemyId===entry.enemyId&&e.shiny);if(shiny)entry=shiny;}return entry;}
   function grantCatalogBuddy(entry){ensureBuddySave();const existing=hubSave.buddies.collection[entry.key];if(existing){existing.quantity=Math.max(1,Number(existing.quantity)||1)+1;return existing;}const record={key:entry.key,enemyId:entry.enemyId,variantId:entry.variantId,name:entry.name,image:entry.image,idle:Array.isArray(entry.idle)?entry.idle.slice():[entry.image].filter(Boolean),shiny:Boolean(entry.shiny),boss:Boolean(entry.boss),quantity:1,capturedAt:Date.now()};hubSave.buddies.collection[entry.key]=record;return record;}

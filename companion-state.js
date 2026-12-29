@@ -9,7 +9,9 @@
     renji:    { name: "Renji",     owner: "momoko" },
     mimori:   { name: "Mimori",    owner: "momoko" },
     mushi:    { name: "Mushi",     owner: "shiyu" },
-    peepers:  { name: "Peepers",   owner: "peep" }
+    peepers:  { name: "Peepers",   owner: "peep" },
+    fuwafuwa: { name: "Fuwa-Fuwa", owner: "angel" },
+    pep:      { name: "Pep",       owner: "peep" }
   };
   const SIBLING_UNLOCKS = { parapara: "nemunemu", renji: "mimori" };
   const SIBLING_TAP_THRESHOLD = 50;
@@ -193,10 +195,52 @@
     return { count, final };
   }
 
+  // Only actual completed requests count. Legacy retained history is evidence,
+  // not an estimate of entries pruned by the old bounded event log.
+  const REQUEST_TYPES = new Set(["sick","delivery","gift","activity"]);
+  const REQUEST_THRESHOLD = 50, DUCK_THRESHOLD = 50;
+  function requestIds(eventState){
+    const out=new Set((Array.isArray(eventState?.fuwaCompletedRequestIds)?eventState.fuwaCompletedRequestIds:[]).filter(id=>typeof id==="string"&&id));
+    const rows=[...(Array.isArray(eventState?.events)?eventState.events:[]),...(Array.isArray(eventState?.history)?eventState.history:[])];
+    for(const e of rows){
+      if(e?.status==="finished"&&REQUEST_TYPES.has(e.type)&&typeof e.id==="string"&&e.id)out.add(e.id);
+    }
+    return Array.from(out).slice(0,REQUEST_THRESHOLD);
+  }
+  function unlockEarned(save,eventState,ducks,now){
+    const got=[];
+    if(!get(save,"fuwafuwa").flags.testAutoUnlockBlocked&&requestIds(eventState).length>=REQUEST_THRESHOLD&&unlock(save,"fuwafuwa",now))got.push("fuwafuwa");
+    if(!get(save,"pep").flags.testAutoUnlockBlocked&&new Set((Array.isArray(ducks)?ducks:[]).filter(d=>typeof d==="string"&&d)).size>=DUCK_THRESHOLD&&unlock(save,"pep",now))got.push("pep");
+    return got;
+  }
+  // A deadline is an offline-safe representation of *remaining* standardized
+  // work. At a change, settle the elapsed old-rate interval, then translate
+  // only its remaining work to the new rate. Never alter an already-ready egg.
+  const WARM_FACTORS=[.90,.85,.80,.75,.70];
+  function warmFactor(save){
+    const r=save?.companions?.items?.pep;
+    return r?.unlocked===true&&r.owner==="peep"&&r.placement==="placed"?WARM_FACTORS[tier(r.affection)]:1;
+  }
+  function rescaleEggs(save,now=Date.now()){
+    const slots=save?.duckQuest?.eggs?.incubators;
+    if(!Array.isArray(slots))return false;
+    let changed=false;
+    const factor=warmFactor(save);
+    for(const egg of slots){
+      if(!isObj(egg)||!Number.isFinite(egg.endAt))continue;
+      const prior=[1,...WARM_FACTORS].includes(egg.warmFactor)?egg.warmFactor:1;
+      if(prior===factor)continue;
+      const transition=Math.max(now,Number(egg.warmChangedAt)||0,Number(egg.startAt)||0);
+      if(egg.endAt>transition)egg.endAt=transition+(egg.endAt-transition)*factor/prior;
+      egg.warmFactor=factor;egg.warmChangedAt=transition;changed=true;
+    }
+    return changed;
+  }
+
   root.DuckieCompanions = {
     ROSTER, MAX_AFFECTION, DAILY_TAP_CAP, SIBLING_TAP_THRESHOLD, TIER_STARTS, HUNT_CHANCE, HUNT_DISCOVERIES,
     rollPeepersHunt, huntActive, huntProgress, registerHuntDiscovery,
-    localDayKey, ensure, get, merge, unlock, tier, setPlacement, registerTap, completeSiblingReunion
+    localDayKey, ensure, get, merge, unlock, tier, setPlacement, registerTap, completeSiblingReunion, requestIds, unlockEarned, REQUEST_TYPES, REQUEST_THRESHOLD, DUCK_THRESHOLD, warmFactor, rescaleEggs
   };
   if (typeof module !== "undefined" && module.exports) module.exports = root.DuckieCompanions;
 })(typeof window !== "undefined" ? window : globalThis);
