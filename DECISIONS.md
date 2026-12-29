@@ -64,3 +64,6 @@ Approved in the separate TEST developer profile for all six companions. Offer lo
 
 ### Character theme color refinement (2026-12-29 — owner approved)
 - Shiyu's pink changes to muted dusty rose (#D8B8C6); Osamu's third swatch changes to burnt orange (#C47B45); Minako's blue changes to golden yellow (#F3D674), also used on selected UI controls. Preserve all other palette colors, theme IDs and unlock requirements.
+
+### Final 35 character palettes (2026-12-29 — owner approved)
+- The final owner-supplied five HEX swatches for every named character, recorded in character-ui-themes.js, supersede previous provisional colors. The fifth is the exact Inventory accent; choose contrasting foregrounds. Keep exact swatches and theme IDs, names, requirements, legacy themes and saved selections. For dark-base palettes, derive readable shared text and tonal UI surfaces; for raw accent buttons and badges, choose contrasting text independently. Minako follows the common selected-control mapping; her fifth color is now pink. No new unlock, progression or save behavior.
