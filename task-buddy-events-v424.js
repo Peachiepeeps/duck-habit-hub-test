@@ -38,7 +38,7 @@
   for(const e of [...state.events,...state.history])if(e?.status==='finished'&&['sick','delivery','gift','activity'].includes(e.type)&&typeof e.id==='string'&&e.id)ids.add(e.id);
   state.fuwaCompletedRequestIds=Array.from(ids).slice(0,50);
  }
- function persist(){keepFuwaProgress();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('Buddy event save unavailable',e)}}
+ function persist(){keepFuwaProgress();try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){console.warn('Buddy event save unavailable',e);return false}}
  function eNode(tag,cl,tx){const n=document.createElement(tag);if(cl)n.className=cl;if(tx!==undefined)n.textContent=tx;return n}
  function eBtn(label,fn,cl='small-action'){const b=eNode('button',cl,label);b.type='button';b.addEventListener('click',fn);return b}
  function key(a,b){return [String(a),String(b)].sort().join(':')}
@@ -207,7 +207,17 @@
   showModal('Events & Requests',c);
  }
  function historyMenu(focus){const c=eNode('div','v424-requests');const rows=state.history.filter(e=>focus==='all'||participants(e).includes(focus)).slice(-20).reverse();for(const ev of rows)c.append(eNode('div','v424-request-card',`${TYPES[ev.type]}: ${ev.type==='conversation'?ev.sceneTitle:names(ev.buddy||ev.recipient)}`));c.append(eBtn('Back',()=>requestMenu(focus)));showModal('Recent Completed Events',c)}
- function finish(ev){if(ev.status==='finished')return;ev.status='finished';keepFuwaProgress();state.history.push({...ev});state.history=state.history.slice(-20);persist();updateIcons();}
+ function finish(ev){
+  if(ev.status==='finished')return;
+  ev.status='finished';keepFuwaProgress();state.history.push({...ev});state.history=state.history.slice(-20);
+  const saved=persist();updateIcons();
+  // Notify only after an eligible completion is stored. The host can show
+  // this above the room even when an accepted activity finishes off-screen.
+  if(saved&&['sick','delivery','gift','activity'].includes(ev.type)){
+   if(window.parent===window)notice('Request Complete!');
+   else window.parent.postMessage({type:'duckie-buddy:request-complete',id:ev.id},location.origin);
+  }
+ }
  function openEvent(ev){switch(ev.type){case'sick':return sickMenu(ev);case'delivery':return deliveryMenu(ev);case'gift':return giftMenuRequest(ev);case'activity':return activityMenu(ev);case'conversation':return conversationMenu(ev);case'thankyou':{const c=eNode('div','v424-event-body');c.append(eNode('p',null,`${names(ev.sender)} says: Thank you so much for ${itemName(ev.item)}! ♡`));c.append(eBtn('Aww, you’re welcome!',()=>{finish(ev);hideModal()},'shop-primary'));showModal('Thank You ♡',c);return}}}
  function sickMenu(ev){const c=eNode('div','v424-event-body');c.append(eNode('p',null,`${names(ev.buddy)} is feeling sick and could use some medicine.`));c.append(eNode('p','note',`Medicine in inventory: ${state.medicine} (stockpilable, only used for illness).`));
   const menuBar=eNode('div','v424-actions');

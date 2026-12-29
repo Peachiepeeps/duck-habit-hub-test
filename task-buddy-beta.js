@@ -94,6 +94,12 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     window.addEventListener('message',(event)=>{
       if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
       if(event.data?.type==='duckie-buddy:close')hide();
+      if(event.data?.type==='duckie-buddy:request-complete'){
+        // The source/origin guard above binds the message to this room.
+        // The companion UI independently verifies the saved completion.
+        window.DuckieCompanionHome?.requestComplete(event.data.id);
+        return;
+      }
       if(event.data?.type==='duckie-buddy:mushi-unlock'){
         try{
           if(typeof save!=='undefined'&&window.DuckieCompanions&&typeof persist==='function'){

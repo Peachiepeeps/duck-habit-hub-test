@@ -141,6 +141,15 @@
   .cmp-note{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:330;width:80%;background:#FFE9F1;border:1px solid #F0C4D6;color:#8A4A63;border-radius:14px;padding:8px 10px;font-size:12px;text-align:center}
   .cmp-pop{text-align:center;font-size:15px;margin:8px 0}
   .cmp-pop canvas{display:block;margin:0 auto;width:42%;aspect-ratio:1;border-radius:18px;background:#fff;border:2px solid #E8B8CB}
+  #cmpMilestoneNotice{position:fixed;z-index:2147483647;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(88vw,340px);box-sizing:border-box;padding:12px 16px;background:#FFF1F6;border:2px solid #E8B8CB;border-radius:18px;box-shadow:0 4px 0 #C99BAE,0 5px 24px #593C5133;color:#6B3F52;text-align:center;pointer-events:none;font-family:inherit}
+  #cmpMilestoneNotice[hidden]{display:none}
+  #cmpMilestoneNotice[data-kind="welcome"]{top:50%;transform:translate(-50%,-50%);pointer-events:auto}
+  #cmpMilestoneNotice h2{font-size:18px;margin:0 0 5px;color:#A34C70}
+  #cmpMilestoneNotice p{font-size:14px;line-height:1.4;margin:5px 0}
+  #cmpMilestoneNotice canvas{display:block;width:82px;height:82px;margin:8px auto;border-radius:12px;background:#fff;border:1px solid #E8B8CB}
+  #cmpMilestoneNotice[data-companion="pep"]{background:#FFF3E6;border-color:#C9A083;color:#745139}
+  #cmpMilestoneNotice[data-companion="pep"] h2{color:#825B40}
+  #cmpMilestoneNotice[data-companion="pep"] .cmp-btn{background:#996D4E}
   #cmpBubble{position:absolute;z-index:91;right:3%;max-width:30%;padding:7px 10px;border-radius:16px;background:#fff;border:2px solid #E8B8CB;color:#8A4A63;font-weight:800;font-size:13px;line-height:1.2;cursor:pointer;display:none;box-shadow:0 2px 0 #F0C4D6;font-family:inherit}
   #cmpBubble.on{display:block}
   .cmp-hunting .hotspot,.cmp-hunting .peep-hotspot,.cmp-hunting #taskShelfButton,.cmp-hunting #wingDuckSlots,.cmp-hunting #wingDuckSlots *{pointer-events:none!important}
@@ -693,23 +702,85 @@
   paw.addEventListener("click", ev => { ev.stopPropagation(); if (owned().length) open({ name: "menu" }); });
   overlay.addEventListener("click", ev => { if (ev.target === overlay && !view.name.startsWith("reunion")) closeAll(); });
 
-  function checkEarned(){
+  // A host-level card sits above Task Buddy's iframe, not behind it. Request
+  // notices are brief; earned welcome notices wait for acknowledgment and
+  // survive a reload. Neither changes the original placement choice.
+  const milestone = el("section");
+  milestone.id="cmpMilestoneNotice"; milestone.hidden=true;
+  document.body.appendChild(milestone);
+  const requestSeen=new Set();
+  let requestTimer=null,requestTotal=0,activeWelcome=null;
+  function readEvents(){
     let events=null;
     try{events=JSON.parse(localStorage.getItem("dd-test:duckieTaskBuddyEvents_v424")||"null")}catch(_){}
-    const ducks=(save.unlockedDucks||[]).map(normalizeDuckId).filter(id=>id&&DUCKS[id]);
+    return events;
+  }
+  function earnedDucks(){
+    return (save.unlockedDucks||[]).map(normalizeDuckId).filter(id=>id&&DUCKS[id]);
+  }
+  function showWelcome(events,ducks){
+    if(requestTimer!==null)return;
+    const eligible={fuwafuwa:C.requestIds(events).length>=C.REQUEST_THRESHOLD,pep:new Set(ducks).size>=C.DUCK_THRESHOLD};
+    const id=["fuwafuwa","pep"].find(id=>{
+      const r=rec(id);
+      // Recover a previously missed v24.534 inventory welcome only when
+      // the real threshold is evidenced; don't re-grant or move anything.
+      return r.unlocked&&!r.flags.earnedWelcomeAcknowledged&&(r.flags.earnedWelcomePending||(r.placement==="inventory"&&eligible[id]));
+    });
+    if(!id){if(activeWelcome){milestone.hidden=true;milestone.replaceChildren();activeWelcome=null}return;}
+    if(activeWelcome===id&&!milestone.hidden)return;
+    activeWelcome=id;
+    milestone.dataset.kind="welcome";milestone.dataset.companion=id;
+    milestone.setAttribute("role","dialog");milestone.setAttribute("aria-label","Welcome home, "+INFO[id].name+"!");
+    milestone.removeAttribute("aria-live");
+    const title=el("h2","","Welcome home, "+INFO[id].name+"!");
+    const name=id==="fuwafuwa"?"Angel":"Peep";
+    const detail=el("p","",INFO[id].name+" has joined "+name+"'s companion inventory! Visit "+name+"'s Home Hub to invite them home. ♡");
+    const ok=el("button","cmp-btn","Okay!");ok.type="button";
+    ok.addEventListener("click",()=>{
+      const before=structuredClone(save.companions);
+      rec(id).flags.earnedWelcomeAcknowledged=true;
+      try{persist();}catch(error){save.companions=before;detail.textContent="Could not save. Please try again.";return;}
+      activeWelcome=null;milestone.hidden=true;milestone.replaceChildren();
+      showWelcome(readEvents(),earnedDucks());
+    });
+    milestone.replaceChildren(title,portrait(id,"cmp-milestone-art"),detail,ok);
+    milestone.hidden=false;
+  }
+  function requestComplete(id){
+    if(typeof id!=="string"||!id||requestSeen.has(id))return;
+    const events=readEvents();
+    // The room postMessage is a notification, not authoritative progression.
+    const rows=[...(Array.isArray(events?.events)?events.events:[]),...(Array.isArray(events?.history)?events.history:[])];
+    if(!rows.some(e=>e?.id===id&&e.status==="finished"&&["sick","delivery","gift","activity"].includes(e.type)))return;
+    requestSeen.add(id);requestTotal++;
+    if(requestTimer!==null)clearTimeout(requestTimer);
+    activeWelcome=null;milestone.dataset.kind="request";delete milestone.dataset.companion;
+    milestone.setAttribute("role","status");milestone.setAttribute("aria-live","polite");milestone.removeAttribute("aria-label");
+    const title=requestTotal===1?"Request Complete!":requestTotal+" Requests Complete!";
+    const count=C.requestIds(events).length;
+    milestone.replaceChildren(el("h2","",title),el("p","",rec("fuwafuwa").unlocked?"Nicely done! ♡":"Fuwa-Fuwa: "+count+"/"+C.REQUEST_THRESHOLD+" completed requests ♡"));
+    milestone.hidden=false;
+    requestTimer=setTimeout(()=>{requestTimer=null;requestTotal=0;milestone.hidden=true;milestone.replaceChildren();checkEarned();},2800);
+    checkEarned();
+  }
+  function checkEarned(){
+    const events=readEvents();
+    const ducks=earnedDucks();
     const previous=structuredClone(save.companions);
     const got=C.unlockEarned(save,events,ducks);
     if(got.length){
+      for(const id of got)rec(id).flags.earnedWelcomePending=true;
       try{persist();}catch(error){save.companions=previous;console.warn("Could not persist earned companion",error);return;}
-      for(const id of got)showToast(INFO[id].name+" joined your companion inventory! ♡");
       syncPaw();
       if(view.name==="menu")render();
     }
+    showWelcome(events,ducks);
   }
   window.addEventListener("storage",e=>{if(e.key==="dd-test:duckieTaskBuddyEvents_v424")checkEarned();});
   checkEarned();
   setInterval(() => { checkEarned(); checkReunions(); syncSprites(); syncHunt().catch(() => {}); syncPaw(); if (view.name !== "closed" && !view.name.startsWith("reunion") && !owned().length) closeAll(); }, 400);
   syncSprites(); syncPaw();
 
-  window.DuckieCompanionHome = { open: () => open({ name: "menu" }), sync: () => { syncSprites(); syncHunt().catch(() => {}); syncPaw(); }, PREFS };
+  window.DuckieCompanionHome = { open: () => open({ name: "menu" }), sync: () => { syncSprites(); syncHunt().catch(() => {}); syncPaw(); }, requestComplete, PREFS };
 })();
