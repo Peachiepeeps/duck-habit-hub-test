@@ -1,5 +1,5 @@
-const APP_CACHE='dd-test-app-24.533';
-const MEDIA_CACHE='dd-test-media-24.533';
+const APP_CACHE='dd-test-app-24.534';
+const MEDIA_CACHE='dd-test-media-24.534';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
 const ESSENTIAL_MEDIA=[
@@ -22,7 +22,7 @@ const ESSENTIAL_SHELL=[
   "./crane-game/play-v24-40.html",
   "./crane-game/script-v24-40.js?v=24.526",
   "./crane-game/style-v24-40.css?v=24.526-255",
-  "./developer-profile.js?v=24.533",
+  "./developer-profile.js?v=24.534",
   "./duck-quest-v11-portrait-skills.js?v=buddy-v11",
   "./duck-quest/css/bao-cafe-v299.css?v=24.526-299",
   "./duck-quest/css/character-roster-v411.css?v=24.533",
@@ -133,8 +133,8 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.533",
-  "./manifest.webmanifest?v=24.533-287",
+  "./manifest.webmanifest?v=24.534",
+  "./manifest.webmanifest?v=24.534-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
