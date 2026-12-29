@@ -40,6 +40,9 @@
       box-shadow:0 3px 0 rgba(102,67,61,.15)!important;font-size:.72rem!important;font-weight:900!important;
       letter-spacing:.05em!important;
     }
+    #warmComfortPep{display:inline-flex;gap:4px;align-items:center;margin-left:5px;border:2px solid #a77d5b;border-radius:10px;background:#f3dcc7;color:#74543e;padding:2px 5px;font:800 .65rem system-ui;vertical-align:middle}
+    #warmComfortPep[hidden]{display:none}
+    #warmComfortPep canvas{width:24px;height:24px;image-rendering:pixelated}
     #hatcheryScreenV179 .hatch-inventory-button{
       min-height:34px!important;padding:5px 9px!important;border:2px solid #8c625d!important;border-radius:10px!important;
       background:#fff6df!important;color:#6f4a45!important;box-shadow:0 3px 0 rgba(102,67,61,.18)!important;font-weight:900!important;
@@ -107,7 +110,7 @@
   screen.setAttribute('aria-label','Hatching Area');
   screen.innerHTML=`
     <div class="hatchery-v179-topbar">
-      <div class="hatchery-v179-title">Hatching Area</div>
+      <div class="hatchery-v179-title">Hatching Area <span id="warmComfortPep" hidden><canvas width="164" height="145" aria-hidden="true"></canvas><span></span></span></div>
       <button id="hatchInventoryButton" class="hatch-inventory-button" type="button">Inventory <span id="hatchInventoryCount" class="count">0</span></button>
     </div>
     <div id="hatchWorldReady" class="hatch-world-ready hidden">An egg is ready! ✨</div>
@@ -149,7 +152,18 @@
     ['homeScreen','dashScreen','charmScreen','buddyScreen','battleScreen','resultScreen'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
     document.querySelectorAll('.quest-modal').forEach(el=>{el.classList.add('hidden');el.setAttribute('aria-hidden','true');});
   }
+  const pepBadge=document.getElementById("warmComfortPep"),pepImage=new Image();
+  pepImage.onload=()=>{pepBadge?.querySelector("canvas")?.getContext("2d")?.drawImage(pepImage,725,1647,164,145,0,0,164,145);};
+  pepImage.src="../assets/companions/Pep-idle-1.png";
+  function updatePepBadge(){
+    const factor=window.DuckieCompanions?.warmFactor(hubSave)||1;
+    const pct=Math.round((1-factor)*100);
+    pepBadge.hidden=!pct;
+    pepBadge.title=pct?`Pep's Warm Comfort: ${pct}% reduced incubation duration`:"";
+    pepBadge.querySelector("span").textContent=pct?"−"+pct+"%":"";
+  }
   function render(){
+    updatePepBadge();
     try{api?.renderHatchery?.();}catch(error){console.warn('v24.179 hatchery render',error);}
   }
   function open(){
