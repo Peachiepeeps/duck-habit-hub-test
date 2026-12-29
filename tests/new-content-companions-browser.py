@@ -268,7 +268,7 @@ with sync_playwright() as p:
  page.wait_for_function("()=>!!document.querySelector('[data-companion=fuwafuwa]')")
  page.wait_for_function("""()=>{const im=document.querySelector('[data-companion=fuwafuwa] img');return im?.complete&&im.naturalWidth>0}""")
  # Compare exact rendered data URL pixels to the upper-body band of the original source.
- crop=page.evaluate("""async()=>{const im=document.querySelector('[data-companion=fuwafuwa] img'),src=new Image();src.src='../assets/companions/Fuwa-Fuwa.png';await src.decode();const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;const x=c.getContext('2d');x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,x1=-1,y0=c.height,y1=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++)if(d[(y*c.width+i)*4+3]>16){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,y);y1=Math.max(y1,y)}const ch=Math.round((y1-y0+1)*.62);let l=c.width,r=-1;for(let y=y0;y<y0+ch;y++)for(let i=x0;i<=x1;i++)if(d[(y*c.width+i)*4+3]>16){l=Math.min(l,i);r=Math.max(r,i)}const cw=r-l+1,z=Math.max(cw,ch),expected=document.createElement('canvas');expected.width=expected.height=z;expected.getContext('2d').drawImage(src,l,y0,cw,ch,Math.round((z-cw)/2),z-ch,cw,ch);return {match:im.src===expected.toDataURL(),size:im.naturalWidth,full:y1-y0+1}}""")
+ crop=page.evaluate("""async()=>{const im=document.querySelector('[data-companion=fuwafuwa] img'),src=new Image();src.src='../assets/companions/Fuwa-Fuwa.png';await src.decode();const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;const x=c.getContext('2d');x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,x1=-1,y0=c.height,y1=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++)if(d[(y*c.width+i)*4+3]>16){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,y);y1=Math.max(y1,y)}const ch=Math.round((y1-y0+1)*.62);let l=c.width,r=-1;for(let y=y0;y<y0+ch;y++)for(let i=x0;i<=x1;i++)if(d[(y*c.width+i)*4+3]>16){l=Math.min(l,i);r=Math.max(r,i)}const cw=r-l+1,z=Math.max(cw,ch),expected=document.createElement('canvas');expected.width=expected.height=z;expected.getContext('2d').drawImage(src,l,y0,cw,ch,Math.round((z-cw)/2),Math.max(0,z-ch-Math.round(z*.08)),cw,ch);return {match:im.src===expected.toDataURL(),size:im.naturalWidth,full:y1-y0+1}}""")
  assert crop['match'] and crop['size']<crop['full'],crop
  print('PASS Fuwa battle icon uses exact original centered upper-body crop, not full sprite',flush=True)
  click('[data-companion=fuwafuwa]')
@@ -398,6 +398,29 @@ with sync_playwright() as p:
  assert q.evaluate("()=>getFurnitureDuckDisplays().shelf['3']")==ducks[1][0]
  assert q.evaluate("()=>JSON.stringify(currentRoomExpansionState().duckSlots)")==original
  print('PASS main six-level bookshelf actual direct and Duckipedia placement, replace/remove/reload, expanded shelf unchanged',flush=True)
+
+ # Character themes: all 35 boundaries, using the real Quest progression model.
+ q.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+ q.wait_for_function("()=>typeof questThemeRequirementMet==='function'&&window.DuckieCharacterThemes?.length===35")
+ boundary=q.evaluate("""()=>{const ts=DuckieCharacterThemes;function seed(n){hubSave.loveInterests=hubSave.loveInterests||{};for(const t of ts){const r=t.requirement;if(r.npc==='demon')hubSave.angelDemonReunion={totalEncounters:n,firstMet:true};else if(r.npc){hubSave.loveInterests[r.npc]={duckQuestEncountersV412:n,firstReunionComplete:true,repeatsCompleted:n-1};}else{const h=normalizeCharacterQuestProgress(questSave[r.character]||{});h.areas.meadow.unlockedRank=n+1;questSave[r.character]=h;}}}questSave.uiThemesUnlocked=['classic-cream','peep-picnic'];seed(9);normalizeQuestUiThemeState();const locked=ts.every(t=>!questSave.uiThemesUnlocked.includes(t.id));seed(10);normalizeQuestUiThemeState();const unlocked=ts.every(t=>questSave.uiThemesUnlocked.includes(t.id));return {locked,unlocked,old:questSave.uiThemesUnlocked.includes('peep-picnic'),ids:new Set(ts.map(t=>t.id)).size,total:QUEST_UI_THEMES.length}}""")
+ assert boundary=={'locked':True,'unlocked':True,'old':True,'ids':35,'total':54},boundary
+ q.evaluate("()=>{syncQuestThemeIntoHubSave();persistAll();openUiThemePicker()}")
+ assert q.locator('[data-theme-id^=character-]').count()==35
+ q.locator('[data-theme-id=character-angel]').click()
+ assert q.evaluate("()=>document.body.dataset.questTheme")=='character-angel'
+ contrast=q.evaluate("""()=>{const luminance=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const c=getComputedStyle(document.body),get=k=>c.getPropertyValue(k).trim();return {id:t.id,ratio:Math.min(...['--quest-bg-a','--quest-bg-b','--quest-surface','--quest-surface-2','--quest-button','--quest-selected'].flatMap(bg=>['--brown','--quest-muted'].map(fg=>ratio(get(fg),get(bg)))))} })}""")
+ assert all(x['ratio']>=4.5 for x in contrast),contrast
+ q.evaluate("()=>{questSave.uiTheme='character-angel';applyQuestUiTheme();syncQuestThemeIntoHubSave();persistAll()}")
+ q.goto(URL+'/index.html',wait_until='domcontentloaded')
+ q.wait_for_function("()=>document.body.dataset.questTheme==='character-angel'")
+ assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#f9f6ff'
+ for path in ['bakery/index.html','bao-cafe/index.html','duckdoku/index.html','memory-game/index.html','sort-game/index.html','crane-game/play-v24-40.html','task-buddy-beta.html']:
+  module=fresh.new_page()
+  module.goto(URL+'/'+path,wait_until='domcontentloaded')
+  module.wait_for_function("()=>document.documentElement.dataset.ddCharacterTheme==='character-angel'")
+  assert module.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim()")=='#f9f6ff',path
+  module.close()
+ print('PASS 35 character themes unlock independently at 10, original unlock preserved, text contrast across palette surfaces, actual equip persisted into Hub and all seven separate game routes',flush=True)
 
  fresh.close()
  browser.close()
