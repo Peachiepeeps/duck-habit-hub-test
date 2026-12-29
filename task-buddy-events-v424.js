@@ -33,7 +33,12 @@
  let entryNumber=0;
  let rewardCallbacks=new Map();
  function uid(){serial++;state.serial=serial;return 'v424-'+Date.now()+'-'+serial}
- function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('Buddy event save unavailable',e)}}
+ function keepFuwaProgress(){
+  const ids=new Set((Array.isArray(state.fuwaCompletedRequestIds)?state.fuwaCompletedRequestIds:[]).filter(x=>typeof x==='string'&&x));
+  for(const e of [...state.events,...state.history])if(e?.status==='finished'&&['sick','delivery','gift','activity'].includes(e.type)&&typeof e.id==='string'&&e.id)ids.add(e.id);
+  state.fuwaCompletedRequestIds=Array.from(ids).slice(0,50);
+ }
+ function persist(){keepFuwaProgress();try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){console.warn('Buddy event save unavailable',e)}}
  function eNode(tag,cl,tx){const n=document.createElement(tag);if(cl)n.className=cl;if(tx!==undefined)n.textContent=tx;return n}
  function eBtn(label,fn,cl='small-action'){const b=eNode('button',cl,label);b.type='button';b.addEventListener('click',fn);return b}
  function key(a,b){return [String(a),String(b)].sort().join(':')}
@@ -131,7 +136,7 @@
    ev.target=ev.activity==='tasks'?1+Math.floor(Math.random()*3):1;
    ev.progress=0;ev.description=({tasks:`Complete ${ev.target} real-life task${ev.target===1?'':'s'}`,pack:'Open a Trading Card Pack',gift:'Give a gift to another Task Buddy',date:'Go on a date with a loved one',room:'Customize the Buddy Room'})[ev.activity];
   }
-  state.events.push(ev);state.recency['event:'+type]=entryNumber;
+  keepFuwaProgress();state.events.push(ev);state.recency['event:'+type]=entryNumber;
   if(state.events.length>500)state.events=state.events.filter(x=>fresh(x)||x.status==='claiming').concat(state.events.filter(x=>!fresh(x)).slice(-40));
   persist();updateIcons();return ev;
  }
@@ -202,7 +207,7 @@
   showModal('Events & Requests',c);
  }
  function historyMenu(focus){const c=eNode('div','v424-requests');const rows=state.history.filter(e=>focus==='all'||participants(e).includes(focus)).slice(-20).reverse();for(const ev of rows)c.append(eNode('div','v424-request-card',`${TYPES[ev.type]}: ${ev.type==='conversation'?ev.sceneTitle:names(ev.buddy||ev.recipient)}`));c.append(eBtn('Back',()=>requestMenu(focus)));showModal('Recent Completed Events',c)}
- function finish(ev){ev.status='finished';state.history.push({...ev});state.history=state.history.slice(-20);persist();updateIcons();}
+ function finish(ev){if(ev.status==='finished')return;ev.status='finished';keepFuwaProgress();state.history.push({...ev});state.history=state.history.slice(-20);persist();updateIcons();}
  function openEvent(ev){switch(ev.type){case'sick':return sickMenu(ev);case'delivery':return deliveryMenu(ev);case'gift':return giftMenuRequest(ev);case'activity':return activityMenu(ev);case'conversation':return conversationMenu(ev);case'thankyou':{const c=eNode('div','v424-event-body');c.append(eNode('p',null,`${names(ev.sender)} says: Thank you so much for ${itemName(ev.item)}! ♡`));c.append(eBtn('Aww, you’re welcome!',()=>{finish(ev);hideModal()},'shop-primary'));showModal('Thank You ♡',c);return}}}
  function sickMenu(ev){const c=eNode('div','v424-event-body');c.append(eNode('p',null,`${names(ev.buddy)} is feeling sick and could use some medicine.`));c.append(eNode('p','note',`Medicine in inventory: ${state.medicine} (stockpilable, only used for illness).`));
   const menuBar=eNode('div','v424-actions');

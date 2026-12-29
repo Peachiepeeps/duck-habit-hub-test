@@ -14,6 +14,8 @@
   const pick = (table, affection) => table[tierIndex(affection)];
 
   const TABLES = {
+    petalProtectPct: [5, 10, 15, 20, 25],
+    warmComfortPct: [10, 15, 20, 25, 30],
     speedBoostDodgePoints: [5, 6, 7, 8, 10],
     swiftMomentumPct: [25, 30, 35, 40, 50],
     nemuDefPct: [5, 6, 7, 8, 10],

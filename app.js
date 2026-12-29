@@ -5514,6 +5514,7 @@ const toast = document.querySelector("#toast");
 function persist() {
   refreshIoOutfitBackup();
   mergeDuckQuestOwnedFields();
+  window.DuckieCompanions?.rescaleEggs(save);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
 }
 
@@ -5524,6 +5525,10 @@ function mergeDuckQuestOwnedFields() {
   try { stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch (_) {}
   if (!stored || typeof stored !== "object") return;
   if (window.DuckieCompanions) save.companions = window.DuckieCompanions.merge(stored.companions, save.companions);
+  if(stored.duckQuest?.eggs){
+    save.duckQuest=save.duckQuest||{};
+    save.duckQuest.eggs=structuredClone(stored.duckQuest.eggs);
+  }
   if (stored.loveInterests && typeof stored.loveInterests === "object") {
     save.loveInterests = save.loveInterests && typeof save.loveInterests === "object" ? save.loveInterests : {};
     for (const [id, theirs] of Object.entries(stored.loveInterests)) {
