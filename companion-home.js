@@ -143,13 +143,11 @@
   .cmp-pop canvas{display:block;margin:0 auto;width:42%;aspect-ratio:1;border-radius:18px;background:#fff;border:2px solid #E8B8CB}
   #cmpMilestoneNotice{position:fixed;z-index:2147483647;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(88vw,340px);box-sizing:border-box;padding:12px 16px;background:#FFF1F6;border:2px solid #E8B8CB;border-radius:18px;box-shadow:0 4px 0 #C99BAE,0 5px 24px #593C5133;color:#6B3F52;text-align:center;pointer-events:none;font-family:inherit}
   #cmpMilestoneNotice[hidden]{display:none}
-  #cmpMilestoneNotice[data-kind="welcome"]{top:50%;transform:translate(-50%,-50%);pointer-events:auto}
+  #cmpMilestoneNotice[data-kind="welcome"]{inset:0;width:auto;transform:none;padding:0;background:rgba(80,50,60,.35);border:0;border-radius:0;box-shadow:none;pointer-events:auto;align-items:center;justify-content:center}
+  #cmpMilestoneNotice[data-kind="welcome"]:not([hidden]){display:flex}
+  #cmpMilestoneNotice[data-kind="welcome"]>.cmp-card{max-width:440px}
   #cmpMilestoneNotice h2{font-size:18px;margin:0 0 5px;color:#A34C70}
   #cmpMilestoneNotice p{font-size:14px;line-height:1.4;margin:5px 0}
-  #cmpMilestoneNotice canvas{display:block;width:82px;height:82px;margin:8px auto;border-radius:12px;background:#fff;border:1px solid #E8B8CB}
-  #cmpMilestoneNotice[data-companion="pep"]{background:#FFF3E6;border-color:#C9A083;color:#745139}
-  #cmpMilestoneNotice[data-companion="pep"] h2{color:#825B40}
-  #cmpMilestoneNotice[data-companion="pep"] .cmp-btn{background:#996D4E}
   #cmpBubble{position:absolute;z-index:91;right:3%;max-width:30%;padding:7px 10px;border-radius:16px;background:#fff;border:2px solid #E8B8CB;color:#8A4A63;font-weight:800;font-size:13px;line-height:1.2;cursor:pointer;display:none;box-shadow:0 2px 0 #F0C4D6;font-family:inherit}
   #cmpBubble.on{display:block}
   .cmp-hunting .hotspot,.cmp-hunting .peep-hotspot,.cmp-hunting #taskShelfButton,.cmp-hunting #wingDuckSlots,.cmp-hunting #wingDuckSlots *{pointer-events:none!important}
@@ -448,14 +446,21 @@
     hunt.art.style.transform = t; hunt.hit.style.transform = t;
     stage.classList.add("cmp-hunting");
   }
-  function renderHuntFound(v) {
+  // Shared one-button companion introduction, used by Peepers and earned welcomes.
+  function companionWelcomeCard(id, message, onOkay) {
     const card = el("div", "cmp-card");
-    card.appendChild(el("div", "cmp-pop")).appendChild(portrait("peepers", ""));
-    card.appendChild(el("div", "cmp-pop", HUNT_MSG[v.count - 1]));
+    card.appendChild(el("div", "cmp-pop")).appendChild(portrait(id, ""));
+    const detail = el("div", "cmp-pop", message);
+    card.appendChild(detail);
     const ok = el("button", "cmp-btn", "Okay!"); ok.type = "button";
-    ok.addEventListener("click", () => { closeAll(); syncSprites(); syncPaw(); });
+    ok.addEventListener("click", () => onOkay(detail));
     card.appendChild(ok);
     return card;
+  }
+  function renderHuntFound(v) {
+    return companionWelcomeCard("peepers", HUNT_MSG[v.count - 1], () => {
+      closeAll(); syncSprites(); syncPaw();
+    });
   }
 
   function syncPaw() {
@@ -733,18 +738,16 @@
     milestone.dataset.kind="welcome";milestone.dataset.companion=id;
     milestone.setAttribute("role","dialog");milestone.setAttribute("aria-label","Welcome home, "+INFO[id].name+"!");
     milestone.removeAttribute("aria-live");
-    const title=el("h2","","Welcome home, "+INFO[id].name+"!");
     const name=id==="fuwafuwa"?"Angel":"Peep";
-    const detail=el("p","",INFO[id].name+" has joined "+name+"'s companion inventory! Visit "+name+"'s Home Hub to invite them home. ♡");
-    const ok=el("button","cmp-btn","Okay!");ok.type="button";
-    ok.addEventListener("click",()=>{
+    const message="Welcome home, "+INFO[id].name+"! "+INFO[id].name+" has joined "+name+"'s companions! Visit "+name+"'s Home Hub to invite them home.";
+    const card=companionWelcomeCard(id,message,detail=>{
       const before=structuredClone(save.companions);
       rec(id).flags.earnedWelcomeAcknowledged=true;
       try{persist();}catch(error){save.companions=before;detail.textContent="Could not save. Please try again.";return;}
       activeWelcome=null;milestone.hidden=true;milestone.replaceChildren();
       showWelcome(readEvents(),earnedDucks());
     });
-    milestone.replaceChildren(title,portrait(id,"cmp-milestone-art"),detail,ok);
+    milestone.replaceChildren(card);
     milestone.hidden=false;
   }
   function requestComplete(id){
