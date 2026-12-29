@@ -414,11 +414,14 @@ with sync_playwright() as p:
  q.goto(URL+'/index.html',wait_until='domcontentloaded')
  q.wait_for_function("()=>document.body.dataset.questTheme==='character-angel'")
  assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#f9f6ff'
- for path in ['bakery/index.html','bao-cafe/index.html','duckdoku/index.html','memory-game/index.html','sort-game/index.html','crane-game/play-v24-40.html','task-buddy-beta.html']:
+ for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
   module=fresh.new_page()
   module.goto(URL+'/'+path,wait_until='domcontentloaded')
   module.wait_for_function("()=>document.documentElement.dataset.ddCharacterTheme==='character-angel'")
   assert module.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim()")=='#f9f6ff',path
+  assert module.locator(selector).count()>0,path
+  actual=module.locator(selector).evaluate("e=>{const s=getComputedStyle(e),rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';return {bg:s.backgroundColor,fg:s.color,expected:[rgb(s.getPropertyValue('--dd-theme-paper')),rgb(s.getPropertyValue('--dd-theme-button'))],ink:rgb(s.getPropertyValue('--dd-theme-ink'))}}")
+  assert actual['bg'] in actual['expected'] and actual['fg']==actual['ink'],(path,actual)
   module.close()
  print('PASS 35 character themes unlock independently at 10, original unlock preserved, text contrast across palette surfaces, actual equip persisted into Hub and all seven separate game routes',flush=True)
 
