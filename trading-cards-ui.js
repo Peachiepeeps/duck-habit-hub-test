@@ -33,7 +33,7 @@
   const panel=document.createElement("section");panel.className="tc-panel hidden";panel.innerHTML=`
     <div class="tc-pack-bar"><img src="${TC.packAsset("card-pack-unopened.png")}" alt="Card Pack"><div><strong>Unopened Card Packs</strong><div><span id="tcPackCount">0</span> ready to open</div></div><button class="tc-open-pack" id="tcOpenPack" type="button">Open 1</button><button class="tc-open-pack" id="tcOpenTenPacks" type="button">Open 10</button></div>
     <p class="tc-pack-chances">Open 10 together: every pack has a chance to be a ✨ Special Pack or ultra-rare 🌟 God Pack (all Rare/Fabled, guaranteed Fabled)!</p>
-    <div class="tc-toolbar"><strong id="tcCollectionCount">0 / ${TC.cards.length} Cards</strong><label>Rarity <select id="tcRarity"><option value="all">All</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="fabled">Fabled</option></select></label><label class="tc-toggle"><input id="tcMissing" type="checkbox"> Show Missing</label></div>
+    <div class="tc-toolbar"><strong id="tcCollectionCount">0 / ${TC.cards.length} Cards</strong><label>Rarity <select id="tcRarity"><option value="all">All</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="super-rare">Super Rare</option><option value="fabled">Fabled</option></select></label><label class="tc-toggle"><input id="tcMissing" type="checkbox"> Show Missing</label></div>
     <div id="tcGrid" class="tc-grid"></div>`;
   tabs.insertAdjacentElement("afterend",panel);
   const dustBar=document.createElement('div');dustBar.className='tc-lilguys-dustbar';
@@ -48,7 +48,7 @@
     return Math.max(0,Math.floor(Number(st?.owned?.[cardId])||0)-colorReserved(st,cardId,'default'));
   }
   function dustSummary(){
-    const values={common:5,uncommon:12,rare:25,fabled:60};let copies=0,dust=0;
+    const values={common:5,uncommon:12,rare:25,"super-rare":25,fabled:60};let copies=0,dust=0;
     for(const card of TC.cards){const amount=safeExtraCounts(state,card.id);copies+=amount;dust+=amount*(values[card.rarity]||5);}
     return {copies,dust};
   }
@@ -70,7 +70,7 @@
         const old=Math.max(0,Math.floor(Number(cards.owned?.[card.id])||0));
         removed=Math.max(0,old-colorReserved(cards,card.id,'default'));
       }
-      if(removed){cards.owned[card.id]=Math.max(0,(Number(cards.owned[card.id])||0)-removed);count+=removed;dust+=removed*({common:5,uncommon:12,rare:25,fabled:60}[card.rarity]||5);}
+      if(removed){cards.owned[card.id]=Math.max(0,(Number(cards.owned[card.id])||0)-removed);count+=removed;dust+=removed*({common:5,uncommon:12,rare:25,"super-rare":25,fabled:60}[card.rarity]||5);}
     }
     cards.powerUpDust=Math.max(0,Number(cards.powerUpDust)||0)+dust;
     TC.writeSave(d);save.tradingCards=d.tradingCards;persist();renderCards();
@@ -111,7 +111,8 @@ function tcGalleryFace(card,opts={}){
   return face;
 }
   function toggleFavorite(id){const i=state.favorites.indexOf(id);if(i>=0)state.favorites.splice(i,1);else state.favorites.push(id);persist();renderCards();}
-  function sortedCards(){return [...TC.cards].filter(card=>rarityFilter==="all"||card.rarity===rarityFilter).filter(card=>showMissing||Number(state.owned[card.id]||0)>0).sort((a,b)=>TC.order[a.rarity]-TC.order[b.rarity]||Number(isFavorite(b.id))-Number(isFavorite(a.id))||a.number.localeCompare(b.number));}
+  function galleryRarity(card){return TC.effectiveRarity(card,save)==="super-rare"?"super-rare":card.rarity;}
+  function sortedCards(){return [...TC.cards].filter(card=>rarityFilter==="all"||galleryRarity(card)===rarityFilter).filter(card=>showMissing||Number(state.owned[card.id]||0)>0).sort((a,b)=>TC.order[galleryRarity(a)]-TC.order[galleryRarity(b)]||Number(isFavorite(b.id))-Number(isFavorite(a.id))||a.number.localeCompare(b.number));}
   function renderCards(){
     syncCardState();const ownedCount=TC.cards.filter(card=>Number(state.owned[card.id]||0)>0).length;
     panel.querySelector("#tcCollectionCount").textContent=`${ownedCount} / ${TC.cards.length} Cards`;refreshDustButton();
@@ -250,7 +251,7 @@ function tcGalleryFace(card,opts={}){
         packSessionOpened=1;
         packSessionSpecials=packSessionResults.filter(p=>p.kind==='special').length;
         packSessionGods=packSessionResults.filter(p=>p.kind==='god').length;
-        for(const pack of packSessionResults){pack.cards=pack.cards.map(card=>{const variantId=TC.pickRandomVariant?.(card)||'default';TC.grantCard(save,card.id,1,{variantId,source:'pack'});return {...card,packVariantId:variantId};});}
+        for(const pack of packSessionResults){pack.cards=pack.cards.map(card=>{const variantId=TC.pickRandomVariant?.(card)||'default';if(card.pullRarity==="super-rare")TC.grantSuperRare(save,card.id,{variantId,source:"pack"});else TC.grantCard(save,card.id,1,{variantId,source:"pack"});return {...card,packVariantId:variantId};});}
         persist();syncCardState();renderCards();
         if(draw.kind!=='normal')packLayer.classList.add(draw.kind==='god'?'tc-pack-god':'tc-pack-special');
         note.textContent=draw.kind==='god'?'🌟 An incredible glow!':draw.kind==='special'?'✨ Something sparkles inside!':'Rrrip!';
@@ -366,8 +367,8 @@ function tcGalleryFace(card,opts={}){
   const TC=window.DuckieTradingCards;
   if(!TC?.cardCraft) return;
 
-  const DUST_VALUES={common:5,uncommon:12,rare:25,fabled:60};
-  const UPGRADE_COSTS={"common:uncommon":40,"uncommon:rare":100};
+  const DUST_VALUES={common:5,uncommon:12,rare:25,"super-rare":25,fabled:60};
+  const UPGRADE_COSTS={"common:uncommon":40,"uncommon:rare":100,"rare:super-rare":250};
   const HOLO_DUST=75;
   const HOLO_EXTRAS=3;
   const VARIANT_DUST=20;
@@ -447,10 +448,10 @@ function tcGalleryFace(card,opts={}){
     if(card.rarity==="fabled"){
       rarity.innerHTML='<div><strong>Rarity</strong><small>Fabled is a special rarity and cannot be crafted or upgraded.</small></div><span class="tc-craft-max-v262">FABLED</span>';
     }else{
-      const target=effective==="common"?"uncommon":effective==="uncommon"?"rare":null;
+      const target=effective==="common"?"uncommon":effective==="uncommon"?"rare":effective==="rare"?"super-rare":null;
       const cost=target?UPGRADE_COSTS[`${effective}:${target}`]:0;
       rarity.innerHTML=`<div><strong>Rarity Upgrade</strong><small>Upgrade this card's display rarity. Pack pull rarity does not change.</small><span class="tc-craft-status-v262">Current: ${TC.labels[effective]}</span></div>`;
-      if(target)rarity.append(button(`Upgrade to ${TC.labels[target]} · ${cost} Dust`,state.powerUpDust<cost,()=>{const d=dataRef(),s=TC.cardCraft.ensure(d);if(s.powerUpDust<cost)return;s.powerUpDust-=cost;s.crafting.rarity[card.id]=target;commit(d);rerender(card.id,`${card.name} is now ${TC.labels[target]}!`);}));
+      if(target)rarity.append(button(`Upgrade to ${TC.labels[target]} · ${cost} Dust`,state.powerUpDust<cost,()=>{const d=dataRef(),s=TC.cardCraft.ensure(d);if(s.powerUpDust<cost||TC.effectiveRarity(card,d)!==effective||Number(s.owned?.[card.id]||0)<1)return;s.powerUpDust-=cost;s.crafting.rarity[card.id]=target;commit(d);rerender(card.id,`${card.name} is now ${TC.labels[target]}!`);}));
       else{const max=document.createElement("span");max.className="tc-craft-max-v262";max.textContent="MAX RARITY";rarity.append(max);}
     }panel.append(rarity);
 
