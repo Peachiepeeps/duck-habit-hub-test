@@ -90,6 +90,51 @@ with sync_playwright() as p:
  place('Pep');profile('Pep');button('Take a Nap');button('Take a Nap');close_profile()
  assert all(abs(a['endAt']-b['endAt'])<1 for a,b in zip(third,disk()['duckQuest']['eggs']['incubators']))
  print('PASS actual six nests preserve offline elapsed time, tier transition, removal, and repeated placement without extra progress',flush=True)
+ # Exercise actual inventory-to-nest start and the real bulk hatch button.
+ setclock(20000000)
+ place('Pep')
+ page.evaluate("()=>{const d=JSON.parse(localStorage.getItem(STORAGE_KEY));d.duckQuest.eggs.incubators=Array(6).fill(null);for(const t of ['common','rare','shiny'])d.inventory[t+'-egg']=2;localStorage.setItem(STORAGE_KEY,JSON.stringify(d))}")
+ page.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+ click('#openHatchery')
+ types=['common','rare','shiny','common','rare','shiny']
+ for i,t in enumerate(types):
+  page.locator('#hatchNestSlots .hatch-nest-slot').nth(i).evaluate('e=>e.click()')
+  page.locator('.egg-inventory-card').filter(has_text=t.title()+' Egg').get_by_role('button',name='Incubate',exact=True).evaluate('e=>e.click()')
+ started=disk()['duckQuest']['eggs']['incubators']
+ assert all(e['type']==t and e['startAt']==20000000 and e['warmFactor']==.7 and e['endAt']==20000000+(.7*(3600000 if t=='common' else 86400000)) for e,t in zip(started,types)),started
+ assert all(disk()['inventory'].get(t+'-egg',0)==0 for t in types)
+ assert page.locator('#hatchAllButtonV343').is_disabled()
+ print('PASS actual six new common, rare and shiny incubations consume inventory and use Warm Comfort deadlines',flush=True)
+ def quantity(shiny=None):
+  return sum(v.get('quantity',1) for v in disk().get('buddies',{}).get('collection',{}).values() if shiny is None or bool(v.get('shiny'))==shiny)
+ before=quantity(); before_shiny=quantity(True)
+ setclock(20000000+2520000-1)
+ page.evaluate('()=>DuckieHatchApiV178.renderHatchery()')
+ assert page.locator('#hatchAllButtonV343').is_disabled()
+ setclock(20000000+2520000)
+ page.evaluate('()=>{Math.random=()=>.99;DuckieHatchApiV178.renderHatchery()}')
+ page.wait_for_function("()=>document.querySelector('#hatchAllButtonV343').textContent.includes('(2)')")
+ click('#hatchAllButtonV343')
+ assert page.locator('#hatchAllResultsV343 .bulk-entries>div').count()==2
+ assert quantity()==before+2 and quantity(True)==before_shiny
+ after=disk()['duckQuest']['eggs']['incubators']
+ assert after==[None,started[1],started[2],None,started[4],started[5]],after
+ click('#hatchAllResultsV343 .bulk-close')
+ # Close and reopen after elapsed time, exercising stored deadlines.
+ setclock(20000000+60480000)
+ page.reload(wait_until='domcontentloaded')
+ click('#openHatchery')
+ page.evaluate('()=>{Math.random=()=>.99;DuckieHatchApiV178.renderHatchery()}')
+ page.wait_for_function("()=>document.querySelector('#hatchAllButtonV343').textContent.includes('(4)')")
+ click('#hatchAllButtonV343')
+ assert page.locator('#hatchAllResultsV343 .bulk-entries>div').count()==4
+ assert quantity()==before+6 and quantity(True)==before_shiny+2
+ assert disk()['duckQuest']['eggs']['incubators']==[None]*6
+ click('#hatchAllResultsV343 .bulk-close')
+ page.reload(wait_until='domcontentloaded');click('#openHatchery')
+ assert page.locator('#hatchAllButtonV343').is_disabled() and quantity()==before+6
+ print('PASS actual Hatch All gates exact deadlines, preserves nonready eggs, grants guaranteed shiny eggs, survives reload without duplication',flush=True)
+ page.goto(URL+'/index.html',wait_until='domcontentloaded')
  page.evaluate("()=>{save.duckQuest.activeCharacter='angel';save.selectedCharacter='angel';persist()}")
  page.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
  assert page.evaluate('()=>activeCharacterId')=='angel'
@@ -102,6 +147,20 @@ with sync_playwright() as p:
  click('.cb-effect-close')
  assert page.evaluate("""async()=>{let r=Math.random;Math.random=()=>.99;try{currentRun.hp=1;currentEnemy.attackNow=10000;await performEnemyAttack(1,'TEST direct second');return !currentRun||currentRun.hp===0}finally{Math.random=r}}""")
  print('PASS all five real fatal-direct Petal Protect tiers, popup used state and no second protection',flush=True)
+ # Real miss, shield, nonfatal, status-only, grouped hits and owner/placement edges.
+ edges=page.evaluate("""async()=>{const old=Math.random;Math.random=()=>.99;const out={};const fresh=()=>{beginRun();startEnemy('strawbunny',{suppressIntro:true});currentRun.hp=currentRun.maxHp;currentEnemy.attackNow=1};const unused=()=>!currentRun.companionFx?.petalUsed;try{
+ fresh();let hp=currentRun.hp;await performEnemyAttack(1,'TEST nonfatal');out.nonfatal=currentRun.hp<hp&&currentRun.hp>0&&unused();
+ currentRun.hp=1;currentEnemy.attackNow=10000;skillState.enemyAccuracyDownTurns=1;skillState.enemyMissChance=1;await performEnemyAttack(1,'TEST miss');out.miss=currentRun.hp===1&&unused();skillState.enemyAccuracyDownTurns=0;
+ skillState.angelShieldTurns=1;skillState.angelShieldHp=100000;await performEnemyAttack(1,'TEST shield');out.shield=currentRun.hp===1&&unused()&&skillState.angelShieldHp<100000;skillState.angelShieldTurns=0;skillState.angelShieldHp=0;
+ currentEnemy.variantSpecial={type:'hero-sleep-chance',chance:1,statusChance:1,sleepTurns:2,name:'TEST status'};currentEnemy.variantSpecialUses=0;await tryEnemySpecialVariantMove();out.status=currentRun.hp===1&&unused()&&skillState.heroSleepTurns===2;
+ fresh();currentRun.hp=1;currentEnemy.attackNow=10000;currentEnemy.variantSpecial={type:'double-hit',chance:1,hits:2,multiplier:1,name:'TEST grouped attack'};currentEnemy.variantSpecialUses=0;await tryEnemySpecialVariantMove();out.group=currentRun.hp===Math.ceil(currentRun.maxHp*.25)&&currentRun.companionFx.petalUsed;
+ startEnemy('strawbunny',{suppressIntro:true});out.nextEncounter=!!currentRun.companionFx.petalUsed;
+ fresh();out.newRun=unused();
+ hubSave.companions.items.fuwafuwa.placement='inventory';currentRun.hp=1;currentEnemy.attackNow=10000;await performEnemyAttack(1,'TEST inactive');out.inactive=!currentRun||currentRun.hp===0;
+ return out;
+ }finally{Math.random=old}}""")
+ assert all(edges.values()),edges
+ print('PASS Petal Protect excludes nonfatal, miss, shield and status-only attacks, stops grouped fatal hits, persists to next encounter, resets next run, and excludes inventory',flush=True)
  assert disk()['testFuwaSentinel']=='keep' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='LIVE-SENTINEL'
  print('PASS existing TEST sentinel and dummy live save unchanged',flush=True)
  browser.close()

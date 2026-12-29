@@ -876,6 +876,13 @@ with sync_playwright() as p:
   print('actual worker activation',cache,flush=True)
   check('real worker installs complete exact shell and claims only TEST scope',not cache['missing'] and cache['scope']==base)
   check('real worker removes only old TEST caches and preserves live cache and save',not any(n.endswith('old-fixture') for n in cache['names']) and 'duck-habit-hub-media-live-fixture' in cache['names'] and cache['live']=='duck-habit-hub-app-live-fixture' and tab.evaluate('k=>localStorage.getItem(k)',LIVE)=='TEST-LIVE-PWA')
+  # New companion frames must already be in the TEST media cache before
+  # any companion detail view has been opened, and match the Git blobs.
+  new_art=['assets/companions/'+name for name in ['Fuwa-Fuwa.png','Fuwa-Fuwa-wink.png','Pep-idle-1.png','Pep-squish.png']]
+  import hashlib
+  expected_art={name:hashlib.sha256(exact_bytes(name)).hexdigest() for name in new_art}
+  cached_art=tab.evaluate("""async ([build,paths])=>{const c=await caches.open('dd-test-media-'+build),out={};for(const path of paths){const r=await c.match(new URL(path,location.href));out[path]=r?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await r.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join(''):null}return out}""",[build,new_art])
+  check('all four exact new companion art files are precached before first use',cached_art==expected_art)
   images=tab.evaluate("""async paths=>await Promise.all(paths.map(async path=>{const im=new Image();im.src=new URL(path,location.href).href;try{await im.decode();return [path,im.naturalWidth,im.naturalHeight]}catch(e){return [path,0,0]}}))""",originals)
   print('actual original asset decode',images,flush=True)
   check('all 28 original artwork and icon files decode in Chromium',len(images)==28 and all(w>0 and h>0 for _,w,h in images))
@@ -935,9 +942,18 @@ with sync_playwright() as p:
   tab.evaluate("""()=>{document.querySelector('#stage').classList.add('closet-open');DuckieCompanionHome.sync()}""")
   check('other OC closet does not inherit Hub floor adjustment',tab.evaluate("()=>getComputedStyle(document.querySelector('#peepWrap')).translate==='none'"))
   tab.evaluate("""prior=>{document.querySelector('#stage').classList.remove('closet-open');getCharacterOutfit('peep').shoes=prior.shoes;DuckieCompanions.setPlacement(save,'peepers',prior.place);save.selectedCharacter=prior.oc;save.unlockedCharacters=prior.unlocked;renderPeep();DuckieCompanionHome.sync()}""",old)
+  # Fill the media cache beyond its bound, then let actual worker fetches
+  # trigger pruning. Essential companion art must not be evicted.
+  tab.evaluate("""async build=>{const c=await caches.open('dd-test-media-'+build);await Promise.all(Array.from({length:410},(_,i)=>c.put(new URL('fixture-media-'+i+'.png',location.href),new Response('fixture'))))}""",build)
+  tab.evaluate("""async paths=>{for(let i=0;i<25;i++){const r=await fetch(new URL(paths[0]+'?prune-fixture='+i,location.href));await r.arrayBuffer()}}""",new_art)
+  tab.wait_for_function("""async build=>(await (await caches.open('dd-test-media-'+build)).keys()).length<=424""",arg=build)
+  pinned=tab.evaluate("""async ([build,paths])=>{const c=await caches.open('dd-test-media-'+build);return await Promise.all(paths.map(async path=>!!(await c.match(new URL(path,location.href)))))}""",[build,new_art])
+  check('TEST media eviction keeps all four essential new sprites',all(pinned))
   pwa.set_offline(True)
   tab.goto(base+'?appVersion='+build,wait_until='domcontentloaded')
   tab.wait_for_function("()=>!!window.DuckieCompanions&&!!document.querySelector('#companionPaw')")
+  offline_art=tab.evaluate("""async paths=>await Promise.all(paths.map(async path=>{const im=new Image();im.src=new URL(path,location.href);try{await im.decode();return [im.naturalWidth,im.naturalHeight]}catch(e){return [0,0]}}))""",new_art)
+  check('all four original new companion frames decode offline',offline_art==[[1080,1920]]*4)
   check('offline launch URL restores the Hub with real scripts and TEST save',tab.evaluate('k=>JSON.parse(localStorage.getItem(k)).testSentinel',SAVE)=='preserve')
   tab.goto(base+'duck-quest/index.html',wait_until='domcontentloaded')
   tab.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieCompanionAbilities")
