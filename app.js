@@ -5265,6 +5265,7 @@ let achievementUnlockTimer = null;
 let achievementEvaluationInProgress = false;
 let currentRoomView = "main";
 let selectedWingDuckSlot = null;
+let wingDuckPickerMainShelf = false;
 let currentCrafterTab = "ducks";
 let crafterMissingOnly = false;
 let selectedCraftTarget = null;
@@ -5845,14 +5846,29 @@ function setWingShelfStyle(styleId) {
 
 function closeWingDuckPicker() {
   selectedWingDuckSlot = null;
+  wingDuckPickerMainShelf = false;
   wingDuckPicker.classList.add("hidden");
   wingDuckPicker.setAttribute("aria-hidden", "true");
+}
+
+function pickerDuckSlots() {
+  if (!wingDuckPickerMainShelf) return currentRoomExpansionState().duckSlots;
+  const shelf = getFurnitureDuckDisplays(save.room).shelf;
+  return Array.from({length:6}, (_,i)=>validDisplayDuckId(shelf[String(i+1)]));
 }
 
 function chooseWingDuck(duckId) {
   if (!Number.isInteger(selectedWingDuckSlot)) return;
   if (!isDuckUnlocked(duckId)) return;
 
+  if (wingDuckPickerMainShelf) {
+    if (currentRoomView !== "main" || currentLeftFurnitureType(save.room) !== "shelf") return;
+    ensureFurnitureDuckDisplays(save.room).shelf[String(selectedWingDuckSlot+1)] = duckId;
+    persist();
+    closeWingDuckPicker();
+    renderDuckPlacements();
+    return;
+  }
   const slots = currentRoomExpansionState().duckSlots;
 
   // A duck can occupy one spot on this display shelf at a time.
@@ -5868,6 +5884,14 @@ function chooseWingDuck(duckId) {
 
 function clearSelectedWingDuckSlot() {
   if (!Number.isInteger(selectedWingDuckSlot)) return;
+  if (wingDuckPickerMainShelf) {
+    if (currentRoomView !== "main" || currentLeftFurnitureType(save.room) !== "shelf") return;
+    delete ensureFurnitureDuckDisplays(save.room).shelf[String(selectedWingDuckSlot+1)];
+    persist();
+    closeWingDuckPicker();
+    renderDuckPlacements();
+    return;
+  }
   currentRoomExpansionState().duckSlots[selectedWingDuckSlot] = null;
   persist();
   closeWingDuckPicker();
@@ -5877,10 +5901,10 @@ function clearSelectedWingDuckSlot() {
 function renderWingDuckPicker() {
   wingDuckPickerGrid.innerHTML = "";
 
+  const slots = pickerDuckSlots();
   const unlocked = sortedDuckEntries()
     .filter(([id]) => isDuckUnlocked(id))
     .sort(([idA, duckA], [idB, duckB]) => {
-      const slots = currentRoomExpansionState().duckSlots;
       const aPlaced = slots.includes(idA);
       const bPlaced = slots.includes(idB);
       if (aPlaced !== bPlaced) return aPlaced ? 1 : -1;
@@ -5900,7 +5924,7 @@ function renderWingDuckPicker() {
     button.type = "button";
     button.className = "wing-duck-choice";
 
-    const placedSlot = currentRoomExpansionState().duckSlots.findIndex(slotDuckId => slotDuckId === id);
+    const placedSlot = slots.findIndex(slotDuckId => slotDuckId === id);
     const alreadyPlaced = placedSlot !== -1;
     button.setAttribute("aria-label", alreadyPlaced
       ? `Place ${duck.name}. Already on shelf slot ${placedSlot + 1}`
@@ -5930,13 +5954,17 @@ function renderWingDuckPicker() {
   });
 }
 
-function openWingDuckPicker(slotIndex) {
-  if (!save.roomExpansion?.unlocked) return;
+function openWingDuckPicker(slotIndex, mainShelf = false) {
+  if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= (mainShelf ? 6 : 24)) return;
+  if (mainShelf) {
+    if (!isHomeRoomInteractive() || stage.classList.contains("cmp-hunting") || currentLeftFurnitureType(save.room) !== "shelf") return;
+  } else if (!save.roomExpansion?.unlocked) return;
 
+  wingDuckPickerMainShelf = mainShelf;
   selectedWingDuckSlot = slotIndex;
   renderWingDuckPicker();
 
-  const current = currentRoomExpansionState().duckSlots[slotIndex];
+  const current = pickerDuckSlots()[slotIndex];
   clearWingDuckSlot.textContent = current
     ? "Remove Duck From This Spot"
     : "Leave This Spot Empty";
@@ -9080,6 +9108,28 @@ function appendFurnitureDuck(duckId, placement, extraClass = "") {
   furnitureDuckLayer.append(img);
 }
 
+function renderMainShelfTargets(hasShelf, displays) {
+  let layer = document.getElementById("mainShelfTargets");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "mainShelfTargets";
+    layer.setAttribute("aria-label", "Home bookshelf");
+    stage.append(layer);
+    SHELF_DUCK_PERCHES.forEach((placement, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.style.top = `${placement.top}%`;
+      button.addEventListener("click", () => openWingDuckPicker(index, true));
+      layer.append(button);
+    });
+  }
+  layer.classList.toggle("hidden", !hasShelf);
+  [...layer.children].forEach((button,index)=>{
+    const id = validDisplayDuckId(displays.shelf[String(index+1)]);
+    button.setAttribute("aria-label", `Home bookshelf spot ${index+1}: ${id ? DUCKS[id].name : "empty"}`);
+  });
+}
+
 function renderFurnitureDuckPlacements(floorDuckFallbackId = null) {
   // Only rebuild the actual perched ducks. The dresser collectible in this
   // same layer is managed independently and should survive a room redraw.
@@ -9089,6 +9139,7 @@ function renderFurnitureDuckPlacements(floorDuckFallbackId = null) {
   const roomFurniture = getRoomFurniture(save.room);
   const displays = getFurnitureDuckDisplays(save.room);
 
+  renderMainShelfTargets(leftType === "shelf" && Boolean(roomFurniture.left), displays);
   if (leftType === "shelf" && roomFurniture.left) {
     SHELF_DUCK_PERCHES.slice(0, 6).forEach((placement, index) => {
       const duckId = displays.shelf[String(index + 1)];
