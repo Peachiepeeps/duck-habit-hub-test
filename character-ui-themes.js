@@ -2,7 +2,7 @@
 (function(){
   "use strict";
   const rows=[
-    ["shiyu","Shiyu Lavender Ribbon","#fffafd","#c6b0eb","#efb8d2","#82685f"],
+    ["shiyu","Shiyu Lavender Ribbon","#fffafd","#c6b0eb","#d8b8c6","#82685f"],
     ["angel","Angel Amethyst Night","#f9f6ff","#b299dc","#ddd4f1","#302a3d","#7346a0"],
     ["momoko","Momoko Peach Blossom","#fff7e5","#f9bf87","#f2b4cc","#806044","#f7dc87"],
     ["lukio","Lukio Moonlit Garden","#eef1f5","#91a6b8","#a8c7a6","#34465e","#e7a7bf"],
@@ -35,14 +35,14 @@
     ["hinaru","Hinaru Marigold","#fff8eb","#f2bc7a","#efd58c","#886344","#e4c6a2"],
     ["yukine","Yukine Winter Pine","#f5fbfc","#a6bbdf","#a9c9b7","#32486e"],
     ["demon","Demon Amber Sky","#fffaf2","#f2c37f","#a9d7ee","#354e75"],
-    ["minako","Minako Sunrise Petals","#fff9e4","#f3bd8e","#f2b5ce","#866144","#aed9f0"],
-    ["osamu","Osamu Maple Tea","#fff5df","#e4bb74","#daa37c","#79513c"]
+    ["minako","Minako Sunrise Petals","#fff9e4","#f3bd8e","#f2b5ce","#866144","#f3d674"],
+    ["osamu","Osamu Maple Tea","#fff5df","#e4bb74","#c47b45","#79513c"]
   ];
   const main=new Set(["shiyu","angel","momoko"]);
   const mix=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
   const makeTheme=([character,name,paper,primary,secondary,border,extra],legacy=false)=>{
     const ink=mix(border,"#17151b",.67), muted=mix(border,"#17151b",.48);
-    const bg=mix(primary,paper,.28), bg2=mix(secondary,paper,.4), soft=mix(primary,paper,.78), selected=mix(secondary,paper,.35), button=mix(primary,paper,.22);
+    const bg=mix(primary,paper,.28), bg2=mix(secondary,paper,.4), soft=mix(primary,paper,.78), selected=mix(character==="minako"&&!legacy?extra:secondary,paper,.35), button=mix(primary,paper,.22);
     const palette={paper,primary,secondary,border,ink,muted,bg,bg2,soft,selected,button};
     return Object.freeze({id:legacy?character:"character-"+character,name,description:"A palette inspired by "+name.split(" ")[0]+".",swatches:[paper,primary,secondary,border,...(extra?[extra]:[])],themeColor:bg,requirement:main.has(character)?{stage:"meadow",level:10,character}:{npc:character,encounters:10},palette});
   };

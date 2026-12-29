@@ -61,3 +61,6 @@ Approved in the separate TEST developer profile for all six companions. Offer lo
 
 ### Character-themed UI palettes (2026-12-29 — owner approved)
 - Add all 35 named character palettes, using the owner-provided color families and choosing readable shades. Themes are cosmetic and affect the entire app's UI, including separate game menus; preserve artwork, outfit/room selections, actual gameplay colors and combat mechanics. Shiyu, Angel and Momoko unlock after clearing Meadow Level 10 individually, matching the original five main OCs. All 32 NPCs including Demon, Minako and Osamu unlock their own themes at 10 encounters according to the existing playable-NPC counter; existing encounter progress counts. Fuwa's battle half-body icon shifts slightly upward; Pep is unchanged. No deployment until authorized.
+
+### Character theme color refinement (2026-12-29 — owner approved)
+- Shiyu's pink changes to muted dusty rose (#D8B8C6); Osamu's third swatch changes to burnt orange (#C47B45); Minako's blue changes to golden yellow (#F3D674), also used on selected UI controls. Preserve all other palette colors, theme IDs and unlock requirements.
