@@ -30,7 +30,7 @@ with sync_playwright() as p:
  def reload_quest():
   page.goto(url+'/duck-quest/index.html',wait_until='domcontentloaded')
   assert page.evaluate("()=>window.DuckieLoveInterests.activeCharacterId()")== 'momoko'
-  page.evaluate('()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}')
+  page.evaluate('()=>{Math.random=()=>.99;beginRun()}') # deterministic ordinary (non-SR) reward fixture
  def storage():return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
  def select(rolls,title):
   page.evaluate("""rolls=>{const orig=Math.random;let i=0;Math.random=()=>i<rolls.length?rolls[i++]:.99;try{nextEncounter()}finally{Math.random=orig}}""",rolls)
@@ -139,7 +139,7 @@ with sync_playwright() as p:
   assert storage()['duckQuest']['activeCharacter']==parent
   page.reload(wait_until='domcontentloaded')
   assert page.evaluate('p=>activeCharacterId===p',parent)
-  page.evaluate('()=>{const rng=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=rng}}')
+  page.evaluate('()=>{Math.random=()=>.99;beginRun()}') # deterministic ordinary (non-SR) reward fixture
   assert page.evaluate('p=>currentRun && activeCharacterId===p && currentRun.hp>0',parent)
   menu()
  print('PASS both newly playable heroes select, start actual runs, use generic skills/idle art, and persist independently')
