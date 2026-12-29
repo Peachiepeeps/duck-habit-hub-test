@@ -46,7 +46,7 @@
   const nearTitle = document.createElement('strong');
   nearTitle.textContent = 'One away from unlocking';
   const nearNote = document.createElement('p');
-  nearNote.textContent = 'TEST only: fill missing progress to 49/50. Existing progress is kept; the next normal completion or discovery earns the companion. No request rewards are granted by the shortcut.';
+  nearNote.textContent = 'TEST only: fill missing progress to 49/50. Existing progress is kept; the next normal completion or discovery earns the companion. No request rewards are granted by the shortcut. Prepared duck discoveries may trigger normal Duckipedia achievement rewards.';
   section.append(nearTitle, nearNote);
   for (const [id, text] of [['fuwafuwa', 'Fuwa-Fuwa — prepare 49 completed requests'], ['pep', 'Pep — prepare 49 distinct ducks']]) {
     const label = document.createElement('label');
