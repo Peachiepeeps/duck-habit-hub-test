@@ -110,7 +110,11 @@ with sync_playwright() as p:
  pep_welcome=page.locator('#cmpMilestoneNotice[data-kind=welcome][data-companion=pep]')
  pep_welcome.wait_for(state='visible')
  assert 'Welcome home, Pep!' in pep_welcome.inner_text()
- assert pep_welcome.locator('canvas').is_visible()
+ assert pep_welcome.locator('.cmp-card > .cmp-pop > canvas.cmp-portrait').is_visible()
+ assert pep_welcome.locator('.cmp-card > .cmp-pop').count()==2
+ assert pep_welcome.locator('.cmp-card > button.cmp-btn').inner_text()=='Okay!'
+ assert pep_welcome.locator('.cmp-card').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
+ assert pep_welcome.locator('.cmp-card .cmp-pop canvas').evaluate("e=>getComputedStyle(e).borderRadius")=='18px'
  pep_welcome.get_by_role('button',name='Okay!').click()
  assert disk()['companions']['items']['pep']['flags']['earnedWelcomeAcknowledged']
  page.reload(wait_until='domcontentloaded');page.wait_for_function("()=>!!DuckieCompanionHome")
@@ -134,7 +138,11 @@ with sync_playwright() as p:
  welcome=page.locator('#cmpMilestoneNotice[data-kind=welcome][data-companion=fuwafuwa]')
  welcome.wait_for(state='visible')
  assert 'Welcome home, Fuwa-Fuwa!' in welcome.inner_text()
- assert welcome.locator('canvas').is_visible()
+ assert welcome.locator('.cmp-card > .cmp-pop > canvas.cmp-portrait').is_visible()
+ assert welcome.locator('.cmp-card > .cmp-pop').count()==2
+ assert welcome.locator('.cmp-card > button.cmp-btn').inner_text()=='Okay!'
+ assert welcome.locator('.cmp-card').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
+ assert welcome.locator('.cmp-card .cmp-pop canvas').evaluate("e=>getComputedStyle(e).borderRadius")=='18px'
  assert page.evaluate("()=>{const n=document.querySelector('#cmpMilestoneNotice');const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
  assert disk()['companions']['items']['fuwafuwa']['placement']=='inventory'
  assert len(page.evaluate('k=>JSON.parse(localStorage.getItem(k)).fuwaCompletedRequestIds',EVENTS))==50
