@@ -2,11 +2,19 @@
 Localhost disposable save; media/CSS substituted; no phone/artwork or live deployment.
 CHROMIUM_EXECUTABLE=/path/to/chromium python tests/companion-integration-browser.py
 """
-import base64,http.server,os,pathlib,sys,threading
+import base64,http.server,os,pathlib,subprocess,sys,threading
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else pathlib.Path(__file__).resolve().parents[1]).resolve()
 SAVE='dd-test:duckHabitHubSave_v1';LIVE='duckHabitHubSave_v1'
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAQ0KLa4AAAAASUVORK5CYII=')
+# CI uses a sparse checkout without PNGs. Read the exact original sprite bytes
+# from the checked-out Git revision, as the other real-art suites do.
+ART_NAMES=['Nemu-Nemu.png','Nemu-nemu-bounce.png','Mimori.png','Mimori-laugh.png','Peeper.png','Peepers-squish.png']
+def art_bytes(name):
+ path='assets/companions/'+name
+ file=ROOT/path
+ return file.read_bytes() if file.is_file() else subprocess.check_output(['git','show','HEAD:'+path],cwd=ROOT)
+ASSETS={name:art_bytes(name) for name in ART_NAMES}
 CSS='.hidden{display:none!important} #stage{position:relative;width:390px;height:700px} #roomBookImage{width:60px;height:60px} #peepLayers{width:200px;height:300px} #furnitureDuckLayer{width:120px;height:180px}'
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -19,7 +27,7 @@ with sync_playwright() as p:
  ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
  def route(r):
   if not r.request.url.startswith(URL+'/'):r.abort()
-  elif r.request.resource_type=='image' and '/assets/companions/' not in r.request.url:r.fulfill(status=200,content_type='image/png',body=PNG)
+  elif r.request.resource_type=='image':r.fulfill(status=200,content_type='image/png',body=ASSETS.get(r.request.url.split('/')[-1].split('?')[0],PNG))
   elif r.request.resource_type=='stylesheet':r.fulfill(status=200,content_type='text/css',body=CSS)
   else:r.continue_()
  ctx.route('**/*',route)
