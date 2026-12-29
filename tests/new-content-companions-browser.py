@@ -7,6 +7,9 @@ PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nG
 ASSETS={n:subprocess.check_output(['git','show','HEAD:assets/companions/'+n],cwd=ROOT) for n in ['Fuwa-Fuwa.png','Fuwa-Fuwa-wink.png','Pep-idle-1.png','Pep-squish.png']}
 EXPECTED={"Fuwa-Fuwa.png":"3f318f44fcb6547c3a79d1fb9adb012d2924d95496d170f83789d348fc084e93","Fuwa-Fuwa-wink.png":"2770501dea29b7fe85c19e70c7f13dfc0ba18ef4b74538d5f723d30977ff6411","Pep-idle-1.png":"81ee13111f85a98b500e4307790a7a2b45200afe0f0f7ff0a1189810003f2a77","Pep-squish.png":"637012baa1d03506bd33324af970cf85792fbb29c7cafa0ee9c2b1e5a7a67ace"}
 assert {n:hashlib.sha256(raw).hexdigest() for n,raw in ASSETS.items()}==EXPECTED
+# The compact menu and placement audit uses each original companion portrait.
+MENU_ASSETS={n:subprocess.check_output(['git','show','HEAD:assets/companions/'+n],cwd=ROOT) for n in ['Para-Para.png','Nemu-Nemu.png','Renji.png','Mimori.png','Mushi.png','Peeper.png']}
+
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
  def __init__(self,*a,**kw):super().__init__(*a,directory=ROOT,**kw)
@@ -21,7 +24,7 @@ with sync_playwright() as p:
  ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
  def route(r):
   if not r.request.url.startswith(URL+'/'):r.abort()
-  elif r.request.resource_type=='image':r.fulfill(status=200,content_type='image/png',body=ASSETS.get(r.request.url.split('/')[-1].split('?')[0],PNG))
+  elif r.request.resource_type=='image':r.fulfill(status=200,content_type='image/png',body=ASSETS.get(r.request.url.split('/')[-1].split('?')[0],MENU_ASSETS.get(r.request.url.split('/')[-1].split('?')[0],PNG)))
   else:r.continue_()
  ctx.route('**/*',route)
  page=ctx.new_page();page.set_default_timeout(10000)
@@ -305,6 +308,52 @@ with sync_playwright() as p:
  assert len(set(ev['fuwaCompletedRequestIds']))==49 and after['unlockedDucks']==initial['unlockedDucks']
  assert not after['companions']['items']['fuwafuwa']['unlocked'] and not after['companions']['items']['pep']['unlocked']
  print('PASS independent fresh TEST profile prepares Fuwa from absent event storage without changing Pep',flush=True)
+ # Fresh independent layout fixture. Leave the last companion locked until
+ # the first menu inspection, then inspect the fully unlocked eight-card UI.
+ q.evaluate("""()=>{save.unlockedCharacters=['peep','angel'];save.selectedCharacter='peep';for(const id of ['parapara','nemunemu','renji','mimori','mushi','peepers','fuwafuwa']){DuckieCompanions.unlock(save,id);const r=DuckieCompanions.get(save,id);r.flags.earnedWelcomeAcknowledged=true;r.placement=id==='peepers'||id==='fuwafuwa'?'placed':'inventory'}persist()}""")
+ q.reload(wait_until='domcontentloaded')
+ q.wait_for_function("()=>!!DuckieCompanionHome")
+ q.locator('#companionPaw').click()
+ menu=q.locator('#cmpOverlay .cmp-menu')
+ menu.wait_for(state='visible')
+ assert menu.locator('.cmp-tile').count()==7 and not menu.get_by_role('button',name='Pep',exact=True).count()
+ menu.get_by_role('button',name='Close',exact=True).click()
+ q.evaluate("()=>{DuckieCompanions.unlock(save,'pep');DuckieCompanions.get(save,'pep').flags.earnedWelcomeAcknowledged=true;persist()}")
+ q.locator('#companionPaw').click()
+ names=['Para-Para','Nemu-Nemu','Renji','Mimori','Mushi','Peepers','Fuwa-Fuwa','Pep']
+ assert menu.locator('.cmp-name').all_text_contents()==names
+ q.wait_for_function("""()=>[...document.querySelectorAll('#cmpOverlay .cmp-menu canvas')].length===8&&[...document.querySelectorAll('#cmpOverlay .cmp-menu canvas')].every(c=>c.width===240&&c.height===240&&c.getContext('2d').getImageData(0,0,240,240).data.some((v,i)=>i%4===3&&v>16))""")
+ for width,height in [(390,844),(320,568),(360,640),(412,732),(360,400)]:
+  q.set_viewport_size({'width':width,'height':height})
+  layout=menu.evaluate("""e=>{const r=e.getBoundingClientRect(),g=e.querySelector('.cmp-grid'),tiles=[...g.querySelectorAll('.cmp-tile')];return {card:[e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight],inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,rows:new Set(tiles.map(t=>Math.round(t.getBoundingClientRect().top))).size,tiles:tiles.map(t=>{const b=t.getBoundingClientRect(),n=t.querySelector('.cmp-name');return b.width>=44&&b.height>=44&&b.left>=r.left&&b.right<=r.right&&b.top>=r.top&&b.bottom<=r.bottom&&n.scrollWidth<=n.clientWidth})}}""")
+  assert layout['card'][0]>=layout['card'][1] and layout['card'][2]>=layout['card'][3] and layout['inside'] and all(layout['tiles']) and layout['rows']<=(2 if height<=440 else 3),(width,height,layout)
+  # Actual pointer click on the last tile; profile remains separate.
+  menu.get_by_role('button',name='Pep',exact=True).click()
+  assert q.locator('#cmpOverlay .cmp-name-h').inner_text()=='Pep'
+  q.locator('#cmpOverlay .cmp-x').click()
+ q.set_viewport_size({'width':390,'height':844})
+ q.locator('#cmpOverlay .cmp-x').click()
+ print('PASS all eight original portraits fit with readable tappable labels, no menu scroll at five phone sizes; locked companion remains hidden and last tile opens its profile',flush=True)
+ def anchor(name):
+  b=q.get_by_role('button',name='Pet '+name,exact=True)
+  b.wait_for(state='visible')
+  # Sprite transforms are refreshed by the production 400ms pulse. After
+  # resizing, wait for the current floor line rather than sample stale
+  # pre-resize pixels. The fresh fixture has a visible locked shelf.
+  q.wait_for_function("""name=>{const b=[...document.querySelectorAll('#companionLayer button')].find(x=>x.getAttribute('aria-label')==='Pet '+name),lock=document.querySelector('#taskShelfLock'),stage=document.querySelector('#stage');if(!b||!lock||!lock.offsetParent)return false;const e=b.parentElement,r=e.getBoundingClientRect(),s=stage.getBoundingClientRect(),a=e._box,l=lock.getBoundingClientRect(),drop=parseFloat(getComputedStyle(stage).getPropertyValue('--hub-main-arrow-drop'))||0;return !!a&&Math.abs(r.top+r.height*a.y1-(l.top+l.height/2-drop+s.height*.012))<1}""",arg=name)
+  return b.evaluate("""b=>{const e=b.parentElement,r=e.getBoundingClientRect(),s=document.querySelector('#stage').getBoundingClientRect(),a=e._box;return [(r.left+r.width*(a.x0+a.x1)/2-s.left)/s.width,(r.top+r.height*a.y1-s.top)/s.height]}""")
+ for width,height in [(390,844),(320,568)]:
+  q.set_viewport_size({'width':width,'height':height})
+  q.evaluate("()=>switchToProfileCharacter('peep')")
+  peepers=anchor('Peepers')
+  q.evaluate("()=>switchToProfileCharacter('angel')")
+  fuwa=anchor('Fuwa-Fuwa')
+  assert abs(peepers[0]-.35)<.005 and abs(fuwa[0]-peepers[0])<.005 and abs(fuwa[1]-peepers[1])<.005,(width,height,peepers,fuwa)
+  assert q.get_by_role('button',name='Pet Peepers',exact=True).count()==0
+ q.reload(wait_until='domcontentloaded')
+ assert abs(anchor('Fuwa-Fuwa')[0]-.35)<.005
+ assert q.evaluate("()=>DuckieCompanions.get(save,'fuwafuwa').placement")== 'placed'
+ print('PASS Fuwa original sprite shares Peepers horizontal center and floor at 390/320px, owner visibility and reload preserved',flush=True)
  fresh.close()
  browser.close()
 server.shutdown()

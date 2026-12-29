@@ -1,5 +1,5 @@
-const APP_CACHE='dd-test-app-24.536';
-const MEDIA_CACHE='dd-test-media-24.536';
+const APP_CACHE='dd-test-app-24.537';
+const MEDIA_CACHE='dd-test-media-24.537';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
 const ESSENTIAL_MEDIA=[
@@ -16,7 +16,7 @@ const ESSENTIAL_SHELL=[
   "./bakery/index.html",
   "./bao-cafe/index.html",
   "./companion-abilities.js?v=24.533",
-  "./companion-home.js?v=24.536",
+  "./companion-home.js?v=24.537",
   "./companion-state.js?v=24.533",
   "./crane-game/index.html",
   "./crane-game/play-v24-40.html",
@@ -133,8 +133,8 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.536",
-  "./manifest.webmanifest?v=24.536-287",
+  "./manifest.webmanifest?v=24.537",
+  "./manifest.webmanifest?v=24.537-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
