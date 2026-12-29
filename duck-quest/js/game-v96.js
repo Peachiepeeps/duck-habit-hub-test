@@ -228,6 +228,8 @@ const QUEST_UI_THEMES = Object.freeze([
     swatches:["#fff8f2","#b96e77","#e2b7aa"], themeColor:"#b56b78",
     requirement:{endlessRuns:100}
   }
+,
+  ...window.DuckieCharacterThemes
 ]);
 const QUEST_UI_THEME_IDS = new Set(QUEST_UI_THEMES.map(theme=>theme.id));
 
@@ -236,6 +238,7 @@ function questCharacterName(id){ return QUEST_CHARACTER_NAMES[id] || "OC"; }
 function questThemeRequirementText(theme){
   const req=theme?.requirement;
   if(!req) return "Always available";
+  if(req.npc) return `Encounter ${questCharacterName(req.npc)} ${req.encounters} times (${Math.min(npcQuestEncounterCount(req.npc),req.encounters)}/${req.encounters})`;
   if(req.endlessRuns){
     const current=Math.max(0,Math.floor(Number(questSave?.endlessRunsCompleted)||0));
     return `Finish ${req.endlessRuns} Endless Runs (${Math.min(current,req.endlessRuns)}/${req.endlessRuns})`;
@@ -3370,6 +3373,7 @@ function stageLevelAlreadyCleared(characterId,stageId,level){
 function questThemeRequirementMet(theme){
   const req=theme?.requirement;
   if(!req) return true;
+  if(req.npc) return npcQuestEncounterCount(req.npc)>=req.encounters;
   if(req.endlessRuns) return Math.max(0,Math.floor(Number(questSave.endlessRunsCompleted)||0))>=req.endlessRuns;
   if(req.character) return stageLevelAlreadyCleared(req.character,req.stage,req.level);
   return QUEST_CHARACTER_IDS.some(characterId=>stageLevelAlreadyCleared(characterId,req.stage,req.level));
@@ -3429,10 +3433,11 @@ function renderUiThemePicker(){
   const current=questUiThemeById(questSave.uiTheme);
   if(ui.uiThemeCurrent) ui.uiThemeCurrent.textContent=current.name;
   for(const theme of QUEST_UI_THEMES){
-    const unlocked=isQuestUiThemeUnlocked(theme.id);
+    const unlocked=questSave.uiThemesUnlocked.includes(theme.id);
     const selected=theme.id===questSave.uiTheme;
     const button=document.createElement("button");
     button.type="button";
+    button.dataset.themeId=theme.id;
     button.className=`ui-theme-card${unlocked?" unlocked":" locked"}${selected?" selected":""}`;
     button.disabled=!unlocked;
     button.setAttribute("aria-pressed",String(selected));
