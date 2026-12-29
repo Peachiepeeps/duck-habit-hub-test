@@ -1,5 +1,5 @@
-const APP_CACHE='dd-test-app-24.538';
-const MEDIA_CACHE='dd-test-media-24.538';
+const APP_CACHE='dd-test-app-24.539';
+const MEDIA_CACHE='dd-test-media-24.539';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
 const ESSENTIAL_MEDIA=[
@@ -11,12 +11,13 @@ const ESSENTIAL_MEDIA=[
 const ESSENTIAL_SHELL=[
   "./angel-demon-host-v409.js?v=24.526",
   "./angel-demon-trading-card-v409.js?v=24.526",
-  "./app.css?v=24.538",
-  "./app.js?v=24.538",
+  "./app.css?v=24.539",
+  "./app.js?v=24.539",
+  "./character-ui-themes.js?v=24.539",
   "./bakery/index.html",
   "./bao-cafe/index.html",
   "./companion-abilities.js?v=24.533",
-  "./companion-home.js?v=24.538",
+  "./companion-home.js?v=24.539",
   "./companion-state.js?v=24.533",
   "./crane-game/index.html",
   "./crane-game/play-v24-40.html",
@@ -54,7 +55,7 @@ const ESSENTIAL_SHELL=[
   "./duck-quest/js/bao-cafe-v299.js?v=24.526",
   "./duck-quest/js/boost-items-v213.js?v=24.526-346",
   "./duck-quest/js/boost-labels-v215.js?v=24.526-255",
-  "./duck-quest/js/companion-banners.js?v=24.538",
+  "./duck-quest/js/companion-banners.js?v=24.539",
   "./duck-quest/js/companion-combat.js?v=24.533",
   "./duck-quest/js/dash-background-fix-v226.js?v=24.526-255",
   "./duck-quest/js/dash-home-v180.js?v=24.526-255",
@@ -68,7 +69,7 @@ const ESSENTIAL_SHELL=[
   "./duck-quest/js/fixes-v318.js?v=24.526",
   "./duck-quest/js/fixes-v341.js?v=24.526",
   "./duck-quest/js/fixes-v347.js?v=24.526",
-  "./duck-quest/js/game-v96.js?v=24.533&buddy=v11",
+  "./duck-quest/js/game-v96.js?v=24.539&buddy=v11",
   "./duck-quest/js/gimmick-encounters-v288.js?v=24.526",
   "./duck-quest/js/hatchery-egg-position-v192.js?v=24.526-343",
   "./duck-quest/js/hatchery-ui-v193.js?v=24.526-255",
@@ -133,8 +134,8 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.538",
-  "./manifest.webmanifest?v=24.538-287",
+  "./manifest.webmanifest?v=24.539",
+  "./manifest.webmanifest?v=24.539-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
