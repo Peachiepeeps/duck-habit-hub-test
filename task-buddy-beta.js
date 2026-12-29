@@ -71,7 +71,7 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     if(!overlay)return;
     overlay.hidden=false;const tasks=document.getElementById('tasksPanel');if(tasks)tasks.inert=true;document.body.classList.add('duckie-buddy-beta-open');
     lastCount=-1;
-    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.533';
+    if(!frame.src)frame.src='./task-buddy-beta.html?v=24.535';
     sendCount(true);sendSnapshot();
     if(updater)clearInterval(updater);
     updater=setInterval(()=>{sendCount(false);sendSnapshot()},1200);
@@ -94,6 +94,12 @@ function hide(){if(overlay)overlay.hidden=true;const tasks=document.getElementBy
     window.addEventListener('message',(event)=>{
       if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
       if(event.data?.type==='duckie-buddy:close')hide();
+      if(event.data?.type==='duckie-buddy:request-complete'){
+        // The source/origin guard above binds the message to this room.
+        // The companion UI independently verifies the saved completion.
+        window.DuckieCompanionHome?.requestComplete(event.data.id);
+        return;
+      }
       if(event.data?.type==='duckie-buddy:mushi-unlock'){
         try{
           if(typeof save!=='undefined'&&window.DuckieCompanions&&typeof persist==='function'){
