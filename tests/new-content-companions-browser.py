@@ -1,5 +1,5 @@
 """Real disposable Hub/room/Quest/Hatchery routes; no deployed origin."""
-import base64,hashlib,http.server,json,os,pathlib,subprocess,threading
+import base64,hashlib,http.server,json,os,pathlib,subprocess,threading,re
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 SAVE='dd-test:duckHabitHubSave_v1';EVENTS='dd-test:duckieTaskBuddyEvents_v424';ROOM='dd-test:duckieTaskBuddyRoom_v7';LIVE='duckHabitHubSave_v1'
@@ -266,6 +266,11 @@ with sync_playwright() as p:
  import math
  assert all(row['used'] and row['hp']==(row['max']*(i+1)*5+99)//100 for i,row in enumerate(rows)),rows
  page.wait_for_function("()=>!!document.querySelector('[data-companion=fuwafuwa]')")
+ page.wait_for_function("""()=>{const im=document.querySelector('[data-companion=fuwafuwa] img');return im?.complete&&im.naturalWidth>0}""")
+ # Compare exact rendered data URL pixels to the upper-body band of the original source.
+ crop=page.evaluate("""async()=>{const im=document.querySelector('[data-companion=fuwafuwa] img'),src=new Image();src.src='../assets/companions/Fuwa-Fuwa.png';await src.decode();const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;const x=c.getContext('2d');x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,x1=-1,y0=c.height,y1=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++)if(d[(y*c.width+i)*4+3]>16){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,y);y1=Math.max(y1,y)}const ch=Math.round((y1-y0+1)*.62);let l=c.width,r=-1;for(let y=y0;y<y0+ch;y++)for(let i=x0;i<=x1;i++)if(d[(y*c.width+i)*4+3]>16){l=Math.min(l,i);r=Math.max(r,i)}const cw=r-l+1,z=Math.max(cw,ch),expected=document.createElement('canvas');expected.width=expected.height=z;expected.getContext('2d').drawImage(src,l,y0,cw,ch,Math.round((z-cw)/2),z-ch,cw,ch);return {match:im.src===expected.toDataURL(),size:im.naturalWidth,full:y1-y0+1}}""")
+ assert crop['match'] and crop['size']<crop['full'],crop
+ print('PASS Fuwa battle icon uses exact original centered upper-body crop, not full sprite',flush=True)
  click('[data-companion=fuwafuwa]')
  assert 'Petal Protect' in page.locator('#companionEffectDialog').inner_text() and 'Used this run' in page.locator('#companionEffectDialog').inner_text()
  click('.cb-effect-close')
@@ -353,7 +358,47 @@ with sync_playwright() as p:
  q.reload(wait_until='domcontentloaded')
  assert abs(anchor('Fuwa-Fuwa')[0]-.35)<.005
  assert q.evaluate("()=>DuckieCompanions.get(save,'fuwafuwa').placement")== 'placed'
- print('PASS Fuwa original sprite shares Peepers horizontal center and floor at 390/320px, owner visibility and reload preserved',flush=True)
+ print('PASS Fuwa original sprite shares Peepers horizontal center and floor at 390/320px, owner visibility and reload preserved',flush=True) 
+ # Width-based canvas scale preserves authentic proportions for every placed
+ # companion on tall, standard and short screens, including all four Momoko pets.
+ q.evaluate("""()=>{save.unlockedCharacters=['peep','angel','momoko','shiyu'];for(const id of Object.keys(save.companions.items)){const r=DuckieCompanions.get(save,id);r.placement='placed';r.placementUpdatedAt=Date.now()+1000}persist()}""")
+ for width,height in [(390,844),(320,568),(360,400)]:
+  q.set_viewport_size({'width':width,'height':height})
+  for oc,count in [('momoko',4),('shiyu',1),('angel',1),('peep',2)]:
+   q.evaluate("oc=>switchToProfileCharacter(oc)",oc)
+   q.wait_for_function("""n=>{const a=[...document.querySelectorAll('#companionLayer .cmp-sprite')];return a.length===n&&a.every(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img');return i.complete&&i.naturalWidth>0&&Math.abs(r.width/r.height-i.naturalWidth/i.naturalHeight)<.002})}""",arg=count)
+ print('PASS all eight Home Hub companion canvases retain original proportions across three viewport aspect ratios',flush=True)
+ # Small main-room shelf: use real pointer events, not forced clicks.
+ q.set_viewport_size({'width':390,'height':844})
+ q.evaluate("""()=>{save.selectedCharacter='peep';save.roomExpansion.unlocked=true;save.unlockedDucks=Object.keys(DUCKS).slice(0,3);ensureRoomFurniture().left='bookshelf';persist();renderRoom()}""")
+ ducks=q.evaluate("()=>save.unlockedDucks.slice(0,2).map(id=>[id,DUCKS[id].name])")
+ original=q.evaluate("()=>JSON.stringify(currentRoomExpansionState().duckSlots)")
+ for slot in [1,6]:
+  q.get_by_role('button',name=re.compile(f'Home bookshelf spot {slot}:')).click()
+  q.locator('#wingDuckPickerGrid button').filter(has_text=ducks[0][1]).first.click()
+  assert q.evaluate("slot=>getFurnitureDuckDisplays().shelf[String(slot)]",slot)==ducks[0][0]
+ q.reload(wait_until='domcontentloaded')
+ q.wait_for_function("()=>!!DuckieCompanionHome")
+ assert q.evaluate("()=>getFurnitureDuckDisplays().shelf['1']===getFurnitureDuckDisplays().shelf['6']")
+ assert q.locator('#furnitureDuckLayer .shelf-perched-duck').count()>=2
+ q.get_by_role('button',name=re.compile('Home bookshelf spot 6:')).click()
+ q.locator('#wingDuckPickerGrid button').filter(has_text=ducks[1][1]).first.click()
+ assert q.evaluate("()=>getFurnitureDuckDisplays().shelf['6']")==ducks[1][0]
+ q.get_by_role('button',name=re.compile('Home bookshelf spot 6:')).click()
+ q.locator('#clearWingDuckSlot').click()
+ assert q.evaluate("()=>!getFurnitureDuckDisplays().shelf['6']")
+ assert q.evaluate("()=>JSON.stringify(currentRoomExpansionState().duckSlots)")==original
+ # Original Duckipedia placement still uses the same save slot.
+ q.evaluate("id=>{openDuckipedia();openDuckDetail(id)}",ducks[1][0])
+ q.locator('#assignDuckToShelf').click()
+ q.locator('#duckShelfPicker .duck-shelf-choice').nth(2).click()
+ assert q.evaluate("()=>getFurnitureDuckDisplays().shelf['3']")==ducks[1][0]
+ q.evaluate("()=>closeDuckipediaAll()")
+ q.reload(wait_until='domcontentloaded')
+ assert q.evaluate("()=>getFurnitureDuckDisplays().shelf['3']")==ducks[1][0]
+ assert q.evaluate("()=>JSON.stringify(currentRoomExpansionState().duckSlots)")==original
+ print('PASS main six-level bookshelf actual direct and Duckipedia placement, replace/remove/reload, expanded shelf unchanged',flush=True)
+
  fresh.close()
  browser.close()
 server.shutdown()
