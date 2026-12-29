@@ -9,14 +9,15 @@
   if (!C || !A || typeof save === "undefined") return;
 
   const ART = "assets/companions/";
+  const PEEPERS_HOME_SLOT = [0.35, 0.012];
   const INFO = {
     parapara: { name: "Para-Para", normal: "Para-Para.png", alt: "Para-para-bounce.png", mode: "bounce", size: [235, 228], slot: [0.30, 0.012] },
     nemunemu: { name: "Nemu-Nemu", normal: "Nemu-Nemu.png", alt: "Nemu-nemu-bounce.png", mode: "bounce", size: [247, 159], slot: [0.62, 0.03] },
     renji:    { name: "Renji",     normal: "Renji.png",     alt: "Renji-neutral.png",     mode: "alt",    size: [153, 250],     slot: [0.43, 0.035] },
     mimori:   { name: "Mimori",    normal: "Mimori.png",    alt: "Mimori-laugh.png",      mode: "alt",    size: [264, 199], slot: [0.80, 0.012] },
     mushi:    { name: "Mushi",     normal: "Mushi.png",     alt: "Mushi-pout.png",        mode: "alt",    size: [359, 295], slot: [0.34, 0.012] },
-    peepers:  { name: "Peepers",   normal: "Peeper.png",    alt: "Peepers-squish.png",    mode: "bounce", size: [83, 82],   slot: [0.35, 0.012] },
-    fuwafuwa: { name: "Fuwa-Fuwa", normal: "Fuwa-Fuwa.png", alt: "Fuwa-Fuwa-wink.png", mode: "alt", size: [202,193], slot: [0.71,-0.015] },
+    peepers:  { name: "Peepers",   normal: "Peeper.png",    alt: "Peepers-squish.png",    mode: "bounce", size: [83, 82],   slot: PEEPERS_HOME_SLOT },
+    fuwafuwa: { name: "Fuwa-Fuwa", normal: "Fuwa-Fuwa.png", alt: "Fuwa-Fuwa-wink.png", mode: "alt", size: [202,193], slot: PEEPERS_HOME_SLOT },
     pep: { name: "Pep", normal: "Pep-idle-1.png", alt: "Pep-squish.png", mode: "bounce", size: [164,145], slot: [0.70,0.012] }
   };
   const ORDER = ["parapara", "nemunemu", "renji", "mimori", "mushi", "peepers", "fuwafuwa", "pep"];
@@ -108,6 +109,19 @@
   .cmp-tile{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;cursor:pointer;color:inherit}
   .cmp-portrait{width:100%;aspect-ratio:1;border-radius:20px;border:2px solid #E8B8CB;background:#fff;display:block}
   .cmp-name{width:88%;text-align:center;border:2px solid #E8B8CB;border-radius:14px;background:#fff;font-weight:700;font-size:13px;padding:3px 4px;box-sizing:border-box}
+  /* Only the inventory menu is condensed; profiles and gift dialogs keep their
+     original sizing. Three columns fit all eight companions in three rows. */
+  .cmp-menu{padding:10px 12px}
+  .cmp-menu .cmp-title{font-size:18px;margin:2px 32px 10px}
+  .cmp-menu .cmp-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .cmp-menu .cmp-tile{min-width:0;gap:4px}
+  .cmp-menu .cmp-portrait{box-sizing:border-box;width:min(100%,96px,16dvh);height:auto;border-radius:16px}
+  .cmp-menu .cmp-name{display:grid;place-items:center;width:100%;min-height:28px;font-size:12px;line-height:1.15;padding:3px 2px;overflow-wrap:anywhere}
+  @media(max-height:440px){
+    .cmp-menu .cmp-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+    .cmp-menu .cmp-portrait{width:min(100%,72px,15dvh)}
+    .cmp-menu .cmp-name{font-size:11px}
+  }
   .cmp-prof{display:grid;grid-template-columns:45% 1fr;gap:12px;align-items:start}
   .cmp-prof h3{margin:0 0 6px;font-size:18px;text-align:center}
   .cmp-name-h{margin:0 40px 12px;text-align:center;font-size:22px;font-weight:800;letter-spacing:.03em;color:#B04A73;background:#fff;border:2px solid #F0C4D6;border-radius:16px;padding:5px 8px;box-shadow:0 2px 0 #F0C4D6,0 0 0 3px #FFE3EE}
@@ -563,7 +577,7 @@
   }
 
   function renderMenu() {
-    const card = el("div", "cmp-card");
+    const card = el("div", "cmp-card cmp-menu");
     card.append(xBtn(closeAll), el("div", "cmp-title", "COMPANIONS"));
     const grid = el("div", "cmp-grid");
     owned().forEach(id => {
