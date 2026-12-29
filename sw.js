@@ -1,5 +1,5 @@
-const APP_CACHE='dd-test-app-24.534';
-const MEDIA_CACHE='dd-test-media-24.534';
+const APP_CACHE='dd-test-app-24.535';
+const MEDIA_CACHE='dd-test-media-24.535';
 const MAX_MEDIA_ENTRIES=400;
 let mediaWrites=0;
 const ESSENTIAL_MEDIA=[
@@ -16,7 +16,7 @@ const ESSENTIAL_SHELL=[
   "./bakery/index.html",
   "./bao-cafe/index.html",
   "./companion-abilities.js?v=24.533",
-  "./companion-home.js?v=24.533",
+  "./companion-home.js?v=24.535",
   "./companion-state.js?v=24.533",
   "./crane-game/index.html",
   "./crane-game/play-v24-40.html",
@@ -133,8 +133,8 @@ const ESSENTIAL_SHELL=[
   "./hub.css?v=24.526",
   "./hub.js?v=24.526",
   "./index.html",
-  "./manifest.webmanifest?v=24.534",
-  "./manifest.webmanifest?v=24.534-287",
+  "./manifest.webmanifest?v=24.535",
+  "./manifest.webmanifest?v=24.535-287",
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
@@ -151,11 +151,11 @@ const ESSENTIAL_SHELL=[
   "./special-tasks-v17.js?v=24.526",
   "./task-buddy-beta.css?v=24.526",
   "./task-buddy-beta.html",
-  "./task-buddy-beta.html?v=24.533",
-  "./task-buddy-beta.js?v=24.533",
+  "./task-buddy-beta.html?v=24.535",
+  "./task-buddy-beta.js?v=24.535",
   "./task-buddy-dialogues-v424.js?v=24.526",
   "./task-buddy-events-v424.css?v=24.526",
-  "./task-buddy-events-v424.js?v=24.533",
+  "./task-buddy-events-v424.js?v=24.535",
   "./task-buddy-mushi-v425.js?v=24.533",
   "./task-collectible-art-v393.css?v=24.526",
   "./task-collectible-art-v393.js?v=24.526",
