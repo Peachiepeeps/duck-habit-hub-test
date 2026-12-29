@@ -542,7 +542,7 @@ button:disabled{opacity:.5;cursor:default}
 @media (max-width:540px){.previewActions .cafeChoiceToggle{width:100%;grid-column:1/-1}}
 </style>
 </head>
-<body>
+<body class="dd-themed-module">
 <!-- Complete playable café loop: Order → Base → Sweetness → Flavor → Ice → Toppings → Finishing → Straw Stab → Results. -->
 <div id="bootError"></div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("bootError");if(b){b.style.display="block";b.textContent="Bao Café test error: "+(e.message||"Unknown error");}});</script>
@@ -2212,5 +2212,6 @@ window.DuckieCafeBearFavorites=CAFE_BEAR_FAVORITES;
   prepareOrder();
 })();
 </script>
+<script src="../character-ui-themes.js?v=24.539"></script>
 </body>
 </html>
