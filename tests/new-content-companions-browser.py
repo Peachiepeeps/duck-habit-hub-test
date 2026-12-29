@@ -10,8 +10,12 @@ assert {n:hashlib.sha256(raw).hexdigest() for n,raw in ASSETS.items()}==EXPECTED
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
  def __init__(self,*a,**kw):super().__init__(*a,directory=ROOT,**kw)
+ def translate_path(self,path):
+  prefix='/duck-habit-hub-test'
+  if path.startswith(prefix+'/'):path=path[len(prefix):]
+  return super().translate_path(path)
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
-URL=f'http://127.0.0.1:{server.server_port}'
+URL=f'http://127.0.0.1:{server.server_port}/duck-habit-hub-test'
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_EXECUTABLE') or None,args=['--no-sandbox'])
  ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
@@ -39,10 +43,60 @@ with sync_playwright() as p:
   result=page.evaluate("""async n=>{const im=new Image();im.src='assets/companions/'+n;await im.decode();return [im.naturalWidth,im.naturalHeight]}""",n)
   assert result==[1080,1920],(n,result)
  print('PASS four original Fuwa/Pep source sprites decode at 1080x1920',flush=True)
- page.evaluate("""([k,ev,room,live])=>{save.unlockedCharacters=['peep','angel'];save.unlockedDucks=Object.keys(DUCKS).slice(0,49);save.selectedCharacter='peep';save.inventory['lollipop']=1;save.inventory['flower']=1;save.testFuwaSentinel='keep';persist();const ids=Array.from({length:49},(_,i)=>'v424-1-'+i);localStorage.setItem(ev,JSON.stringify({events:[{id:'v424-2-1',type:'gift',buddy:'annika',item:'pudding',status:'pending',created:1},{id:'v424-2-2',type:'thankyou',sender:'annika',recipient:'peep',status:'finished'}],history:[],fuwaCompletedRequestIds:ids}));localStorage.setItem(room,JSON.stringify({owner:'annika',inventory:{pudding:1},buddyProgress:{annika:{happiness:0,bond:0}}}));localStorage.setItem(live,'LIVE-SENTINEL')}""",[SAVE,EVENTS,ROOM,LIVE])
+ page.evaluate("""([k,ev,room,live])=>{save.unlockedCharacters=['peep','angel'];save.unlockedDucks=Object.keys(DUCKS).slice(0,3);save.duckCollectionCounts={[save.unlockedDucks[0]]:7};save.selectedCharacter='peep';save.inventory['lollipop']=1;save.inventory['flower']=1;save.testFuwaSentinel='keep';DuckieCompanions.get(save,'pep').flags.testAutoUnlockBlocked=true;DuckieCompanions.get(save,'fuwafuwa').flags.testAutoUnlockBlocked=true;persist();const ids=['v424-1-0'];localStorage.setItem(ev,JSON.stringify({events:[{id:'v424-2-1',type:'gift',buddy:'annika',item:'pudding',status:'pending',created:1},{id:'v424-2-2',type:'thankyou',sender:'annika',recipient:'peep',status:'finished'}],history:[{id:'v424-history-1',type:'activity',status:'finished'},{id:'v424-1-0',type:'gift',status:'finished'}],fuwaCompletedRequestIds:ids,fixtureKeep:'keep'}));localStorage.setItem(room,JSON.stringify({owner:'annika',inventory:{pudding:1},buddyProgress:{annika:{happiness:0,bond:0}}}));localStorage.setItem(live,'LIVE-SENTINEL')}""",[SAVE,EVENTS,ROOM,LIVE])
  page.reload(wait_until='domcontentloaded');page.wait_for_function("()=>!!DuckieCompanionHome")
  assert not disk()['companions']['items']['pep']['unlocked'] and not disk()['companions']['items']['fuwafuwa']['unlocked']
- page.evaluate("()=>unlockDuck(Object.keys(DUCKS)[49])")
+ # Use the real TEST Developer Profile; leave the actual 50th request
+ # and discovery to their unmodified gameplay paths.
+ def open_dev():
+  page.evaluate('()=>openSaveData()')
+  click('#developerProfile summary')
+  page.wait_for_function("()=>document.querySelector('#developerProfile details').open && document.querySelector('[name=near-pep]') && !document.querySelector('[name=near-pep]').disabled && document.querySelector('[name=near-pep]').parentNode.textContent.includes('/50')")
+ def prep_both():
+  for name in ['fuwafuwa','pep']:
+   page.locator('[name=near-'+name+']').check()
+   assert page.locator('[name=companion-'+name+']').is_disabled()
+ def event_disk():return page.evaluate('k=>JSON.parse(localStorage.getItem(k))',EVENTS)
+ old=disk();old_event=event_disk();old_room=page.evaluate('k=>localStorage.getItem(k)',ROOM)
+ open_dev()
+ assert '2/50' in page.locator('[name=near-fuwafuwa]').locator('..').inner_text()
+ assert '3/50' in page.locator('[name=near-pep]').locator('..').inner_text()
+ prep_both()
+ page.evaluate("k=>{const d=JSON.parse(localStorage.getItem(k));d.newerFixture='preserve';localStorage.setItem(k,JSON.stringify(d))}",EVENTS)
+ click('#developerProfile button[type=submit]')
+ assert 'Progress changed' in page.locator('#developerProfile output').inner_text()
+ assert disk()==old and event_disk()['newerFixture']=='preserve' and len(event_disk()['fuwaCompletedRequestIds'])==1
+ print('PASS Developer Profile refuses a stale request snapshot without altering either save',flush=True)
+ # Confirm that a failed main save cannot leave half-applied request progress.
+ prep_both()
+ saved_events=event_disk()
+ page.evaluate("k=>{const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===k)throw Error('TEST quota');return orig.call(this,key,value)};try{document.querySelector('#developerProfile button[type=submit]').click()}finally{Storage.prototype.setItem=orig}}",SAVE)
+ assert 'Could not save' in page.locator('#developerProfile output').inner_text()
+ assert event_disk()==saved_events and disk()==old
+ print('PASS failed near-unlock save rolls back the request side of the transaction',flush=True)
+ with page.expect_navigation(wait_until='domcontentloaded'):
+  click('#developerProfile button[type=submit]')
+ page.wait_for_function("()=>!!DuckieCompanionHome")
+ d=disk();e=event_disk()
+ assert len(set(d['unlockedDucks']))==49 and all(x in d['unlockedDucks'] for x in old['unlockedDucks'])
+ assert d['duckCollectionCounts'][old['unlockedDucks'][0]]==7
+ assert d['coins']==old['coins'] and d['inventory']==old['inventory'] and d['testFuwaSentinel']=='keep'
+ assert e['newerFixture']=='preserve' and e['fixtureKeep']=='keep' and e['events']==old_event['events'] and e['history']==old_event['history']
+ assert len(set(e['fuwaCompletedRequestIds']))==49 and {'v424-1-0','v424-history-1'}<=set(e['fuwaCompletedRequestIds'])
+ assert page.evaluate('k=>localStorage.getItem(k)',ROOM)==old_room
+ assert all(not d['companions']['items'][id]['unlocked'] and not d['companions']['items'][id]['flags'].get('testAutoUnlockBlocked') for id in ['fuwafuwa','pep'])
+ assert page.evaluate("()=>Object.keys(DUCKS).some(id=>!isDuckUnlocked(id)&&gachaRarityForDuck(id)==='common')")
+ print('PASS real TEST Developer Profile prepares exact 49/50 without granting companions, rewards or replacing prior progress',flush=True)
+ # Reapply at 49/50; it must not manufacture a 50th completion or discovery.
+ open_dev();prep_both()
+ with page.expect_navigation(wait_until='domcontentloaded'):
+  click('#developerProfile button[type=submit]')
+ page.wait_for_function("()=>!!DuckieCompanionHome")
+ assert disk()['unlockedDucks']==d['unlockedDucks'] and event_disk()==e
+ assert all(not disk()['companions']['items'][id]['unlocked'] for id in ['fuwafuwa','pep'])
+ assert page.evaluate("()=>unlockDuck(save.unlockedDucks[0])")==False
+ print('PASS repeat preparation and duplicate duck discovery do not prematurely unlock either companion',flush=True)
+ page.evaluate("()=>unlockDuck(Object.keys(DUCKS).find(id=>!isDuckUnlocked(id)&&gachaRarityForDuck(id)==='common'))")
  page.wait_for_function("()=>DuckieCompanions.get(save,'pep').unlocked")
  assert disk()['companions']['items']['pep']['placement']=='inventory'
  print('PASS Pep unlocks at actual 50th distinct Duckipedia entry, manual placement',flush=True)
@@ -60,6 +114,10 @@ with sync_playwright() as p:
  assert len(page.evaluate('k=>JSON.parse(localStorage.getItem(k)).fuwaCompletedRequestIds',EVENTS))==50
  click('.duckie-task-buddy-beta-backdrop')
  print('PASS actual 50th completed Task Buddy request earns Fuwa, thank-you excluded, manual placement',flush=True)
+ page.evaluate('()=>openSaveData()');click('#developerProfile summary')
+ page.wait_for_function("()=>document.querySelector('[name=near-pep]').disabled&&document.querySelector('[name=near-fuwafuwa]').disabled")
+ page.evaluate('()=>closeSaveDataAll()')
+ print('PASS unlocked companions cannot be overwritten by near-unlock shortcuts',flush=True)
  prefs=page.evaluate('()=>DuckieCompanionHome.PREFS')
  assert prefs['fuwafuwa']=={'fav':['flower','bouquet','parfait'],'dis':['champagne','gummy-bear','lime']}
  assert prefs['pep']=={'fav':['lollipop','lemon','pudding'],'dis':['water','mushroom']}
@@ -163,5 +221,27 @@ with sync_playwright() as p:
  print('PASS Petal Protect excludes nonfatal, miss, shield and status-only attacks, stops grouped fatal hits, persists to next encounter, resets next run, and excludes inventory',flush=True)
  assert disk()['testFuwaSentinel']=='keep' and page.evaluate('k=>localStorage.getItem(k)',LIVE)=='LIVE-SENTINEL'
  print('PASS existing TEST sentinel and dummy live save unchanged',flush=True)
+ # Independent fresh profile with no Task Buddy storage: prepare Fuwa
+ # only, ensuring Pep/duck progress is untouched.
+ fresh=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
+ fresh.route('**/*',route)
+ q=fresh.new_page();q.set_default_timeout(10000)
+ q.goto(URL+'/index.html',wait_until='domcontentloaded')
+ q.wait_for_function("()=>!!DuckieCompanionHome")
+ q.evaluate('k=>{persist();localStorage.removeItem(k)}',EVENTS)
+ initial=q.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
+ q.evaluate('()=>openSaveData()')
+ q.locator('#developerProfile summary').evaluate('e=>e.click()')
+ q.wait_for_function("()=>document.querySelector('[name=near-fuwafuwa]').parentNode.textContent.includes('0/50')")
+ q.locator('[name=near-fuwafuwa]').check()
+ with q.expect_navigation(wait_until='domcontentloaded'):
+  q.locator('#developerProfile button[type=submit]').evaluate('e=>e.click()')
+ q.wait_for_function("()=>!!DuckieCompanionHome")
+ after=q.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
+ ev=q.evaluate('k=>JSON.parse(localStorage.getItem(k))',EVENTS)
+ assert len(set(ev['fuwaCompletedRequestIds']))==49 and after['unlockedDucks']==initial['unlockedDucks']
+ assert not after['companions']['items']['fuwafuwa']['unlocked'] and not after['companions']['items']['pep']['unlocked']
+ print('PASS independent fresh TEST profile prepares Fuwa from absent event storage without changing Pep',flush=True)
+ fresh.close()
  browser.close()
 server.shutdown()
