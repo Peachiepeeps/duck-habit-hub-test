@@ -36,6 +36,29 @@ with sync_playwright() as p:
  def place(name):
   profile(name);button('Come Home?');button('Yes!');close_profile()
  def setclock(t):page.evaluate('t=>setTestClock(t)',t)
+ # Match original Mushi and Para-Para/Renji computed layout contract.
+ def verify_welcome(welcome,name,body,palette):
+  card=welcome.get_by_role('dialog',name='Welcome Home, '+name+'!')
+  card.wait_for(state='visible')
+  assert card.get_attribute('aria-modal')=='true'
+  assert card.locator('h2').inner_text()=='Welcome Home, '+name+'!'
+  assert card.locator('p').inner_text()==body
+  assert card.get_by_role('button',name='Close').is_visible()
+  assert card.get_by_role('button',name='Okay!').is_visible()
+  page.wait_for_function("""name=>{const c=document.querySelector('#cmpMilestoneNotice canvas');return c?.getAttribute('aria-label')===name&&c.width===240&&c.height===240&&c.getContext('2d').getImageData(0,0,240,240).data.some((v,i)=>i%4===3&&v>16)}""",arg=name)
+  actual=card.evaluate("""e=>{const [x,im,h,p,ok]=e.children;const css=(el,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(el)[k]]));return {tags:[...e.children].map(n=>n.tagName),card:css(e,['width','boxSizing','borderWidth','borderRadius','padding','backgroundColor','borderTopColor','color','textAlign']),sprite:css(im,['width','height','borderRadius','borderWidth','borderTopColor']),heading:css(h,['fontSize','margin','color']),body:css(p,['fontSize','lineHeight','margin','color']),close:css(x,['width','height','borderRadius','top','right','borderWidth','borderTopColor']),okay:css(ok,['borderRadius','padding','fontWeight','backgroundColor']),fits:[e.getBoundingClientRect().top,e.getBoundingClientRect().bottom,innerHeight],overlay:getComputedStyle(e.parentNode).backgroundColor}}""")
+  bg,border,ink,frame,button=palette
+  assert actual['tags']==['BUTTON','CANVAS','H2','P','BUTTON'],actual
+  assert actual['card']=={'width':'320px','boxSizing':'border-box','borderWidth':'3px','borderRadius':'18px','padding':'18px 16px 14px','backgroundColor':bg,'borderTopColor':border,'color':ink,'textAlign':'center'},actual
+  assert actual['sprite']=={'width':'120px','height':'120px','borderRadius':'20px','borderWidth':'2px','borderTopColor':frame},actual
+  assert actual['heading']=={'fontSize':'19px','margin':'6px 0px','color':ink},actual
+  assert actual['body']=={'fontSize':'13px','lineHeight':'17.55px','margin':'0px 0px 10px','color':ink},actual
+  assert actual['close']=={'width':'28px','height':'28px','borderRadius':'50%','top':'6px','right':'6px','borderWidth':'2px','borderTopColor':border},actual
+  assert actual['okay']=={'borderRadius':'999px','padding':'7px 24px','fontWeight':'700','backgroundColor':button},actual
+  assert actual['overlay']=='rgba(0, 0, 0, 0)' and actual['fits'][0]>=0 and actual['fits'][1]<=actual['fits'][2],actual
+  page.set_viewport_size({'width':320,'height':640})
+  assert card.evaluate("e=>{const r=e.getBoundingClientRect();return Math.abs(r.width-320*.86)<1&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth}")
+  page.set_viewport_size({'width':390,'height':844})
  page.goto(URL+'/index.html',wait_until='domcontentloaded')
  page.wait_for_function("()=>!!DuckieCompanionHome")
  # Real art is decoded in browser instead of substituted with the generic test pixel.
@@ -109,12 +132,8 @@ with sync_playwright() as p:
  assert disk()['companions']['items']['pep']['placement']=='inventory'
  pep_welcome=page.locator('#cmpMilestoneNotice[data-kind=welcome][data-companion=pep]')
  pep_welcome.wait_for(state='visible')
- assert 'Welcome home, Pep!' in pep_welcome.inner_text()
- assert pep_welcome.locator('.cmp-card > .cmp-pop > canvas.cmp-portrait').is_visible()
- assert pep_welcome.locator('.cmp-card > .cmp-pop').count()==2
- assert pep_welcome.locator('.cmp-card > button.cmp-btn').inner_text()=='Okay!'
- assert pep_welcome.locator('.cmp-card').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
- assert pep_welcome.locator('.cmp-card .cmp-pop canvas').evaluate("e=>getComputedStyle(e).borderRadius")=='18px'
+ verify_welcome(pep_welcome,'Pep','Pep can now join Peep in her Home Hub! Choose Pep from your inventory to welcome Pep home!',('rgb(245, 229, 214)','rgb(178, 133, 102)','rgb(134, 91, 64)','rgb(211, 173, 142)','rgb(178, 133, 102)'))
+ print('PASS Pep actual welcome matches original compact Mushi/parent card contract with brown colors and responsive artwork',flush=True)
  pep_welcome.get_by_role('button',name='Okay!').click()
  assert disk()['companions']['items']['pep']['flags']['earnedWelcomeAcknowledged']
  page.reload(wait_until='domcontentloaded');page.wait_for_function("()=>!!DuckieCompanionHome")
@@ -137,20 +156,23 @@ with sync_playwright() as p:
  page.wait_for_function("()=>DuckieCompanions.get(save,'fuwafuwa').unlocked")
  welcome=page.locator('#cmpMilestoneNotice[data-kind=welcome][data-companion=fuwafuwa]')
  welcome.wait_for(state='visible')
- assert 'Welcome home, Fuwa-Fuwa!' in welcome.inner_text()
- assert welcome.locator('.cmp-card > .cmp-pop > canvas.cmp-portrait').is_visible()
- assert welcome.locator('.cmp-card > .cmp-pop').count()==2
- assert welcome.locator('.cmp-card > button.cmp-btn').inner_text()=='Okay!'
- assert welcome.locator('.cmp-card').evaluate("e=>getComputedStyle(e).borderRadius")=='22px'
- assert welcome.locator('.cmp-card .cmp-pop canvas').evaluate("e=>getComputedStyle(e).borderRadius")=='18px'
+ verify_welcome(welcome,'Fuwa-Fuwa','Fuwa-Fuwa can now join Angel in her Home Hub! Choose Fuwa-Fuwa from your inventory to welcome her home!',('rgb(252, 231, 239)','rgb(217, 133, 160)','rgb(169, 80, 112)','rgb(232, 184, 203)','rgb(217, 133, 160)'))
+ print('PASS Fuwa actual welcome matches original compact Mushi/parent card contract with sakura colors and responsive artwork',flush=True)
  assert page.evaluate("()=>{const n=document.querySelector('#cmpMilestoneNotice');const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
  assert disk()['companions']['items']['fuwafuwa']['placement']=='inventory'
  assert len(page.evaluate('k=>JSON.parse(localStorage.getItem(k)).fuwaCompletedRequestIds',EVENTS))==50
  click('.duckie-task-buddy-beta-backdrop')
  page.reload(wait_until='domcontentloaded');page.wait_for_function("()=>!!DuckieCompanionHome")
  welcome.wait_for(state='visible')
- welcome.get_by_role('button',name='Okay!').click()
- assert disk()['companions']['items']['fuwafuwa']['flags']['earnedWelcomeAcknowledged']
+ # Failed acknowledgment keeps the actual welcome available for retry.
+ before_ack=disk()['companions']['items']['fuwafuwa']
+ page.evaluate("""k=>{const old=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===k)throw Error('TEST quota');return old.call(this,key,value)};try{document.querySelector('#cmpMilestoneNotice .cmp-earned-close').click()}finally{Storage.prototype.setItem=old}}""",SAVE)
+ assert welcome.is_visible() and 'Could not save. Please try again.' in welcome.inner_text()
+ assert disk()['companions']['items']['fuwafuwa']==before_ack
+ welcome.get_by_role('button',name='Close').click()
+ ack=disk()['companions']['items']['fuwafuwa']
+ assert ack['flags']['earnedWelcomeAcknowledged'] and ack['placement']=='inventory' and ack['affection']==before_ack['affection']
+ print('PASS failed X acknowledgment remains visible and retries durably without changing placement or affection',flush=True)
  page.reload(wait_until='domcontentloaded');page.wait_for_function("()=>!!DuckieCompanionHome")
  assert not page.locator('#cmpMilestoneNotice').is_visible()
  print('PASS request notice and Fuwa welcome overlay actual iframe; pending welcome survives reload and acknowledged welcome does not repeat',flush=True)

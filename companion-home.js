@@ -143,11 +143,21 @@
   .cmp-pop canvas{display:block;margin:0 auto;width:42%;aspect-ratio:1;border-radius:18px;background:#fff;border:2px solid #E8B8CB}
   #cmpMilestoneNotice{position:fixed;z-index:2147483647;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(88vw,340px);box-sizing:border-box;padding:12px 16px;background:#FFF1F6;border:2px solid #E8B8CB;border-radius:18px;box-shadow:0 4px 0 #C99BAE,0 5px 24px #593C5133;color:#6B3F52;text-align:center;pointer-events:none;font-family:inherit}
   #cmpMilestoneNotice[hidden]{display:none}
-  #cmpMilestoneNotice[data-kind="welcome"]{inset:0;width:auto;transform:none;padding:0;background:rgba(80,50,60,.35);border:0;border-radius:0;box-shadow:none;pointer-events:auto;align-items:center;justify-content:center}
+  #cmpMilestoneNotice[data-kind="welcome"]{inset:0;width:auto;transform:none;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;pointer-events:auto;align-items:center;justify-content:center}
   #cmpMilestoneNotice[data-kind="welcome"]:not([hidden]){display:flex}
-  #cmpMilestoneNotice[data-kind="welcome"]>.cmp-card{max-width:440px}
-  #cmpMilestoneNotice h2{font-size:18px;margin:0 0 5px;color:#A34C70}
-  #cmpMilestoneNotice p{font-size:14px;line-height:1.4;margin:5px 0}
+  /* Match the original Mushi / parent-introduction welcome card. */
+  #cmpOverlay.welcome-layout{position:fixed;inset:0;z-index:2147483646;background:transparent}
+  .cmp-earned-welcome{position:relative;box-sizing:border-box;width:min(86vw,320px);max-height:92vh;overflow:auto;padding:18px 16px 14px;text-align:center;background:var(--welcome-card);color:var(--welcome-text);border:3px solid var(--welcome-border);border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-family:inherit}
+  .cmp-earned-welcome .cmp-earned-portrait{display:block;width:120px;height:120px;margin:0 auto;border-radius:20px;border:2px solid var(--welcome-frame);background:#FFFFFF}
+  .cmp-earned-welcome h2{margin:6px 0;font-size:19px;color:var(--welcome-text)}
+  .cmp-earned-welcome p{margin:0 0 10px;font-size:13px;line-height:1.35;color:var(--welcome-text)}
+  .cmp-earned-welcome .cmp-earned-close{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:2px solid var(--welcome-border);background:#fff;color:var(--welcome-text);font-size:18px;line-height:1;padding:0;cursor:pointer}
+  .cmp-earned-welcome .cmp-earned-ok{background:var(--welcome-button);color:#fff;border:0;border-radius:999px;padding:7px 24px;font-weight:700;cursor:pointer}
+  #cmpMilestoneNotice:not([data-kind="welcome"]) h2{font-size:18px;margin:0 0 5px;color:#A34C70}
+  #cmpMilestoneNotice:not([data-kind="welcome"]) p{font-size:14px;line-height:1.4;margin:5px 0}
+  .cmp-earned-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .cmp-earned-actions .cmp-earned-ok{padding:7px 16px}
+  .cmp-earned-actions .cmp-earned-ok.alt{background:#fff;color:var(--welcome-text);border:2px solid var(--welcome-border)}
   #cmpBubble{position:absolute;z-index:91;right:3%;max-width:30%;padding:7px 10px;border-radius:16px;background:#fff;border:2px solid #E8B8CB;color:#8A4A63;font-weight:800;font-size:13px;line-height:1.2;cursor:pointer;display:none;box-shadow:0 2px 0 #F0C4D6;font-family:inherit}
   #cmpBubble.on{display:block}
   .cmp-hunting .hotspot,.cmp-hunting .peep-hotspot,.cmp-hunting #taskShelfButton,.cmp-hunting #wingDuckSlots,.cmp-hunting #wingDuckSlots *{pointer-events:none!important}
@@ -337,11 +347,12 @@
     syncSprites(); syncPaw();
     setTimeout(() => open({ name: "reunion-welcome", from: sc.from }), 700);
   });
-  function finishReunion(from, nap) {
+  function finishReunion(from, nap, detail) {
+    const before=structuredClone(save.companions);
     const replay = window.DuckieCompanionScene && window.DuckieCompanionScene.replay;
     C.completeSiblingReunion(save, from, nap);
     if (replay) C.setPlacement(save, REUNION[from].sib, nap ? "inventory" : "placed");
-    persist();
+    try{persist()}catch(error){save.companions=before;detail.textContent="Could not save. Please try again.";return;}
     window.DuckieCompanionScene = null;
     closeAll();
     syncSprites(); syncPaw();
@@ -359,17 +370,14 @@
     return card;
   }
   function renderReunionWelcome(from) {
-    const cfg = REUNION[from], card = el("div", "cmp-card");
-    card.appendChild(el("div", "cmp-pop")).appendChild(portrait(cfg.sib, ""));
-    card.appendChild(el("div", "cmp-pop", cfg.welcome));
-    const row = el("div", "cmp-row");
-    const nap = el("button", "cmp-btn alt", "Take a Nap"), stay = el("button", "cmp-btn", "Stay Here");
-    nap.type = stay.type = "button";
-    nap.addEventListener("click", () => finishReunion(from, true));
-    stay.addEventListener("click", () => finishReunion(from, false));
-    row.append(nap, stay);
-    card.appendChild(row);
-    return card;
+    const cfg = REUNION[from];
+    return earnedWelcomeCard(cfg.sib, detail=>finishReunion(from,true,detail), {
+      body: cfg.welcome,
+      choices: [
+        {label:"Take a Nap", alt:true, action:detail=>finishReunion(from,true,detail)},
+        {label:"Stay Here", action:detail=>finishReunion(from,false,detail)}
+      ]
+    });
   }
 
   // ---- Peepers hide-and-seek (§3.6) ---------------------------------------------
@@ -431,9 +439,14 @@
         taken = true;
         let r;
         if (force) { force.n += 1; r = { count: force.n, final: force.n >= C.HUNT_DISCOVERIES }; if (r.final) window.DuckieHuntForce = null; }
-        else { r = C.registerHuntDiscovery(save); if (!r) return; persist(); }
+        else {
+          const before=structuredClone(save.companions);
+          r = C.registerHuntDiscovery(save); if (!r) return;
+          if(r.final)rec("peepers").flags.earnedWelcomePending=true;
+          try{persist()}catch(error){save.companions=before;taken=false;console.warn("Could not save Peepers discovery",error);return;}
+        }
         huntClear();
-        open({ name: "reunion-hunt", count: r.count, final: r.final });
+        open({ name: "reunion-hunt", count: r.count, final: r.final, replay: !!force });
         syncSprites(); syncPaw();
       });
       hit.appendChild(btn);
@@ -446,7 +459,7 @@
     hunt.art.style.transform = t; hunt.hit.style.transform = t;
     stage.classList.add("cmp-hunting");
   }
-  // Shared one-button companion introduction, used by Peepers and earned welcomes.
+  // The first two hunt sightings retain their original layout.
   function companionWelcomeCard(id, message, onOkay) {
     const card = el("div", "cmp-card");
     card.appendChild(el("div", "cmp-pop")).appendChild(portrait(id, ""));
@@ -458,9 +471,22 @@
     return card;
   }
   function renderHuntFound(v) {
-    return companionWelcomeCard("peepers", HUNT_MSG[v.count - 1], () => {
-      closeAll(); syncSprites(); syncPaw();
+    const done=()=>{closeAll();syncSprites();syncPaw();};
+    if(!v.final)return companionWelcomeCard("peepers",HUNT_MSG[v.count-1],done);
+    return earnedWelcomeCard("peepers",detail=>{
+      if(!v.replay){
+        const before=structuredClone(save.companions);
+        rec("peepers").flags.earnedWelcomeAcknowledged=true;
+        try{persist()}catch(error){save.companions=before;detail.textContent="Could not save. Please try again.";return;}
+      }
+      done();
     });
+  }
+  function checkPeepersWelcome(){
+    const r=rec("peepers");
+    if(view.name==="closed"&&!window.DuckieCompanionScene&&save.selectedCharacter==="peep"&&currentRoomView==="main"&&r.unlocked&&r.flags.earnedWelcomePending&&!r.flags.earnedWelcomeAcknowledged){
+      open({name:"reunion-hunt",count:C.HUNT_DISCOVERIES,final:true});
+    }
   }
 
   function syncPaw() {
@@ -496,14 +522,14 @@
 
   // ---- portraits ----------------------------------------------------------
   const PORT = { parapara: { s: 0.94, dy: 0.07 }, renji: { dy: 0.06 }, mushi: { dy: 0.06 }, nemunemu: { bottom: 0.05 }, mimori: { dy: 0.04 }, peepers: { s: 0.6, bottom: 0.05 } };
-  async function drawPortrait(canvas, id, src) {
+  async function drawPortrait(canvas, id, src, adjustment) {
     const box = await loadBox(id);
     const img = new Image();
     img.onload = () => {
       const W = img.naturalWidth, H = img.naturalHeight;
       const sw = (box.x1 - box.x0) * W, sh = (box.y1 - box.y0) * H;
       const size = 240; canvas.width = size; canvas.height = size;
-      const adj = PORT[id] || {};
+      const adj = adjustment || PORT[id] || {};
       const k = Math.min((size * 0.84) / sw, (size * 0.84) / sh) * (adj.s || 1);
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, size, size);
@@ -690,6 +716,10 @@
   function render() {
     overlay.innerHTML = "";
     overlay.classList.toggle("on", view.name !== "closed");
+    const welcomeLayout=view.name==="reunion-welcome"||(view.name==="reunion-hunt"&&view.final);
+    overlay.classList.toggle("welcome-layout",welcomeLayout);
+    const host=welcomeLayout?document.body:stage;
+    if(overlay.parentNode!==host)host.appendChild(overlay);
     if (view.name === "closed") { syncPaw(); return; }
     let card;
     if (view.name === "menu") card = renderMenu();
@@ -702,6 +732,7 @@
     else if (view.name === "reunion-welcome") card = renderReunionWelcome(view.from);
     else if (view.name === "reunion-hunt") card = renderHuntFound(view);
     overlay.appendChild(card);
+    if(overlay.classList.contains("welcome-layout"))card.querySelector(".cmp-earned-ok")?.focus();
   }
 
   paw.addEventListener("click", ev => { ev.stopPropagation(); if (owned().length) open({ name: "menu" }); });
@@ -723,6 +754,43 @@
   function earnedDucks(){
     return (save.unlockedDucks||[]).map(normalizeDuckId).filter(id=>id&&DUCKS[id]);
   }
+  const EARNED_WELCOME = {
+    nemunemu: { card: "#D6E9FA", border: "#7885C9", text: "#4C5796", frame: "#7885C9", button: "#7885C9" },
+    mimori: { card: "#EDD5F2", border: "#B979B5", text: "#863B80", frame: "#B979B5", button: "#B979B5" },
+    peepers: { body: "Peepers had fun, and decided to stay! Choose Peepers from your inventory to welcome Peepers home!",
+      card: "#FFFAEC", border: "#DFC5A0", text: "#9C7746", frame: "#DFC5A0", button: "#9C7746" },
+    fuwafuwa: { body: "Fuwa-Fuwa can now join Angel in her Home Hub! Choose Fuwa-Fuwa from your inventory to welcome her home!",
+      card: "#FCE7EF", border: "#D985A0", text: "#A95070", frame: "#E8B8CB", button: "#D985A0" },
+    pep: { body: "Pep can now join Peep in her Home Hub! Choose Pep from your inventory to welcome Pep home!",
+      card: "#F5E5D6", border: "#B28566", text: "#865B40", frame: "#D3AD8E", button: "#B28566" }
+  };
+  function earnedWelcomeCard(id,onDismiss,options={}){
+    const info=EARNED_WELCOME[id],title="Welcome Home, "+INFO[id].name+"!";
+    const card=el("div","cmp-earned-welcome");
+    card.setAttribute("role","dialog");card.setAttribute("aria-modal","true");card.setAttribute("aria-label",title);
+    for(const key of ["card","border","text","frame","button"])card.style.setProperty("--welcome-"+key,info[key]);
+    const x=el("button","cmp-earned-close","×");x.type="button";x.setAttribute("aria-label","Close");
+    const sprite=el("canvas","cmp-earned-portrait");sprite.setAttribute("role","img");sprite.setAttribute("aria-label",INFO[id].name);
+    // The original welcome portrait uses an 84% fit and +6% vertical offset.
+    drawPortrait(sprite,id,undefined,{dy:0.06});
+    const heading=el("h2","",title),detail=el("p","",options.body||info.body);
+    const dismiss=()=>onDismiss(detail);
+    x.addEventListener("click",dismiss);
+    card.append(x,sprite,heading,detail);
+    if(options.choices){
+      x.title="Close and return to inventory";
+      const row=el("div","cmp-earned-actions");
+      for(const choice of options.choices){
+        const b=el("button","cmp-earned-ok"+(choice.alt?" alt":""),choice.label);b.type="button";
+        b.addEventListener("click",()=>choice.action(detail));row.appendChild(b);
+      }
+      card.appendChild(row);
+    }else{
+      const ok=el("button","cmp-earned-ok","Okay!");ok.type="button";
+      ok.addEventListener("click",dismiss);card.appendChild(ok);
+    }
+    return card;
+  }
   function showWelcome(events,ducks){
     if(requestTimer!==null)return;
     const eligible={fuwafuwa:C.requestIds(events).length>=C.REQUEST_THRESHOLD,pep:new Set(ducks).size>=C.DUCK_THRESHOLD};
@@ -736,11 +804,8 @@
     if(activeWelcome===id&&!milestone.hidden)return;
     activeWelcome=id;
     milestone.dataset.kind="welcome";milestone.dataset.companion=id;
-    milestone.setAttribute("role","dialog");milestone.setAttribute("aria-label","Welcome home, "+INFO[id].name+"!");
-    milestone.removeAttribute("aria-live");
-    const name=id==="fuwafuwa"?"Angel":"Peep";
-    const message="Welcome home, "+INFO[id].name+"! "+INFO[id].name+" has joined "+name+"'s companions! Visit "+name+"'s Home Hub to invite them home.";
-    const card=companionWelcomeCard(id,message,detail=>{
+    milestone.removeAttribute("role");milestone.removeAttribute("aria-label");milestone.removeAttribute("aria-live");
+    const card=earnedWelcomeCard(id,detail=>{
       const before=structuredClone(save.companions);
       rec(id).flags.earnedWelcomeAcknowledged=true;
       try{persist();}catch(error){save.companions=before;detail.textContent="Could not save. Please try again.";return;}
@@ -749,6 +814,7 @@
     });
     milestone.replaceChildren(card);
     milestone.hidden=false;
+    card.querySelector(".cmp-earned-ok").focus();
   }
   function requestComplete(id){
     if(typeof id!=="string"||!id||requestSeen.has(id))return;
@@ -782,7 +848,7 @@
   }
   window.addEventListener("storage",e=>{if(e.key==="dd-test:duckieTaskBuddyEvents_v424")checkEarned();});
   checkEarned();
-  setInterval(() => { checkEarned(); checkReunions(); syncSprites(); syncHunt().catch(() => {}); syncPaw(); if (view.name !== "closed" && !view.name.startsWith("reunion") && !owned().length) closeAll(); }, 400);
+  setInterval(() => { checkEarned(); checkReunions(); checkPeepersWelcome(); syncSprites(); syncHunt().catch(() => {}); syncPaw(); if (view.name !== "closed" && !view.name.startsWith("reunion") && !owned().length) closeAll(); }, 400);
   syncSprites(); syncPaw();
 
   window.DuckieCompanionHome = { open: () => open({ name: "menu" }), sync: () => { syncSprites(); syncHunt().catch(() => {}); syncPaw(); }, requestComplete, PREFS };

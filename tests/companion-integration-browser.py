@@ -2,11 +2,19 @@
 Localhost disposable save; media/CSS substituted; no phone/artwork or live deployment.
 CHROMIUM_EXECUTABLE=/path/to/chromium python tests/companion-integration-browser.py
 """
-import base64,http.server,os,pathlib,sys,threading
+import base64,http.server,os,pathlib,subprocess,sys,threading
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else pathlib.Path(__file__).resolve().parents[1]).resolve()
 SAVE='dd-test:duckHabitHubSave_v1';LIVE='duckHabitHubSave_v1'
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAQ0KLa4AAAAASUVORK5CYII=')
+# CI uses a sparse checkout without PNGs. Read the exact original sprite bytes
+# from the checked-out Git revision, as the other real-art suites do.
+ART_NAMES=['Nemu-Nemu.png','Nemu-nemu-bounce.png','Mimori.png','Mimori-laugh.png','Peeper.png','Peepers-squish.png']
+def art_bytes(name):
+ path='assets/companions/'+name
+ file=ROOT/path
+ return file.read_bytes() if file.is_file() else subprocess.check_output(['git','show','HEAD:'+path],cwd=ROOT)
+ASSETS={name:art_bytes(name) for name in ART_NAMES}
 CSS='.hidden{display:none!important} #stage{position:relative;width:390px;height:700px} #roomBookImage{width:60px;height:60px} #peepLayers{width:200px;height:300px} #furnitureDuckLayer{width:120px;height:180px}'
 class Quiet(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -19,7 +27,7 @@ with sync_playwright() as p:
  ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
  def route(r):
   if not r.request.url.startswith(URL+'/'):r.abort()
-  elif r.request.resource_type=='image':r.fulfill(status=200,content_type='image/png',body=PNG)
+  elif r.request.resource_type=='image':r.fulfill(status=200,content_type='image/png',body=ASSETS.get(r.request.url.split('/')[-1].split('?')[0],PNG))
   elif r.request.resource_type=='stylesheet':r.fulfill(status=200,content_type='text/css',body=CSS)
   else:r.continue_()
  ctx.route('**/*',route)
@@ -30,6 +38,26 @@ with sync_playwright() as p:
  def click(sel,frame=page):frame.locator(sel).wait_for(state='attached');frame.locator(sel).evaluate('(el)=>el.click()')
  def button(text,scope='#cmpOverlay',frame=page):frame.locator(scope).get_by_role('button',name=text,exact=True).evaluate('(el)=>el.click()')
  def wait(sel):page.locator(sel).wait_for(state='attached')
+ def verify_welcome(name,palette,choices):
+  card=page.locator('#cmpOverlay').get_by_role('dialog',name='Welcome Home, '+name+'!')
+  card.wait_for(state='visible')
+  assert card.get_attribute('aria-modal')=='true'
+  assert card.locator('h2').inner_text()=='Welcome Home, '+name+'!'
+  assert card.get_by_role('button',name='Close').is_visible()
+  for label in choices:assert card.get_by_role('button',name=label,exact=True).is_visible()
+  page.wait_for_function("""name=>{const c=document.querySelector('#cmpOverlay .cmp-earned-portrait');return c?.getAttribute('aria-label')===name&&c.width===240&&c.height===240&&c.getContext('2d').getImageData(0,0,240,240).data.some((v,i)=>i%4===3&&v>16)}""",arg=name)
+  colors=card.evaluate("""e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.borderTopColor,s.color]}""")
+  assert colors==palette,colors
+  for width,height in [(390,844),(320,640)]:
+   page.set_viewport_size({'width':width,'height':height})
+   layout=card.evaluate("""e=>{const [x,im,h,p]=e.children;const css=(el,keys)=>keys.map(k=>getComputedStyle(el)[k]);const r=e.getBoundingClientRect();return {card:css(e,['width','boxSizing','borderWidth','borderRadius','padding','textAlign']),portrait:css(im,['width','height','borderRadius','borderWidth']),heading:css(h,['fontSize','margin']),body:css(p,['fontSize','lineHeight','margin']),close:css(x,['width','height','borderRadius','top','right']),buttons:[...e.querySelectorAll('.cmp-earned-ok')].map(b=>css(b,['borderRadius','fontWeight'])),visible:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&e.scrollWidth<=e.clientWidth,overlay:getComputedStyle(e.parentNode).backgroundColor}}""")
+   assert abs(float(layout['card'][0][:-2])-min(width*.86,320))<1,layout
+   assert layout['card'][1:]==['border-box','3px','18px','18px 16px 14px','center'],layout
+   assert layout['portrait']==['120px','120px','20px','2px'] and layout['heading']==['19px','6px 0px'] and layout['body']==['13px','17.55px','0px 0px 10px'],layout
+   assert layout['close']==['28px','28px','50%','6px','6px'] and layout['buttons']==[['999px','700']]*len(choices) and layout['visible'] and layout['overlay']=='rgba(0, 0, 0, 0)',layout
+  page.set_viewport_size({'width':390,'height':844})
+ def fail_next_save():
+  page.evaluate("""k=>{const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===k){Storage.prototype.setItem=orig;throw Error('disposable failed save')}return orig.call(this,key,value)}}""",SAVE)
  def hub():page.goto(URL+'/index.html',wait_until='domcontentloaded');wait('#companionPaw')
  def quest(hero):
   page.evaluate('([k,id])=>{const d=JSON.parse(localStorage.getItem(k));d.duckQuest={...d.duckQuest,activeCharacter:id};localStorage.setItem(k,JSON.stringify(d))}',[SAVE,hero])
@@ -51,11 +79,23 @@ with sync_playwright() as p:
  click('[aria-label="Pet Para-Para"]');wait('#cmpOverlay.on .cmp-card');assert 'Para Para called' in page.locator('#cmpOverlay').inner_text()
  assert rec('parapara')['lifetimeTaps']==50 and rec('parapara')['affection']==250
  hub();wait('#cmpOverlay.on .cmp-card');button('Okay!');assert page.locator('#cmpBubble').inner_text()=='Can I come in?';click('#cmpBubble')
- page.get_by_text('Nemu has joined your home!',exact=False).wait_for();button('Stay Here');assert rec('nemunemu')['unlocked'] and rec('nemunemu')['placement']=='placed'
- click('[aria-label="Pet Renji"]');page.get_by_text('Someone has come looking for Renji!',exact=True).wait_for();button('Okay!');assert page.locator('#cmpBubble').inner_text()=='Can I visit?';click('#cmpBubble');page.get_by_text('Mimori has joined your home!',exact=False).wait_for();button('Take a Nap');assert rec('mimori')['unlocked'] and rec('mimori')['placement']=='inventory'
+ page.get_by_text('Nemu has joined your home!',exact=False).wait_for()
+ verify_welcome('Nemu-Nemu',['rgb(214, 233, 250)','rgb(120, 133, 201)','rgb(76, 87, 150)'],['Take a Nap','Stay Here'])
+ fail_next_save();button('Stay Here');assert not rec('nemunemu')['unlocked'] and 'Could not save' in page.locator('#cmpOverlay').inner_text()
+ hub();wait('#cmpOverlay.on .cmp-card');button('Okay!');click('#cmpBubble');page.get_by_text('Nemu has joined your home!',exact=False).wait_for()
+ button('Stay Here');assert rec('nemunemu')['unlocked'] and rec('nemunemu')['placement']=='placed'
+ click('[aria-label="Pet Renji"]');page.get_by_text('Someone has come looking for Renji!',exact=True).wait_for();button('Okay!');assert page.locator('#cmpBubble').inner_text()=='Can I visit?';click('#cmpBubble');page.get_by_text('Mimori has joined your home!',exact=False).wait_for()
+ verify_welcome('Mimori',['rgb(237, 213, 242)','rgb(185, 121, 181)','rgb(134, 59, 128)'],['Take a Nap','Stay Here'])
+ button('Take a Nap');assert rec('mimori')['unlocked'] and rec('mimori')['placement']=='inventory'
  place('Mimori');hub();page.wait_for_timeout(600)
  for name in ['Para-Para','Nemu-Nemu','Renji','Mimori']:assert page.locator(f'[aria-label="Pet {name}"]').count()==1
  assert not page.locator('#cmpOverlay.on').count()
+ print('PASS Nemu-Nemu and Mimori actual welcome layout and original art at 390/320px; failed placement save and reload retain pending reunion')
+ # Replay is a TEST-only forced visual route; closing must use inventory without extra grants.
+ before=rec('mimori')
+ page.evaluate("()=>{window.DuckieReunionForce='renji'}");page.get_by_text('Someone has come looking for Renji!',exact=True).wait_for();button('Okay!');click('#cmpBubble');page.locator('#cmpOverlay .cmp-earned-welcome').wait_for();button('Close')
+ assert rec('mimori')['placement']=='inventory' and rec('mimori')['unlocked'] and rec('mimori')['unlockedAt']==before['unlockedAt'] and rec('mimori')['affection']==before['affection'];place('Mimori')
+ print('PASS sibling X chooses inventory without additional unlock or affection')
  print('PASS sibling 50th-tap unlocks, pending across refresh, Stay Here/Nap, all four placements')
  # Test owner separation and cancel/removal.
  select('shiyu');assert page.locator('#companionLayer button').count()==0
@@ -78,8 +118,18 @@ with sync_playwright() as p:
  for i in range(3):
   wait('[aria-label="Something is hiding here"]');click('[aria-label="Something is hiding here"]');assert rec('peepers')['flags']['huntDiscoveries']==i+1
   assert ('Peepers had fun' if i==2 else 'You spotted Peepers') in page.locator('#cmpOverlay').inner_text()
-  button('Okay!')
-  if i==0:hub()
+  if i<2:
+   assert page.locator('#cmpOverlay .cmp-card').count()==1 and not page.locator('#cmpOverlay .cmp-earned-welcome').count()
+   button('Okay!')
+   if i==0:hub()
+  else:
+   assert rec('peepers')['flags']['earnedWelcomePending'] and rec('peepers')['placement']=='inventory'
+   verify_welcome('Peepers',['rgb(255, 250, 236)','rgb(223, 197, 160)','rgb(156, 119, 70)'],['Okay!'])
+   fail_next_save();button('Okay!');assert 'Could not save' in page.locator('#cmpOverlay').inner_text() and not rec('peepers')['flags'].get('earnedWelcomeAcknowledged')
+   hub();verify_welcome('Peepers',['rgb(255, 250, 236)','rgb(223, 197, 160)','rgb(156, 119, 70)'],['Okay!'])
+   button('Close');assert rec('peepers')['flags']['earnedWelcomeAcknowledged']
+   hub();page.wait_for_timeout(550);assert not page.locator('#cmpOverlay.on').count()
+   print('PASS Peepers final welcome original art and matching responsive layout; first two sightings unchanged, failed acknowledgment and reload recover, Close persists once')
  assert rec('peepers')['unlocked'] and rec('peepers')['placement']=='inventory';place('Peepers')
  print('PASS Peepers run result single roll, 3 discoveries with reload, manual placement')
  # Actual Quest stats and direct damaging enemy action.

@@ -47,6 +47,8 @@ with sync_playwright() as p:
  def welcome(name,comp):
   page.locator('.companion-welcome-overlay').wait_for()
   assert 'Welcome Home, '+name+'!' in page.locator('.companion-welcome-overlay').inner_text()
+  card=page.locator('.companion-welcome-overlay [role="dialog"]')
+  assert card.evaluate("""e=>{const [x,im,h,p,ok]=e.children;const c=getComputedStyle(e),i=getComputedStyle(im);return c.borderWidth==='3px'&&c.borderRadius==='18px'&&c.padding==='18px 16px 14px'&&i.width==='120px'&&i.height==='120px'&&i.borderRadius==='20px'&&getComputedStyle(h).fontSize==='19px'&&getComputedStyle(p).fontSize==='13px'&&getComputedStyle(x).width==='28px'&&getComputedStyle(ok).borderRadius==='999px'}""")
   rec=storage()['companions']['items'][comp];assert rec['unlocked'] and rec['placement']=='inventory' and rec['affection']==0
   click('.companion-welcome-overlay button:last-child')
  # First reunion only commits on final dialogue; both independent parents.
@@ -65,7 +67,7 @@ with sync_playwright() as p:
  select([0,.4,0],'FAMILY INTRODUCTION');assert len(lines(12))==12;welcome('Para-Para','parapara');counts('minako',1)
  reload_quest();assert storage()['companions']['items']['parapara']['unlocked']
  select([0,.9,0],'FAMILY INTRODUCTION');assert len(lines(12))==12;welcome('Renji','renji');counts('osamu',1)
- reload_quest();assert storage()['companions']['items']['renji']['unlocked']; print('PASS natural Para-Para and Renji introductions, manual placement, reload')
+ reload_quest();assert storage()['companions']['items']['renji']['unlocked']; print('PASS natural Para-Para and Renji introductions, original compact layout, manual placement, reload')
  assert page.evaluate("()=>[npcQuestEncounterCount('minako'),npcQuestEncounterCount('osamu')]")==[1,1]
  print('PASS both first reunions count once; introductions count zero')
  # Repeat alternation and stable first-repeat coin flip across unfinished refresh.
@@ -156,9 +158,10 @@ with sync_playwright() as p:
  page.locator('.mushi-scene-box').wait_for(timeout=10000)
  page.evaluate("""()=>{for(let i=0;i<16;i++){const b=document.querySelector('.mushi-next');if(!b||b.textContent!==(i===15?'Finish':'Next ▸'))throw new Error('Mushi line '+i);b.click()}}""")
  page.locator('.mushi-welcome').wait_for();assert 'Welcome Home, Mushi!' in page.locator('.mushi-welcome').inner_text()
+ assert page.locator('.mushi-welcome').evaluate("""e=>{const c=getComputedStyle(e),i=getComputedStyle(e.querySelector('canvas'));return c.borderWidth==='3px'&&c.borderRadius==='18px'&&c.padding==='18px 16px 14px'&&i.width==='120px'&&i.height==='120px'&&i.borderRadius==='20px'&&getComputedStyle(e.querySelector('h2')).fontSize==='19px'&&getComputedStyle(e.querySelector('p')).fontSize==='13px'&&getComputedStyle(e.querySelector('.mushi-ok')).borderRadius==='999px'}""")
  rec=storage()['companions']['items']['mushi'];assert rec['unlocked'] and rec['placement']=='inventory'
  click('.mushi-ok');reload_quest();assert storage()['companions']['items']['mushi']['unlocked']
- print('PASS Mushi natural 16-line introduction and reload (standalone Task Buddy)')
+ print('PASS Mushi natural 16-line introduction, original compact layout and reload (standalone Task Buddy)')
  assert not errors, errors
  browser.close()
  server.shutdown()
