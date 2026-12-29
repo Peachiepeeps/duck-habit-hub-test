@@ -74,25 +74,33 @@ with sync_playwright() as p:
  assert 'Could not save' in page.locator('#developerProfile output').inner_text()
  assert event_disk()==saved_events and disk()==old
  print('PASS failed near-unlock save rolls back the request side of the transaction',flush=True)
+ # Capture exactly what the actual form commits before normal on-load achievement evaluation.
+ page.evaluate("k=>{const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===k)sessionStorage.setItem('dd-test:near-commit',value);return orig.call(this,key,value)}}",SAVE)
  with page.expect_navigation(wait_until='domcontentloaded'):
   click('#developerProfile button[type=submit]')
  page.wait_for_function("()=>!!DuckieCompanionHome")
+ committed=page.evaluate("()=>JSON.parse(sessionStorage.getItem('dd-test:near-commit'))")
  d=disk();e=event_disk()
  assert len(set(d['unlockedDucks']))==49 and all(x in d['unlockedDucks'] for x in old['unlockedDucks'])
  assert d['duckCollectionCounts'][old['unlockedDucks'][0]]==7
- assert d['coins']==old['coins'] and d['inventory']==old['inventory'] and d['testFuwaSentinel']=='keep'
+ assert committed['coins']==old['coins'] and committed['inventory']==old['inventory'] and committed['testFuwaSentinel']=='keep'
+ # Existing actual achievements at 10 and 25 discoveries award 20 + 40
+ # pink coins on load. Do not suppress them or make them repeatable.
+ assert d['coins']==committed['coins']+60 and d['inventory']==old['inventory'] and d['testFuwaSentinel']=='keep',(d['coins'],committed['coins'],d['inventory'],old['inventory'])
+ assert set(d['achievements']['rewarded'])-set(old['achievements']['rewarded'])=={'ducks-10','ducks-25'}
+ print('PASS preparation does not edit currency or inventory; original 10/25 discovery achievements pay exactly once',flush=True)
  assert e['newerFixture']=='preserve' and e['fixtureKeep']=='keep' and e['events']==old_event['events'] and e['history']==old_event['history']
  assert len(set(e['fuwaCompletedRequestIds']))==49 and {'v424-1-0','v424-history-1'}<=set(e['fuwaCompletedRequestIds'])
  assert page.evaluate('k=>localStorage.getItem(k)',ROOM)==old_room
  assert all(not d['companions']['items'][id]['unlocked'] and not d['companions']['items'][id]['flags'].get('testAutoUnlockBlocked') for id in ['fuwafuwa','pep'])
  assert page.evaluate("()=>Object.keys(DUCKS).some(id=>!isDuckUnlocked(id)&&gachaRarityForDuck(id)==='common')")
- print('PASS real TEST Developer Profile prepares exact 49/50 without granting companions, rewards or replacing prior progress',flush=True)
+ print('PASS real TEST Developer Profile prepares exact 49/50 without granting companions, request rewards or replacing prior progress',flush=True)
  # Reapply at 49/50; it must not manufacture a 50th completion or discovery.
  open_dev();prep_both()
  with page.expect_navigation(wait_until='domcontentloaded'):
   click('#developerProfile button[type=submit]')
  page.wait_for_function("()=>!!DuckieCompanionHome")
- assert disk()['unlockedDucks']==d['unlockedDucks'] and event_disk()==e
+ assert disk()['unlockedDucks']==d['unlockedDucks'] and event_disk()==e and disk()['coins']==d['coins']
  assert all(not disk()['companions']['items'][id]['unlocked'] for id in ['fuwafuwa','pep'])
  assert page.evaluate("()=>unlockDuck(save.unlockedDucks[0])")==False
  print('PASS repeat preparation and duplicate duck discovery do not prematurely unlock either companion',flush=True)
