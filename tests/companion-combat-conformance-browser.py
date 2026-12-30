@@ -996,7 +996,11 @@ with sync_playwright() as p:
     const images=[...document.querySelectorAll(selector)].filter(im=>im.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&im.getBoundingClientRect().width>0&&im.getBoundingClientRect().height>0);
     const result=[];
     for(const im of images){
-     try{await im.decode()}catch(e){return {error:'decode '+im.src}}
+     // Animated idle frames can swap src while decode is pending. Retry the
+     // current frame, but still fail if none can decode or the art is absent.
+     let loaded=false;
+     for(let attempt=0;attempt<4;attempt++){const src=im.currentSrc||im.src;try{await im.decode();if((im.currentSrc||im.src)===src&&im.naturalWidth){loaded=true;break}}catch(e){}}
+     if(!loaded)return {error:'decode '+im.src};
      const r=im.getBoundingClientRect(),w=im.naturalWidth,h=im.naturalHeight;
      if(!w||!h||!r.width||!r.height)return {error:'empty '+im.src};
      const style=getComputedStyle(im),fit=style.objectFit;

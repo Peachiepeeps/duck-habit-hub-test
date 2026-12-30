@@ -47,7 +47,7 @@
     let bg=mix(primary,paper,.28), bg2=mix(secondary,paper,.4), soft=mix(primary,paper,.78), selected=mix(secondary,paper,.35), button=mix(primary,paper,.22);
     // Keep the five approved swatches exact. Shared text is used across the
     // Hub, Quest and standalone menus; derive accessible surfaces when needed.
-    if(!legacy){
+    {
       const light=contrast("#ffffff",paper)>contrast("#000000",paper);
       const target=light?"#ffffff":"#000000";
       // Allow headroom for the Hub's translucent stripe overlay.
@@ -287,4 +287,164 @@ html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.resul
 }
 `;
   document.head.appendChild(chrome);
+
+  // v24.543: fix actual nested surfaces (not global inherited ink). Painted
+  // sprites, game boards, card face/rarity colors, and progress fills are untouched.
+  const details=document.createElement("style");
+  details.id="dd-nested-theme-style";
+  const H='body.dd-themed-hub[data-quest-theme]';
+  const Q='body[data-quest-theme]';
+  const M='html:is([data-dd-character-theme],:not([data-dd-character-theme])) body.dd-themed-module';
+  const classicRoles=Object.entries(variables(moduleThemes.find(t=>t.id==='classic-cream').palette)).filter(([k])=>k.startsWith('--dd-theme-')).map(([k,v])=>k+':'+v).join(';');
+  details.textContent=`
+html:not([data-dd-character-theme]) body.dd-themed-module{${classicRoles}}
+/* Quest: modal surfaces and disabled controls share the equipped palette. */
+${Q} #escapeConfirm .escape-confirm-card{
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #escapeConfirm .escape-confirm-card :is(.mini-label,h2,p){color:var(--brown)!important;text-shadow:none!important}
+${Q} #escapeConfirm .pixel-button:not(.primary){background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${character} #escapeConfirm .pixel-button.primary{background:var(--quest-accent)!important;color:var(--dd-theme-primary-ink)!important;text-shadow:none!important}
+${Q} :is(.skill-button,.command-button,.battle-item-button,.pixel-button,.quest-oc-choice,.ui-theme-card):disabled{
+  border-style:solid!important;opacity:1!important;filter:none!important;box-shadow:none!important;cursor:not-allowed;
+  background:var(--quest-surface)!important;border-color:var(--quest-muted)!important;color:var(--brown)!important;
+}
+${Q} :is(.skill-button,.command-button,.battle-item-button,.pixel-button,.quest-oc-choice,.ui-theme-card):disabled :is(strong,span,small,em){color:var(--brown)!important;text-shadow:none!important}
+${Q} .ui-theme-card.unlocked:not(.selected){min-height:0;padding-block:7px}
+${Q} #tokenShopModalV200 :is(.token-shop-card-v200,.token-shop-item-v200,.token-shop-balance-v200){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #tokenShopModalV200 :is(.token-shop-item-copy-v200,.token-shop-balance-v200) :is(strong,span,small),${Q} #tokenShopModalV200 :is(.token-shop-message-v200,.token-shop-heading-v200){color:var(--brown)!important;text-shadow:none!important}
+${Q} #tokenShopModalV200 button:not(.token-shop-backdrop-v200){border-style:solid!important}
+${Q} .ui-theme-card-copy em{color:inherit!important}
+${Q} .ui-theme-card:not(.selected){background:var(--quest-surface)!important;color:var(--brown)!important}
+${Q} .ui-theme-card.selected{background:var(--quest-selected)!important;color:var(--brown)!important}
+
+/* Quest's embedded Duckie Dash has independent legacy surfaces. Pair the
+   setup, HUD and completion labels without tinting the course or sprites. */
+${Q} #dashScreen :is(.dq-feature-shell,.dash-config-v269,.dash-v184-stat,.dash-selector-card,.dash-oc-picker,.dash-cart-card,.dash-stage-button,.dash-cost-below-preview,.dash-overlay-card){
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen.dash-run-stage-v193,${Q} #dashScreen.dash-run-stage-v193 :is(.dq-feature-shell,.dash-overlay-card,.dash-hud>span){
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen :is(.dash-config-v269 select,.dash-balances-v269 span,.dash-oc-choice,.dash-stage-button.selected,.dash-oc-choice.selected){
+  background:var(--quest-surface-2)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen :is(.dash-config-v269 label,.dash-help-v269,.dash-balances-v269 strong,.dash-v184-stat span,.dash-v184-stat strong,.dash-selector-card span,.dash-selector-card strong,.dash-oc-choice small,.dash-overlay-card strong,.dash-overlay-card small,.dash-hud strong,.dash-v184-start-note,.dash-stage-button strong,.dash-stage-button small),
+${Q} #duckieDashHomeCard .dash-home-start-v180{color:var(--brown)!important;text-shadow:none!important;opacity:1!important}
+${Q} #dashScreen .pixel-button{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #dashScreen .pixel-button:disabled{background:var(--quest-surface)!important;border-color:var(--quest-muted)!important;opacity:1!important}
+
+/* Legacy Hub menus retain their palette, but use an opaque paper role for
+   actual label-bearing cards rather than inheriting the scene through translucent fills. */
+${H}:not([data-quest-theme^="character-"]) :is(.task-tab,.inventory-tab,.shop-tab,.crafter-tab,.duckipedia-tab,.achievement-tab){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;text-shadow:none!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-tab,.inventory-tab,.shop-tab,.crafter-tab,.duckipedia-tab,.achievement-tab).active{
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border-strong)!important;box-shadow:inset 0 -3px 0 var(--pink)!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-empty,.daily-card,.inventory-category-heading,.inventory-item-card,.shop-intro,.shop-item-card,.duckipedia-progress-card,.duckipedia-card,.game-card,.gacha-pity-card>div,.gacha-pull-button,.achievement-card,.status-profile-card,.status-stat-card,.status-rank-card,.profile-card,.save-data-intro,.save-data-action,.save-data-note){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-empty strong,.task-empty p,.daily-card-title span,.daily-card-title h2,.inventory-category-heading strong,.inventory-category-heading div>span,.inventory-item-card strong,.inventory-item-quantity,.shop-intro strong,.shop-intro p,.shop-item-copy>strong,.shop-item-price,.shop-item-owned,.duckipedia-progress-top strong,.duckipedia-card>strong,.duckipedia-card-state,.game-card-copy strong,.game-card-copy span,.gacha-pity-card span,.gacha-pity-card strong,.gacha-rates,.gacha-note,.gacha-pull-button span,.gacha-pull-button small,.achievement-card-copy strong,.achievement-card-copy small,.status-name,.status-progress-copy,.status-stat-card>span,.status-stat-card>strong,.status-rank-row span,.status-rank-row strong,.profile-copy strong,.profile-copy small,.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p){
+  color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.gacha-rates,.gacha-note){background:var(--paper)!important}
+${Q} #battlefield :is(.nameplate,.peep-status-stack small,.enemy-status-stack small,#loverAssistHpV385 small){
+  background:var(--quest-surface)!important;color:var(--brown)!important;
+}
+${Q} #battlefield .nameplate :is(strong,span){color:var(--brown)!important;text-shadow:none!important}
+${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288{
+  background:var(--quest-surface)!important;color:var(--brown)!important;
+}
+${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288 > :is(strong,p){color:var(--brown)!important;text-shadow:none!important}
+
+/* Hub: cards which previously kept a light legacy fill while inheriting dark ink. */
+${H} :is(#statusPanel .status-rank-card,#statusPanel .status-coin-earned-card,#taskFormPanel .task-form-card,#wingDuckPicker .wing-duck-picker-card,#crafterPanel .crafter-intro,#crafterPanel .crafter-item-card,#achievementsPanel .achievement-tabs,#duckipediaPanel .tc-pack-bar,#duckipediaPanel .tc-toolbar,#duckipediaPanel .tc-craft-panel-v262,#duckipediaPanel .tc-lilguys-dustbar){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+/* The coin summary's two cells have their own legacy opaque fill. */
+${H} #statusPanel .status-coin-earned-card > div{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #wingDuckPicker .wing-duck-choice{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #wingDuckPicker .wing-duck-choice :is(span,small){color:var(--ink)!important;opacity:1!important}
+${H} :is(#statusPanel .status-coin-earned-card,#statusPanel .status-rank-card) :is(span,strong,b),
+${H} #taskFormPanel .panel-header :is(h1,.eyebrow),
+${H} #wingDuckPicker .wing-duck-picker-card :is(h1,h2,.eyebrow,.wing-duck-picker-note),
+${H} #crafterPanel :is(.crafter-intro strong,.crafter-intro p,.crafter-item-card>strong,.crafter-item-state,.crafter-item-owned),
+${H} #duckipediaPanel :is(.tc-pack-bar>div,.tc-pack-bar>div>strong,.tc-pack-bar>div>div,.tc-dust-line-v262 strong,.tc-pack-chances,.tc-toolbar>strong,.tc-toolbar>label:not(.tc-toggle),.tc-entry-label,.tc-owned,.tc-empty,.tc-craft-status-v262,.tc-craft-heading-v262){
+  color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+/* Populated Crafter badges and a card's nested details have their own surfaces. */
+${H} #crafterPanel .crafter-discovered-count{background:#fff0bc!important;color:#624716!important}
+${H} #crafterPanel .crafter-missing-toggle{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #crafterPanel .crafter-missing-toggle.active{background:var(--hub-panel-accent)!important;color:var(--ink)!important}
+${H} .tc-detail-layer .tc-detail-card{background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} .tc-detail-layer :is(#tcDetailBody>h2,#tcDetailBody>p,#tcDetailBody>p strong,.tc-lilguys-variants>strong){color:var(--ink)!important;text-shadow:none!important;opacity:1!important}
+${H} .tc-detail-layer :is(.tc-detail-close,.tc-detail-fav,.tc-detail-workshop-v264,.tc-lilguys-variant-chip){background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} .tc-detail-layer .tc-lilguys-variant-chip :is(span,small){color:var(--ink)!important}
+${H} .tc-detail-layer .tc-lilguys-variant-chip:disabled{opacity:1!important;box-shadow:none!important;border-color:var(--hub-muted)!important}
+${H} #duckipediaPanel #tcPackCount{color:var(--ink)!important}
+${H} #shopPanel .shop-item-copy>strong{white-space:normal!important;overflow-wrap:anywhere;display:block}
+${H} #wingDuckPicker .wing-duck-clear{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;border-style:solid!important}
+${H} #duckipediaPanel :is(.tc-open-pack,.tc-craft-button-v262){background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;border-style:solid!important}
+${H} :is(#wingDuckPicker .wing-duck-clear,#duckipediaPanel .tc-open-pack):disabled{opacity:1!important;box-shadow:none!important;border-color:var(--hub-muted)!important;background:var(--hub-panel)!important;color:var(--ink)!important}
+${H} #duckipediaPanel :is(.tc-toolbar select,.tc-toggle){background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #taskFormPanel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #taskFormPanel :is(input,textarea)::placeholder{color:var(--ink)!important;opacity:1}
+${H} #taskFormPanel :is(.form-field>span,.repeat-extra small,.reward-fieldset legend,.repeat-label){color:var(--ink)!important}
+${H} #taskFormPanel :is(.repeat-extra,.reward-grid label>span,.weekday-grid label>span){background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #taskFormPanel :is(.reward-grid,.weekday-grid) input:checked+span{background:var(--hub-panel-accent)!important;border-color:var(--hub-border-strong)!important}
+${H} #taskFormPanel .reward-grid b{color:var(--ink)!important}
+
+/* Module chrome: start/result overlays and nested result chips are separate
+   surfaces; replace gradients as well as base colors to avoid pale remnants. */
+${M} :is(#startOverlay,#resultOverlay,#endOverlay) .overlay-card,
+${M} :is(.game .stat,.coin-pill,.stat-pill,.top-stat,.hud-pill),
+${M} :is(#rotateNotice,#winToast,#emptyState,#settingsModal,#levelModal,#lifeModal,#resultModal,#gameOverModal,.play-goals,.game-info){
+  background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} :is(#startOverlay,#resultOverlay,#endOverlay) .overlay-card :is(h1,h2,p,b:not(button b),.eyebrow,.overlay-kicker,.overlay-text,.tip),
+${M} :is(#rotateNotice,#winToast,#emptyState) :is(strong,span,p),
+${M} :is(#settingsModal,#levelModal,#lifeModal,#resultModal,#gameOverModal) :is(h2,p,.eyebrow),
+${M} :is(.game-info,.play-goals,.hud-pill,.stat-pill,.top-stat,.table-panel,.duckdoku-card,.stat) :is(.merge-title,.chain-label,.merge-step,.merge-arrow,.game-info-text,.play-goals-label,.energy-label,.goal-total,.free-bakes,.table-note,.board-message,.status-text),
+${M} :is(.hud-pill,.stat-pill,.top-stat) :is(small,span,b,strong),
+${M} :is(#coinText,.energy-label,.game-info p,.table-note strong,.board-message,.status-text){
+  color:var(--dd-theme-ink)!important;text-shadow:none!important;
+}
+${M} #rotateNotice span{opacity:1!important}
+${M} :is(#resultOverlay,#endOverlay) :is(.result-grid>div,.reward-line),
+${M} #resultModal .result-stats>div,
+${M} #settingsModal .howto{
+  background:var(--dd-theme-soft)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} :is(#resultOverlay,#endOverlay,#resultModal,#settingsModal) :is(.result-grid,.result-stats,.reward-line,.howto) :is(b,strong,small,span,p){
+  color:var(--dd-theme-ink)!important;text-shadow:none!important;
+}
+/* Completion and order cards: explicitly pair inner surfaces and ink. */
+${M} #winModal .modal-card,${M} #result .resultStats,${M} #result .resultMiniTag{
+  background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} #bakeryRewardBox{background:var(--dd-theme-soft)!important;color:var(--dd-theme-ink)!important}
+${M} #winModal :is(h2,p,strong,#bakeryRewardBox>div),
+${M} #result :is(#resultTitle,#resultServedText,.statLabel,.statValue,#resultFinishInfo,#resultPerfectOrders){
+  color:var(--dd-theme-ink)!important;text-shadow:none!important;opacity:1!important;
+}
+/* Buddy submenus: input and option colors belong to the field, not the modal. */
+${M} #modal-content :is(.compact-stat-head,.compact-stat-section,.stat-relationship,.stat-gift,.game-card,.inventory-quantity-card,.v424-request-section,.v424-request-card,.v424-actor,.v424-scene-line){
+  background:var(--dd-theme-soft)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} #modal-content :is(.note,.battle-status,.compact-role,.compact-provisional,.compact-empty,.compact-duck-line,.compact-demo-note,.compact-section-label,.compact-stat-head strong,.stat-relationship strong,.stat-gift,.game-card h3,.game-card p,.inventory-quantity-card>span,.v424-request-card strong,.v424-request-card small,.v424-scene-line strong,.v424-actor strong){
+  color:var(--dd-theme-ink)!important;text-shadow:none!important;
+}
+${M} #modal-content select,${M} #modal-content select option{
+  background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} #modal-content :is(.v424-menu-option,.v424-section-toggle,.shop-primary,.fields .pill,.compact-gift-tab){
+  background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border:2px solid var(--dd-theme-border)!important;border-radius:10px;text-shadow:none!important;
+}
+${M} #modal-content .compact-gift-tab.active{background:var(--dd-theme-selected)!important}
+${M} #modal-content :is(.inventory-count,.v424-section-toggle){background:var(--dd-theme-selected)!important;color:var(--dd-theme-ink)!important}
+${H} :is(.gacha-pull-button,.shop-tab,.inventory-tab,.crafter-tab,.achievement-tab,.duckipedia-tab):disabled{border-style:solid!important;opacity:1!important;box-shadow:none!important}
+${M} #modal-content .v424-menu-option{width:100%;min-height:40px;padding:8px 12px;font-weight:800}
+`;
+  document.head.appendChild(details);
 })();

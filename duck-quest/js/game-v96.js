@@ -3443,8 +3443,13 @@ function renderUiThemePicker(){
     const copy=document.createElement("span");
     copy.className="ui-theme-card-copy";
     const title=document.createElement("strong"); title.textContent=theme.name;
-    const status=document.createElement("em"); status.textContent=unlocked?(selected?"✓ Equipped":"Tap to equip"):`🔒 ${questThemeRequirementText(theme)}`;
-    copy.append(title,status); button.appendChild(copy);
+    copy.append(title);
+    if(selected||!unlocked){
+      const status=document.createElement("em");
+      status.textContent=selected?"✓ Equipped":`🔒 ${questThemeRequirementText(theme)}`;
+      copy.appendChild(status);
+    }
+    button.appendChild(copy);
     if(unlocked) button.addEventListener("click",()=>{
       questSave.uiTheme=theme.id;
       applyQuestUiTheme();

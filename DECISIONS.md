@@ -77,3 +77,8 @@ Approved in the separate TEST developer profile for all six companions. Offer lo
 - Dialogue: bold speaker name and colon at top left, one actual space, normal text immediately following on the same line and wrapping naturally; narration and battle/reward text remain unchanged. No gameplay/save changes or deployment.
 
 - v24.542 owner UI clarification: all twelve Home Hub book menu buttons should share the existing lighter Inventory accent, with readable foreground. Special encounter choice subtext and friend-assist name/level/HP labels must be readable under dark themes. Keep approved palette swatches and gameplay unchanged.
+
+### Economy Development Mode (2026-12-30 — owner approved)
+- Use one consolidated batch per coherent request; read only the relevant source, decisions and completed CI diagnostics; do not replay completed audits or poll running Actions repeatedly.
+- Keep successful regression coverage and fix confirmed failures, distinguishing test-fixture defects from player-facing defects. Run focused checks while developing and one exact-candidate comprehensive release gate; repeat the gate only when necessary after a failure. Preserve all approved requirements, palettes, artwork, newer work and save compatibility, including the all-54-theme rendered UI audit.
+- Record concise checkpoints only when there is meaningful progress or a blocker. No routine ZIPs, duplicate reports, or unnecessary checkpoints. TEST-only work and disposable saves; publication requires separate explicit authorization. Never deploy production.
