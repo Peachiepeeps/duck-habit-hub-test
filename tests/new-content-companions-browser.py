@@ -602,6 +602,8 @@ with sync_playwright() as p:
  try:
   mod=open_module('bao-cafe/index.html')
   mod.locator('.bearChoice').first.click()
+  audit_state(mod,'Bao Café bear picker and navigation',['#startDrink','#duckieDaysCafeBackHome','.bearChoice strong','.pickIntro'])
+  assert mod.evaluate("()=>getComputedStyle(document.querySelector('#startDrink')).backgroundColor!==getComputedStyle(document.querySelector('#duckieDaysCafeBackHome')).backgroundColor")
   mod.locator('#startDrink').click()
   mod.locator('#previewOrderTitle').wait_for(state='visible')
   # Use the real order and station-complete protocol from its actual iframe;
@@ -612,6 +614,8 @@ with sync_playwright() as p:
   for current,next_station in [('base','sweetness'),('sweetness','flavor'),('flavor',None),('ice','toppings'),('toppings','finish')]:
    if current=='ice' and mod.evaluate("()=>station==='toppings'"):continue
    mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"&&frame.srcdoc===STATIONS_RAW[s]',arg=current)
+   mod.wait_for_function("()=>!!frame.contentDocument?.getElementById('dd-station-theme')")
+   assert mod.evaluate("()=>{const d=frame.contentDocument,w=d.defaultView,n=d.querySelector('#cafeQuickNav button');return !!n&&w.getComputedStyle(n).backgroundColor===getComputedStyle(document.body).getPropertyValue('--dd-theme-button').trim().replace(/#([0-9a-f]{6})/i,(_,v)=>'rgb('+v.match(/../g).map(h=>parseInt(h,16)).join(', ')+')')}")
    mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
    if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
    else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
@@ -754,9 +758,9 @@ with sync_playwright() as p:
    raise
   assert module.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim()")=='#454545',path
   assert module.locator(selector).count()>0,path
-  actual=module.locator(selector).evaluate("e=>{const s=getComputedStyle(e),rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';return {bg:s.backgroundColor,fg:s.color,expected:[rgb(s.getPropertyValue('--dd-theme-paper')),rgb(s.getPropertyValue('--dd-theme-button'))],ink:rgb(s.getPropertyValue('--dd-theme-ink'))}}")
+  actual=module.locator(selector).evaluate("e=>{const s=getComputedStyle(e),rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';return {bg:s.backgroundColor,fg:s.color,expected:e.id==='startDrink'?[rgb(s.getPropertyValue('--dd-theme-primary'))]:[rgb(s.getPropertyValue('--dd-theme-paper')),rgb(s.getPropertyValue('--dd-theme-button'))],ink:rgb(s.getPropertyValue(e.id==='startDrink'?'--dd-theme-primary-ink':'--dd-theme-ink'))}}")
   assert actual['bg'] in actual['expected'] and actual['fg']==actual['ink'],(path,actual)
-  module_colors=module.locator(selector).evaluate("""e=>{const prev=document.documentElement.dataset.ddCharacterTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const rows=DuckieCharacterThemes.map(t=>{document.documentElement.dataset.ddCharacterTheme=t.id;const s=getComputedStyle(e);return {id:t.id,bg:s.backgroundColor,fg:s.color,expected:[rgb(t.palette.paper),rgb(t.palette.button)],ink:rgb(t.palette.ink)}});document.documentElement.dataset.ddCharacterTheme=prev;return rows}""")
+  module_colors=module.locator(selector).evaluate("""e=>{const prev=document.documentElement.dataset.ddCharacterTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const rows=DuckieCharacterThemes.map(t=>{document.documentElement.dataset.ddCharacterTheme=t.id;const s=getComputedStyle(e);return {id:t.id,bg:s.backgroundColor,fg:s.color,expected:e.id==='startDrink'?[rgb(t.palette.primary)]:[rgb(t.palette.paper),rgb(t.palette.button)],ink:rgb(e.id==='startDrink'?t.palette.primaryInk:t.palette.ink)}});document.documentElement.dataset.ddCharacterTheme=prev;return rows}""")
   assert len(module_colors)==35 and all(r['bg'] in r['expected'] and r['fg']==r['ink'] for r in module_colors),(path,module_colors)
   module.close()
  print('PASS 35 character themes unlock independently at 10, original unlock preserved, text contrast across palette surfaces, actual equip persisted into Hub and all seven separate game routes',flush=True)
@@ -884,6 +888,31 @@ with sync_playwright() as p:
   v.wait_for_selector('#gimmickMenuV288',state='visible')
   if contrast_visible('#gimmickMenuV288>strong,#gimmickMenuV288>p',2):
    print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 54 palettes',flush=True)
+ # Targeted follow-up: real collection, charms, shop, route and egg dialog.
+ polish=fresh.new_page()
+ try:
+  polish.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+  polish.wait_for_function("()=>!!window.DuckieHatchApiV178&&!!document.getElementById('dd-nested-theme-style')")
+  polish.evaluate("()=>{showScreen('buddy');document.querySelector('[data-buddy-filter=shiny]').click()}")
+  assert polish.locator('[id="backFromLil Guys"]').count()==0
+  assert polish.locator('.buddy-family-tile.shiny').count()>0
+  assert polish.evaluate("""()=>{const old=questSave.uiTheme;const rgb=h=>'rgb('+h.match(/../g).map(v=>parseInt(v,16)).join(', ')+')';const bad=[];for(const t of QUEST_UI_THEMES){document.body.dataset.questTheme=t.id;const tile=document.querySelector('.buddy-family-tile.shiny');if(getComputedStyle(tile).backgroundColor!==rgb(t.swatches.at(-1).slice(1)))bad.push(t.id)}questSave.uiTheme=old;applyQuestUiTheme();return bad.length===0}""")
+  audit_state(polish,'Quest shiny collection',['.buddy-family-tile.shiny strong','.buddy-family-tile.shiny small'],'quest')
+  polish.evaluate("()=>showScreen('charm')")
+  audit_state(polish,'Quest charm book',['.charm-book-heading h2','.charm-book-heading small','.charm-equipped-panel strong','.charm-equip-slot small','.charm-message','.charm-family-heading h3','.charm-family-heading p','.charm-tier-copy strong','.charm-tier-copy small','.charm-tier-action'],'quest')
+  polish.evaluate("()=>{showScreen('home');openRoutePicker('meadow')}")
+  assert polish.locator('#startCurrentRoute').evaluate("e=>getComputedStyle(e).textShadow")=='none'
+  polish.evaluate("()=>{closeRoutePicker();document.querySelector('#openTokenShopV200').click()}")
+  assert polish.locator('#tokenShopModalV200 .token-shop-buy-v200').first.evaluate("e=>getComputedStyle(e).textShadow")=='none'
+  polish.locator('#closeTokenShopV200').evaluate('e=>e.click()')
+  polish.evaluate("()=>DuckieHatchApiV178.openEggInventory()")
+  assert polish.locator('.egg-inventory-card button').first.evaluate("e=>getComputedStyle(e).textShadow")=='none'
+  print('PASS focused Quest shiny colors, removed broken navigation and crisp action labels',flush=True)
+ except Exception as exc:
+  print('FAIL targeted Quest polish',str(exc),flush=True)
+  audit_failures.append(('targeted Quest polish',str(exc)))
+ finally:
+  polish.close()
  # Duckie Dash runs inside Quest and is not in the standalone route list.
  dashpage=None
  try:
