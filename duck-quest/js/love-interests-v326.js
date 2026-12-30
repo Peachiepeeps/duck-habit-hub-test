@@ -1293,34 +1293,10 @@ kiri: {
     return el;
   }
 
-  // Shared display height for scene portraits, matching the playable battle sprites.
-  function sceneSpriteDisplayHeight(battlefield){
-    return Math.max(120, battlefield.clientHeight * 0.76);
-  }
-
+  // Match the playable battle pixel scale; original image canvas dimensions
+  // and the explicitly approved Yukine lift/scale remain authoritative.
   function sizeSceneSprite(img, sceneId, charId){
-    const battlefield = document.querySelector("#battlefield");
-    if (!img || !battlefield || !img.naturalWidth || !img.naturalHeight) return;
-    // Every portrait is drawn to the same height, so source canvases of
-    // 96px and 102px no longer show up as different sizes on screen.
-    const adjustment = sceneSpriteAdjustments(sceneId, charId);
-    const scale = Number(adjustment?.scale) || 1;
-    const height = Math.round(sceneSpriteDisplayHeight(battlefield) * scale);
-    img.style.setProperty("height", `${height}px`, "important");
-    img.style.setProperty("width", `${Math.round(img.naturalWidth * height / img.naturalHeight)}px`, "important");
-    img.style.bottom = adjustment?.bottom || heroAlignedBottom(battlefield) || "4%";
-  }
-
-  // Scene sprites stand on Momoko's ground line, lifted so their feet clear the lighter-brown ground.
-  const SCENE_SPRITE_LIFT_PX = 22;
-  function heroAlignedBottom(battlefield){
-    if (!battlefield.clientHeight) return null;
-    // Fall back to the scene's default 4% line when Momoko's battle sprite is not mounted (e.g. parent scenes).
-    const hero = battlefield.querySelector(".peep-combatant .battle-hero-composite");
-    const heroBottom = hero ? parseFloat(getComputedStyle(hero).bottom) : NaN;
-    const bottomPx = Number.isFinite(heroBottom) ? heroBottom : battlefield.clientHeight * 0.04;
-    // Whole pixels avoid sub-pixel placement, which resamples the sprite and blurs it.
-    return `${Math.max(0, Math.round(bottomPx + SCENE_SPRITE_LIFT_PX))}px`;
+    sizeQuestSceneSprite(img,charId,sceneSpriteAdjustments(sceneId,charId));
   }
 
   function setSceneSpriteSource(img, src, sceneId, charId){
@@ -1533,14 +1509,8 @@ kiri: {
         }, 850);
       }
       const clean = cleanDialogueText(step.text);
-      message.textContent = "";
-      if (step.speaker === "Narrator") {
-        message.textContent = clean;
-      } else {
-        const name = document.createElement("strong");
-        name.textContent = `${step.speaker}:`;
-        message.append(name, document.createTextNode(` ${clean}`));
-      }
+      if (step.speaker === "Narrator") setMessage(clean);
+      else setMessage(clean, step.speaker);
       actions.innerHTML = "";
       const row = document.createElement("div");
       row.className = "love-interest-dialogue-actions";
