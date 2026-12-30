@@ -447,6 +447,7 @@ with sync_playwright() as p:
 
  # Open the real Hub menu destinations and check foreground against actual
  # opaque card/tab surfaces, not the theoretical swatch table.  All themes.
+ audit_failures=[]
  hub_checks=[
   ('Tasks','tasks','.task-tab,.task-empty strong,.task-empty p'),
   ('Dailies','dailies','.daily-card-title span,.daily-card-title h2'),
@@ -462,7 +463,7 @@ with sync_playwright() as p:
   ('SaveData','save-data','.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p')]
  # Separate strict sampling of nonempty, actual titles/subtitles/buttons, with
  # diagnostic rows rather than hiding unresolved contrasts behind a pass.
- hub_contrast_script="""([panel,selectors])=>{const rgb=c=>c.match(/[0-9.]+/g).map(Number);const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);const root=document.getElementById(panel);return DuckieCharacterThemes.map(t=>{applyQuestThemeToHub({duckQuest:{uiTheme:t.id}});let labels=[...root.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('[aria-hidden=true]'));const bad=[];let min=21;for(const e of labels){let background=null;const fg=rgb(getComputedStyle(e).color);for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]===1){background=c;break}}const ratio=background?R(fg,background):0;min=Math.min(min,ratio);if(ratio<4.5)bad.push({text:e.textContent.trim().slice(0,70),class:e.className,ratio})}return {id:t.id,count:labels.length,min,bad:bad.slice(0,8),applied:document.body.dataset.questTheme===t.id}})}"""
+ hub_contrast_script="""([panel,selectors])=>{const rgb=c=>c.match(/[0-9.]+/g).map(Number);const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);const root=document.getElementById(panel);return DuckieUiThemeIds.map(id=>{applyQuestThemeToHub({duckQuest:{uiTheme:id}});let labels=[...root.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('[aria-hidden=true]'));const bad=[];let min=21;for(const e of labels){let background=null;const fg=rgb(getComputedStyle(e).color);for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]===1){background=c;break}}const ratio=background?R(fg,background):0;min=Math.min(min,ratio);if(ratio<4.5)bad.push({text:e.textContent.trim().slice(0,70),class:e.className,ratio})}return {id,count:labels.length,min,bad:bad.slice(0,8),applied:document.body.dataset.questTheme===id}})}"""
  for action,book,selectors in hub_checks:
   # Return to the actual book before triggering its menu button.
   q.evaluate("()=>document.getElementById('bookPanel').classList.remove('hidden')")
@@ -470,8 +471,11 @@ with sync_playwright() as p:
   panel=action[0].lower()+action[1:]+'Panel'
   q.locator('#'+panel).wait_for(state='visible')
   rows=q.evaluate(hub_contrast_script,[panel,selectors])
-  assert len(rows)==35 and all(r['applied'] and r['count']>0 and not r['bad'] for r in rows),(action,rows)
-  print('PASS Hub '+action+' actual labels on all 35 character themes',flush=True)
+  bad=[r for r in rows if not r['applied'] or not r['count'] or r['bad']]
+  if len(rows)!=54 or bad:
+   print('FAIL Hub '+action+' all-theme coverage',bad[:10],flush=True)
+   audit_failures.append(('Hub '+action,len(bad),bad[:10]))
+  else:print('PASS Hub '+action+' actual labels on all 54 themes',flush=True)
   q.evaluate("action=>{const close=window['close'+action+'ToBook'];if(typeof close==='function')close()}",action)
  q.evaluate("()=>applyQuestThemeToHub()")
 
@@ -508,7 +512,6 @@ with sync_playwright() as p:
   return out;
  }"""
  # Keep all diagnostics from the current batch even when one measured surface fails.
- audit_failures=[]
  def audit_state(page,label,selectors,kind='module'):
   issues=page.evaluate(nested_contrast,[selectors,kind])
   if issues:
@@ -517,110 +520,199 @@ with sync_playwright() as p:
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
  # Reopen actual Hub nested forms and populated rank/crafter panels. The
  # source fixture remains disposable; no change is written to a player save.
- q.evaluate("()=>openStatus()")
- audit_state(q,'Hub Status',['#statusPanel .status-rank-card strong','#statusPanel .status-coin-earned-card span','#statusPanel .status-coin-earned-card strong'],'hub')
- q.evaluate("()=>{if(typeof closeStatusToBook==='function')closeStatusToBook()}")
- q.evaluate("()=>openTaskForm()")
- audit_state(q,'Add Task',['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub')
- q.locator('#closeTaskForm').evaluate('e=>e.click()')
- q.evaluate("()=>{closePanels();save.selectedCharacter='peep';ensureRoomFurniture().left='bookshelf';persist();renderRoom()}")
- q.get_by_role('button',name=re.compile('Home bookshelf spot 1:')).click()
- q.locator('#wingDuckPicker').wait_for(state='visible')
- audit_state(q,'Shelf of Ducks',['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note','#wingDuckPicker .wing-duck-choice span','#clearWingDuckSlot'],'hub')
- q.locator('#closeWingDuckPicker').evaluate('e=>e.click()')
+ try:
+  q.evaluate("()=>openStatus()")
+  audit_state(q,'Hub Status',['#statusPanel .status-rank-card strong','#statusPanel .status-coin-earned-card span','#statusPanel .status-coin-earned-card strong'],'hub')
+  q.evaluate("()=>{if(typeof closeStatusToBook==='function')closeStatusToBook()}")
+ except Exception as exc:
+  print('FAIL Hub Status execution',str(exc),flush=True)
+  audit_failures.append(('Hub Status execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
+ try:
+  q.evaluate("()=>openTaskForm()")
+  audit_state(q,'Add Task',['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub')
+  q.locator('#closeTaskForm').evaluate('e=>e.click()')
+ except Exception as exc:
+  print('FAIL Hub Add Task execution',str(exc),flush=True)
+  audit_failures.append(('Hub Add Task execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
+ try:
+  q.evaluate("()=>{closePanels();save.selectedCharacter='peep';save.roomExpansion.unlocked=true;save.unlockedDucks=[...new Set([...(save.unlockedDucks||[]),...Object.keys(DUCKS).slice(0,3)])];ensureRoomFurniture().left='bookshelf';persist();renderRoom()}")
+  q.get_by_role('button',name=re.compile('Home bookshelf spot 1:')).click()
+  q.locator('#wingDuckPicker').wait_for(state='visible')
+  audit_state(q,'Shelf of Ducks',['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note','#wingDuckPicker .wing-duck-choice span','#clearWingDuckSlot'],'hub')
+  q.locator('#closeWingDuckPicker').evaluate('e=>e.click()')
+ except Exception as exc:
+  print('FAIL Hub Shelf execution',str(exc),flush=True)
+  audit_failures.append(('Hub Shelf execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
+ try:
+  q.evaluate("()=>openCrafter('ducks')")
+  q.locator('#crafterPanel .crafter-item-card').first.wait_for(state='visible')
+  audit_state(q,'Duck Crafter populated cards',['#crafterPanel .crafter-intro strong','#crafterPanel .crafter-intro p','#crafterPanel .crafter-item-card>strong','#crafterPanel .crafter-item-state','#crafterPanel .crafter-item-owned','#crafterPanel .crafter-discovered-count','#crafterPanel .crafter-missing-toggle'],'hub')
+  q.evaluate("()=>closeCrafterToBook()")
+ except Exception as exc:
+  print('FAIL Hub Crafter execution',str(exc),flush=True)
+  audit_failures.append(('Hub Crafter execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
+ try:
+  q.evaluate("()=>{const tc=DuckieTradingCards;tc.grantPack(save,4);for(const c of tc.cards.filter(c=>c.rarity==='common').slice(0,3))tc.grantCard(save,c.id,2);persist();openDuckipedia()}")
+  q.locator('[data-duck-filter="cards"]').click()
+  q.locator('#tcGrid .tc-entry').first.wait_for(state='visible')
+  audit_state(q,'Duckipedia populated trading cards',['#duckipediaPanel .tc-pack-bar>div>strong','#tcPackCount','#duckipediaPanel .tc-pack-chances','#tcCollectionCount','#tcRarity','#duckipediaPanel .tc-entry-label','#duckipediaPanel .tc-owned','#tcOpenPack','#tcOpenTenPacks'],'hub')
+  q.locator('#tcGrid .tc-entry').first.click()
+  q.locator('.tc-detail-layer:not(.hidden)').wait_for(state='visible')
+  audit_state(q,'Trading card detail',['#tcDetailBody h2','#tcDetailBody>p','#tcDetailBody .tc-detail-fav'],'hub')
+  q.locator('.tc-detail-close').click()
+  q.evaluate("()=>closeDuckipediaToBook()")
+ except Exception as exc:
+  print('FAIL Hub Trading Cards execution',str(exc),flush=True)
+  audit_failures.append(('Hub Trading Cards execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
  def open_module(path,viewport=None):
   page=fresh.new_page()
   if viewport:page.set_viewport_size(viewport)
   page.goto(URL+'/'+path,wait_until='domcontentloaded')
   page.wait_for_function("()=>!!document.getElementById('dd-nested-theme-style')")
   return page
- mod=open_module('bakery/index.html')
- audit_state(mod,'Bakery instructions and active goals',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label'])
- # Near-final disposable board; original final-item merges, sweep and award.
- before=mod.evaluate("""()=>{state.board=Array(SIZE).fill(null);state.goals=[...GOAL_CHAINS];state.goalDone=Array(5).fill(false);state.endSweepStarted=false;state.roundSettled=false;GOAL_CHAINS.forEach((c,i)=>{state.board[i*2]=makeItem(c,CHAINS[c].length-2);state.board[i*2+1]=makeItem(c,CHAINS[c].length-2)});save();render();return {coins:state.coins,wins:state.bakeryWins}}""")
- for i in range(5):
-  mod.evaluate('i=>moveOrMerge(i*2,i*2+1)',i)
-  mod.wait_for_function('n=>completedGoalCount()===n',arg=i+1)
- mod.locator('#winModal.show').wait_for(state='visible',timeout=20000)
- assert mod.evaluate('()=>({coins:state.coins,wins:state.bakeryWins,settled:state.roundSettled})')=={'coins':before['coins']+100,'wins':before['wins']+1,'settled':True}
- audit_state(mod,'Bakery actual completed goals and reward',['#winModal h2','#winGoalSummary','#winModal p strong','#bakeryRewardName','#bakeryRewardRarity'])
- mod.close()
- mod=open_module('bao-cafe/index.html')
- mod.locator('.bearChoice').first.click()
- mod.locator('#startDrink').click()
- mod.locator('#previewOrderTitle').wait_for(state='visible')
- # Use the real order and station-complete protocol from its actual iframe;
- # the station touch gestures themselves are not covered by this fixture.
- before=mod.evaluate('()=>getCafePerfectOrders()')
- mod.locator('#beginOrder').click()
- for current,next_station in [('base','sweetness'),('sweetness','flavor'),('flavor',None),('ice','toppings'),('toppings','finish')]:
-  if current=='ice' and mod.evaluate("()=>station==='toppings'"):continue
-  mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"',arg=current)
-  mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
-  if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
-  else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
- mod.wait_for_function("()=>station==='finish'&&frame.contentDocument?.readyState==='complete'")
- mod.evaluate("""()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""")
- mod.locator('#resultTitle').wait_for(state='visible')
- assert mod.evaluate('()=>getCafePerfectOrders()')==before+1
- audit_state(mod,'Bao Cafe actual order result via station protocol',['#resultTitle','#resultServedText','.statLabel','.statValue','#resultFinishInfo','#resultPerfectOrders'])
- mod.close()
- mod=open_module('memory-game/index.html')
- mod.locator('#startOverlay').wait_for(state='visible')
- audit_state(mod,'Memory Match start',['#startOverlay h2','#startOverlay .overlay-text'])
- mod.locator('#startOverlay [data-pairs="6"]').click()
- # Read the actual shuffled deck, then use its matching cards through the UI.
- pairs=mod.evaluate("()=>Object.values(deck.reduce((m,c,i)=>{(m[c.matchKey]??=[]).push(i);return m},{}))")
- assert len(pairs)==6 and all(len(pair)==2 for pair in pairs),pairs
- for first,second in pairs:
-  mod.locator('#board .card').nth(first).click()
-  mod.locator('#board .card').nth(second).click()
-  mod.locator('#board .card').nth(second).wait_for(state='visible')
-  mod.wait_for_function('i=>document.querySelectorAll("#board .card")[i].classList.contains("is-matched")',arg=second)
- mod.locator('#endOverlay').wait_for(state='visible')
- assert mod.locator('#resultMoves').inner_text()=='6'
- audit_state(mod,'Memory Match completed round',['#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard','#endFlavor'])
- mod.close()
- mod=open_module('sort-game/index.html')
- mod.locator('#startOverlay').wait_for(state='visible')
- audit_state(mod,'Duck Sort start',['#startOverlay h1','#startOverlay .tip','#startOverlay .eyebrow'])
- mod.clock.install()
- mod.locator('[data-seconds="30"]').click()
- mod.locator('#startButton').click()
- mod.clock.fast_forward(31000)
- mod.locator('#resultOverlay').wait_for(state='visible')
- assert 'Pink Coins' in mod.locator('#resultCoins').inner_text()
- audit_state(mod,'Duck Sort completed timed round',['#resultOverlay h1','#resultScore','#resultCorrect','#resultCombo','#resultCoins','#bestMessage'])
- mod.close()
- mod=open_module('duckdoku/index.html?level=1')
- audit_state(mod,'Duckdoku active board',['#levelText','#scoreText','#coinText','#statusText'])
- mod.locator('#settingsButton').click()
- mod.locator('#settingsModal').wait_for(state='visible')
- audit_state(mod,'Duckdoku settings',['#settingsTitle','.howto p'])
- mod.locator('#settingsModal [data-close-modal]').click()
- # Exact original level-1 solution, using the real pointer double-tap handler.
- for row,col in enumerate([4,1,3,5,2,0]):
-  cell=mod.locator('#board .cell').nth(6*row+col)
-  cell.dblclick(delay=40)
-  assert 'duck-cell' in cell.get_attribute('class'),(row,col)
- mod.locator('#resultModal').wait_for(state='visible')
- audit_state(mod,'Duckdoku completed puzzle',['#resultTitle','#resultScore','#resultDifficulty','#resultCopy'])
- mod.close()
- mod=open_module('crane-game/play-v24-40.html')
- mod.locator('#rotateNotice').wait_for(state='visible')
- audit_state(mod,'Crane rotation instructions',['#rotateNotice strong','#rotateNotice span'])
- mod.evaluate("""()=>{const data=loadHubSave();data.unlockedDucks=[...new Set([...(data.unlockedDucks||[]),'angry-duck','apple-duck'])];data.coins=Math.max(100,Number(data.coins)||0);saveHubSave(data);localStorage.removeItem(CRANE_SAVE_KEY)}""")
- mod.reload(wait_until='domcontentloaded')
- mod.set_viewport_size({'width':844,'height':390})
- mod.wait_for_function("()=>prizes.some(p=>p.duckId)")
- # Deterministic catch in a disposable game, with original cost/reward path.
- before=mod.evaluate("()=>{const p=prizes.find(p=>p.duckId),d=loadHubSave();setClawPosition(p.x,CLAW_HOME_Y,false);Math.random=()=>0;return {id:p.duckId,coins:getCoins(),owned:Math.max(1,Number(d.duckCollectionCounts?.[p.duckId])||0)}}")
- mod.locator('#dropButton').click()
- mod.locator('#winToast.show').wait_for(state='visible',timeout=15000)
- assert mod.evaluate("b=>getCoins()===b.coins-10&&loadHubSave().duckCollectionCounts[b.id]===b.owned+1",before)
- audit_state(mod,'Crane actual caught prize',['#winName','#winRewardText','#winText'])
- mod.locator('#keepPlayingBtn').click()
- mod.close()
+ mod=None
+ try:
+  mod=open_module('bakery/index.html')
+  audit_state(mod,'Bakery instructions and active goals',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label'])
+  # Near-final disposable board; original final-item merges, sweep and award.
+  before=mod.evaluate("""()=>{state.board=Array(SIZE).fill(null);state.goals=[...GOAL_CHAINS];state.goalDone=Array(5).fill(false);state.endSweepStarted=false;state.roundSettled=false;GOAL_CHAINS.forEach((c,i)=>{state.board[i*2]=makeItem(c,CHAINS[c].length-2);state.board[i*2+1]=makeItem(c,CHAINS[c].length-2)});save();render();return {coins:state.coins,wins:state.bakeryWins}}""")
+  for i in range(5):
+   mod.evaluate('i=>moveOrMerge(i*2,i*2+1)',i)
+   mod.wait_for_function('n=>completedGoalCount()===n',arg=i+1)
+  mod.locator('#winModal.show').wait_for(state='visible',timeout=20000)
+  assert mod.evaluate('()=>({coins:state.coins,wins:state.bakeryWins,settled:state.roundSettled})')=={'coins':before['coins']+100,'wins':before['wins']+1,'settled':True}
+  audit_state(mod,'Bakery actual completed goals and reward',['#winModal h2','#winGoalSummary','#winModal p strong','#bakeryRewardName','#bakeryRewardRarity'])
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion bakery/index.html',str(exc),flush=True)
+  audit_failures.append(('bakery/index.html execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ mod=None
+ try:
+  mod=open_module('bao-cafe/index.html')
+  mod.locator('.bearChoice').first.click()
+  mod.locator('#startDrink').click()
+  mod.locator('#previewOrderTitle').wait_for(state='visible')
+  # Use the real order and station-complete protocol from its actual iframe;
+  # the station touch gestures themselves are not covered by this fixture.
+  before=mod.evaluate('()=>getCafePerfectOrders()')
+  mod.locator('#beginOrder').click()
+  for current,next_station in [('base','sweetness'),('sweetness','flavor'),('flavor',None),('ice','toppings'),('toppings','finish')]:
+   if current=='ice' and mod.evaluate("()=>station==='toppings'"):continue
+   mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"&&frame.srcdoc===STATIONS_RAW[s]',arg=current)
+   mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
+   if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
+   else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
+  mod.wait_for_function("()=>station==='finish'&&frame.contentDocument?.readyState==='complete'")
+  readiness=mod.evaluate("()=>({mode:cafeOrderMode,order,state,checks:{base:state.base===order.base,sweetness:Math.abs(state.sweetness-order.sweetness)<=5,flavor:state.flavor===order.flavor,ice:normalizeIceForBase(state.base,state.ice)===normalizeIceForBase(order.base,order.ice),toppings:toppingsMatch(state.toppings,order.toppings)}})")
+  print('Bao order before completion',readiness,flush=True)
+  mod.evaluate("""()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""")
+  mod.locator('#resultTitle').wait_for(state='visible')
+  audit_state(mod,'Bao Cafe actual order result via station protocol',['#resultTitle','#resultServedText','.statLabel','.statValue','#resultFinishInfo','#resultPerfectOrders'])
+  assert readiness['mode']!='choice' and all(readiness['checks'].values()),readiness
+  mod.wait_for_function('n=>getCafePerfectOrders()===n',arg=before+1,timeout=5000)
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion bao-cafe/index.html',str(exc),flush=True)
+  audit_failures.append(('bao-cafe/index.html execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ mod=None
+ try:
+  mod=open_module('memory-game/index.html')
+  mod.locator('#startOverlay').wait_for(state='visible')
+  audit_state(mod,'Memory Match start',['#startOverlay h2','#startOverlay .overlay-text'])
+  mod.locator('#startOverlay [data-pairs="6"]').click()
+  # Read the actual shuffled deck, then use its matching cards through the UI.
+  pairs=mod.evaluate("()=>Object.values(deck.reduce((m,c,i)=>{(m[c.matchKey]??=[]).push(i);return m},{}))")
+  assert len(pairs)==6 and all(len(pair)==2 for pair in pairs),pairs
+  for first,second in pairs:
+   mod.locator('#board .card').nth(first).click()
+   mod.locator('#board .card').nth(second).click()
+   mod.locator('#board .card').nth(second).wait_for(state='visible')
+   mod.wait_for_function('i=>document.querySelectorAll("#board .card")[i].classList.contains("is-matched")',arg=second)
+  mod.locator('#endOverlay').wait_for(state='visible')
+  assert mod.locator('#resultMoves').inner_text()=='6'
+  audit_state(mod,'Memory Match completed round',['#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard','#endFlavor'])
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion memory-game/index.html',str(exc),flush=True)
+  audit_failures.append(('memory-game/index.html execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ mod=None
+ try:
+  mod=open_module('sort-game/index.html')
+  mod.locator('#startOverlay').wait_for(state='visible')
+  audit_state(mod,'Duck Sort start',['#startOverlay h1','#startOverlay .tip','#startOverlay .eyebrow'])
+  mod.clock.install()
+  mod.locator('[data-seconds="30"]').click()
+  mod.locator('#startButton').click()
+  mod.clock.fast_forward(31000)
+  mod.locator('#resultOverlay').wait_for(state='visible')
+  assert 'Pink Coins' in mod.locator('#resultCoins').inner_text()
+  audit_state(mod,'Duck Sort completed timed round',['#resultOverlay h1','#resultScore','#resultCorrect','#resultCombo','#resultCoins','#bestMessage'])
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion sort-game/index.html',str(exc),flush=True)
+  audit_failures.append(('sort-game/index.html execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ mod=None
+ try:
+  mod=open_module('duckdoku/index.html?level=1')
+  audit_state(mod,'Duckdoku active board',['#levelText','#scoreText','#coinText','#statusText'])
+  mod.locator('#settingsButton').click()
+  mod.locator('#settingsModal').wait_for(state='visible')
+  audit_state(mod,'Duckdoku settings',['#settingsTitle','.howto p'])
+  mod.locator('#settingsModal [data-close-modal]').click()
+  # Exact original level-1 solution, using the real pointer double-tap handler.
+  for row,col in enumerate([4,1,3,5,2,0]):
+   cell=mod.locator('#board .cell').nth(6*row+col)
+   cell.dblclick(delay=40)
+   assert 'duck-cell' in cell.get_attribute('class'),(row,col)
+  mod.locator('#resultModal').wait_for(state='visible')
+  audit_state(mod,'Duckdoku completed puzzle',['#resultTitle','#resultScore','#resultDifficulty','#resultCopy'])
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion duckdoku/index.html?level=1',str(exc),flush=True)
+  audit_failures.append(('duckdoku/index.html?level=1 execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ mod=None
+ try:
+  mod=open_module('crane-game/play-v24-40.html')
+  mod.locator('#rotateNotice').wait_for(state='visible')
+  audit_state(mod,'Crane rotation instructions',['#rotateNotice strong','#rotateNotice span'])
+  mod.evaluate("""()=>{const data=loadHubSave();data.unlockedDucks=[...new Set([...(data.unlockedDucks||[]),'angry-duck','apple-duck'])];data.coins=Math.max(100,Number(data.coins)||0);saveHubSave(data);localStorage.removeItem(CRANE_SAVE_KEY)}""")
+  mod.reload(wait_until='domcontentloaded')
+  mod.set_viewport_size({'width':844,'height':390})
+  mod.wait_for_function("()=>prizes.some(p=>p.duckId)")
+  # Deterministic catch in a disposable game, with original cost/reward path.
+  before=mod.evaluate("()=>{const p=prizes.find(p=>p.duckId),d=loadHubSave();setClawPosition(p.x,CLAW_HOME_Y,false);Math.random=()=>0;return {id:p.duckId,coins:getCoins(),owned:Math.max(1,Number(d.duckCollectionCounts?.[p.duckId])||0)}}")
+  mod.locator('#dropButton').click()
+  mod.locator('#winToast.show').wait_for(state='visible',timeout=15000)
+  assert mod.evaluate("b=>getCoins()===b.coins-10&&loadHubSave().duckCollectionCounts[b.id]===b.owned+1",before)
+  audit_state(mod,'Crane actual caught prize',['#winName','#winRewardText','#winText'])
+  mod.locator('#keepPlayingBtn').click()
+  mod.close()
+ except Exception as exc:
+  print('FAIL actual completion crane-game/play-v24-40.html',str(exc),flush=True)
+  audit_failures.append(('crane-game/play-v24-40.html execution',str(exc)))
+ finally:
+  if mod and not mod.is_closed():mod.close()
+ q.evaluate("k=>{const d=JSON.parse(localStorage.getItem(k)||'{}');d.events=[{id:'ui-audit-gift',type:'gift',buddy:'moriko',item:'pudding',status:'pending',created:1},{id:'ui-audit-thanks',type:'thankyou',sender:'moriko',recipient:'peep',status:'pending',created:2},{id:'ui-audit-activity',type:'activity',buddy:'moriko',description:'Read a book',status:'accepted',progress:1,target:3,created:3}];d.ui={filter:'all',sort:'oldest',collapsed:{},selected:[]};localStorage.setItem(k,JSON.stringify(d))}",EVENTS)
  buddy=fresh.new_page();buddy.goto(URL+'/task-buddy-beta.html',wait_until='domcontentloaded')
  buddy.wait_for_function("()=>typeof giftMenu==='function'&&!!document.getElementById('dd-nested-theme-style')")
  buddy.evaluate("()=>{owner='moriko';inventory.pudding=1;inventory.cupcake=1;pickerGift='cupcake'}")
@@ -631,9 +723,14 @@ with sync_playwright() as p:
   ('characterStats()',['.compact-stat-details>strong','.compact-role','.compact-section-label','.stat-relationship strong','.stat-gift']),
   ('taskGames()',['#modal-content .note','#modal-content .game-card h3','#modal-content .game-card p']),
   ('dailyBoss(true)',['#modal-content .battle-status','#modal-content .note']),
+  ("DuckieTaskBuddyEventsV424.showRequests('all')",['#modal-content .v424-menu-controls select','#modal-content .note','#modal-content .v424-section-toggle','#modal-content .v424-request-card strong','#modal-content .v424-request-card small','#modal-content .v424-request-card .small-action']),
  ]:
-  buddy.evaluate('()=>{'+fn+'}')
-  audit_state(buddy,'Task Buddy '+fn,selectors)
+  try:
+   buddy.evaluate('()=>{'+fn+'}')
+   audit_state(buddy,'Task Buddy '+fn,selectors)
+  except Exception as exc:
+   print('FAIL Task Buddy '+fn+' execution',str(exc),flush=True)
+   audit_failures.append(('Task Buddy '+fn+' execution',str(exc)))
  buddy.close()
 
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
@@ -747,7 +844,10 @@ with sync_playwright() as p:
   v.evaluate("""([kind,extra,assist])=>{const old=Math.random;Math.random=()=>assist?0:.99;try{currentRun.plan[currentRun.index]={type:kind,...extra};startEncounter()}finally{Math.random=old}}""",[kind,extra or {},assist])
  def contrast_visible(selectors,minimum):
   result=v.evaluate("""([selectors,minimum])=>{const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const rgb=c=>c.match(/[0-9.]+/g).map(Number);const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieUiThemeIds.map(id=>{questSave.uiTheme=id;applyQuestUiTheme();const labels=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim());const rows=labels.map(e=>{const fg=rgb(getComputedStyle(e).color);let bg,opacity=1;for(let n=e;n;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);const c=rgb(css.backgroundColor);if(!bg&&(c.length===3||c[3]===1))bg=c}return {text:e.textContent.trim(),ratio:bg?ratio(fg,bg):0,opacity}});return {id,applied:document.body.dataset.questTheme===id,count:rows.length,fail:rows.filter(r=>r.ratio<4.5||r.opacity<.99),minimum}})}""",[selectors,minimum])
-  assert all(r['applied'] and r['count']>=minimum and not r['fail'] for r in result),result
+  bad=[r for r in result if not r['applied'] or r['count']<minimum or r['fail']]
+  if len(result)!=54 or bad:
+   print('FAIL Quest rendered '+selectors,bad[:10],flush=True)
+   audit_failures.append(('Quest '+selectors,len(bad),bad[:10]))
  encounter('enemy',{'enemyId':'strawbunny'})
  v.evaluate('()=>openEscapeConfirm()')
  v.locator('#escapeConfirm').wait_for(state='visible')
