@@ -5,7 +5,7 @@
   const originalCreate=createDeck;
   createDeck=function(pairCount){
     const result=originalCreate(pairCount);rewardCard=null;matched=false;awarded=false;
-    if(Math.random()<.03&&result.length>=2){rewardCard=TC.rollCard(TC.rollRarity({common:.80,uncommon:.18,rare:.02}));result[0]={id:rewardCard.id,name:rewardCard.name,src:"",pairKey:`${rewardCard.id}-a`,matchKey:`trading-${rewardCard.id}`,tradingCard:true,cardId:rewardCard.id};result[1]={...result[0],pairKey:`${rewardCard.id}-b`};shuffle(result);}
+    if(Math.random()<.03&&result.length>=2){const mate=result.findIndex((card,index)=>index>0&&card.matchKey===result[0].matchKey);if(mate<0)return result;rewardCard=TC.rollCard(TC.rollRarity({common:.80,uncommon:.18,rare:.02}));result[0]={id:rewardCard.id,name:rewardCard.name,src:"",pairKey:`${rewardCard.id}-a`,matchKey:`trading-${rewardCard.id}`,tradingCard:true,cardId:rewardCard.id};result[mate]={...result[0],pairKey:`${rewardCard.id}-b`};shuffle(result);}
     return result;
   };
   const originalRender=renderBoard;
