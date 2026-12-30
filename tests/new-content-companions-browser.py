@@ -409,6 +409,8 @@ with sync_playwright() as p:
  names=q.evaluate("()=>QUEST_UI_THEMES.filter(t=>t.requirement?.character||t.requirement?.npc).map(t=>({name:t.name,expected:questCharacterName(t.requirement.character||t.requirement.npc)+\"'s Theme\"}))")
  assert len(names)==40 and all(x['name']==x['expected'] for x in names),names
  assert q.locator('.ui-theme-card-copy small').count()==0
+ assert q.locator('.ui-theme-card-copy em').filter(has_text='Tap to equip').count()==0
+ assert q.locator('.ui-theme-card.unlocked:not(.selected) em').count()==0
  assert q.locator('.ui-theme-card').first.evaluate("e=>e.getBoundingClientRect().height<=90")
  assert q.evaluate("()=>questThemeRequirementText(questUiThemeById('character-shin'))")=='Encounters: 10/10'
  print('PASS uniform 40 character theme names, compact cards and condensed requirements',flush=True)
@@ -472,6 +474,79 @@ with sync_playwright() as p:
   print('PASS Hub '+action+' actual labels on all 35 character themes',flush=True)
   q.evaluate("action=>{const close=window['close'+action+'ToBook'];if(typeof close==='function')close()}",action)
  q.evaluate("()=>applyQuestThemeToHub()")
+
+ # v24.543: read the nearest painted surface and blend transparent layers.
+ # Test real nested DOM rather than an isolated palette demo. Hidden result
+ # markup remains a CSS-state check, not proof of playing every round to completion.
+ nested_contrast="""([selectors,kind])=>{
+  const rgb=s=>{const n=s.match(/[0-9.]+/g)?.map(Number)||[];return [n[0]||0,n[1]||0,n[2]||0,n.length===4?n[3]:1]};
+  const blend=(a,b)=>a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])).concat(1);
+  const L=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+  const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);
+  const old=document.documentElement.dataset.ddCharacterTheme,oldHub=document.body.dataset.questTheme;
+  const out=[];
+  for(const id of DuckieUiThemeIds){
+   if(kind==='hub')applyQuestThemeToHub({duckQuest:{uiTheme:id}});
+   else if(id==='classic-cream')delete document.documentElement.dataset.ddCharacterTheme;
+   else document.documentElement.dataset.ddCharacterTheme=id;
+   for(const sel of selectors){
+    const labels=[...document.querySelectorAll(sel)].filter(e=>e.textContent.trim()||e.matches('select,input'));
+    if(!labels.length){out.push({id,sel,error:'no matching label'});continue}
+    for(const e of labels){
+     const layers=[];let opaque=false;
+     for(let n=e;n;n=n.parentElement){const cs=getComputedStyle(n),c=rgb(cs.backgroundColor);layers.push(c);if(c[3]===1){opaque=true;break}}
+     let bg=[255,255,255,1];for(const c of layers.reverse())bg=blend(c,bg);
+     const fg=blend(rgb(getComputedStyle(e).color),bg),r=ratio(fg,bg);
+     if(!opaque||r<4.5)out.push({id,sel,text:e.textContent.trim().slice(0,60),r,opaque});
+    }
+   }
+  }
+  if(kind==='hub')applyQuestThemeToHub({duckQuest:{uiTheme:oldHub}});
+  else if(old)document.documentElement.dataset.ddCharacterTheme=old;else delete document.documentElement.dataset.ddCharacterTheme;
+  return out;
+ }"""
+ # Reopen actual Hub nested forms and populated rank/crafter panels. The
+ # source fixture remains disposable; no change is written to a player save.
+ q.evaluate("()=>openStatus()")
+ issues=q.evaluate(nested_contrast,[['#statusPanel .status-rank-card strong','#statusPanel .status-coin-earned-card span','#statusPanel .status-coin-earned-card strong'],'hub'])
+ assert not issues,('Status',issues[:25])
+ q.evaluate("()=>{if(typeof closeStatusToBook==='function')closeStatusToBook()}")
+ q.evaluate("()=>openTaskForm()")
+ issues=q.evaluate(nested_contrast,[['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub'])
+ assert not issues,('Add Task',issues[:25])
+ q.locator('#closeTaskForm').evaluate('e=>e.click()')
+ q.evaluate("()=>openWingDuckPicker(0,true)")
+ issues=q.evaluate(nested_contrast,[['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note'],'hub'])
+ assert not issues,('Shelf of Ducks',issues[:25])
+ q.locator('#closeWingDuckPicker').evaluate('e=>e.click()')
+ for path,selectors in [
+  ('bakery/index.html',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label']),
+  ('sort-game/index.html',['#startOverlay h1','#startOverlay .tip','#resultOverlay h1','#resultScore','#resultCorrect','#resultCombo','#resultCoins']),
+  ('memory-game/index.html',['#startOverlay h2','#startOverlay .overlay-text','#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard']),
+  ('duckdoku/index.html',['#levelText','#scoreText','#coinText','#statusText','#settingsTitle','.howto p','#resultTitle','#resultScore','#resultDifficulty']),
+  ('crane-game/play-v24-40.html',['#rotateNotice strong','#rotateNotice span','#winRewardText']),
+ ]:
+  mod=fresh.new_page();mod.goto(URL+'/'+path,wait_until='domcontentloaded')
+  mod.wait_for_function("()=>!!document.getElementById('dd-nested-theme-style')")
+  issues=mod.evaluate(nested_contrast,[selectors,'module'])
+  assert not issues,(path,issues[:25])
+  print('PASS nested '+path+' text surfaces across 54 themes',flush=True)
+  mod.close()
+ buddy=fresh.new_page();buddy.goto(URL+'/task-buddy-beta.html',wait_until='domcontentloaded')
+ buddy.wait_for_function("()=>typeof giftMenu==='function'&&!!document.getElementById('dd-nested-theme-style')")
+ for fn,selectors in [
+  ('taskInventory()',['.inventory-quantity-card>span','.inventory-quantity-card .inventory-count']),
+  ('giftMenu(true)',['#modal-content select','#modal-content .note']),
+  ('giftMenu(false)',['#modal-content select','#modal-content .note']),
+  ('characterStats()',['.compact-stat-details>strong','.compact-role','.compact-section-label','.stat-relationship strong','.stat-gift']),
+  ('taskGames()',['#modal-content .note','#modal-content .game-card h3','#modal-content .game-card p']),
+  ('dailyBoss(true)',['#modal-content .battle-status','#modal-content .note']),
+ ]:
+  buddy.evaluate('()=>{'+fn+'}')
+  issues=buddy.evaluate(nested_contrast,[selectors,'module'])
+  assert not issues,(fn,issues[:25])
+  print('PASS actual Task Buddy '+fn+' across 54 themes',flush=True)
+ buddy.close()
 
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
   print('Checking theme module',path,flush=True)
