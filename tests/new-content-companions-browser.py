@@ -484,6 +484,7 @@ with sync_playwright() as p:
   const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);
   const old=document.documentElement.dataset.ddCharacterTheme,oldHub=document.body.dataset.questTheme;
   const out=[];
+  if(DuckieUiThemeIds.length!==54)throw Error("expected exactly 54 themes");
   for(const id of DuckieUiThemeIds){
    if(kind==='hub')applyQuestThemeToHub({duckQuest:{uiTheme:id}});
    else if(kind==='quest'){questSave.uiTheme=id;applyQuestUiTheme()}
@@ -522,8 +523,10 @@ with sync_playwright() as p:
  q.evaluate("()=>openTaskForm()")
  audit_state(q,'Add Task',['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub')
  q.locator('#closeTaskForm').evaluate('e=>e.click()')
- q.evaluate("()=>openWingDuckPicker(0,true)")
- audit_state(q,'Shelf of Ducks',['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note'],'hub')
+ q.evaluate("()=>{closePanels();save.selectedCharacter='peep';ensureRoomFurniture().left='bookshelf';persist();renderRoom()}")
+ q.get_by_role('button',name=re.compile('Home bookshelf spot 1:')).click()
+ q.locator('#wingDuckPicker').wait_for(state='visible')
+ audit_state(q,'Shelf of Ducks',['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note','#wingDuckPicker .wing-duck-choice span','#clearWingDuckSlot'],'hub')
  q.locator('#closeWingDuckPicker').evaluate('e=>e.click()')
  def open_module(path,viewport=None):
   page=fresh.new_page()
@@ -533,6 +536,34 @@ with sync_playwright() as p:
   return page
  mod=open_module('bakery/index.html')
  audit_state(mod,'Bakery instructions and active goals',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label'])
+ # Near-final disposable board; original final-item merges, sweep and award.
+ before=mod.evaluate("""()=>{state.board=Array(SIZE).fill(null);state.goals=[...GOAL_CHAINS];state.goalDone=Array(5).fill(false);state.endSweepStarted=false;state.roundSettled=false;GOAL_CHAINS.forEach((c,i)=>{state.board[i*2]=makeItem(c,CHAINS[c].length-2);state.board[i*2+1]=makeItem(c,CHAINS[c].length-2)});save();render();return {coins:state.coins,wins:state.bakeryWins}}""")
+ for i in range(5):
+  mod.evaluate('i=>moveOrMerge(i*2,i*2+1)',i)
+  mod.wait_for_function('n=>completedGoalCount()===n',arg=i+1)
+ mod.locator('#winModal.show').wait_for(state='visible',timeout=20000)
+ assert mod.evaluate('()=>({coins:state.coins,wins:state.bakeryWins,settled:state.roundSettled})')=={'coins':before['coins']+100,'wins':before['wins']+1,'settled':True}
+ audit_state(mod,'Bakery actual completed goals and reward',['#winModal h2','#winGoalSummary','#winModal p strong','#bakeryRewardName','#bakeryRewardRarity'])
+ mod.close()
+ mod=open_module('bao-cafe/index.html')
+ mod.locator('.bearChoice').first.click()
+ mod.locator('#startDrink').click()
+ mod.locator('#previewOrderTitle').wait_for(state='visible')
+ # Use the real order and station-complete protocol from its actual iframe;
+ # the station touch gestures themselves are not covered by this fixture.
+ before=mod.evaluate('()=>getCafePerfectOrders()')
+ mod.locator('#beginOrder').click()
+ for current,next_station in [('base','sweetness'),('sweetness','flavor'),('flavor',None),('ice','toppings'),('toppings','finish')]:
+  if current=='ice' and mod.evaluate("()=>station==='toppings'"):continue
+  mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"',arg=current)
+  mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
+  if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
+  else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
+ mod.wait_for_function("()=>station==='finish'&&frame.contentDocument?.readyState==='complete'")
+ mod.evaluate("""()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""")
+ mod.locator('#resultTitle').wait_for(state='visible')
+ assert mod.evaluate('()=>getCafePerfectOrders()')==before+1
+ audit_state(mod,'Bao Cafe actual order result via station protocol',['#resultTitle','#resultServedText','.statLabel','.statValue','#resultFinishInfo','#resultPerfectOrders'])
  mod.close()
  mod=open_module('memory-game/index.html')
  mod.locator('#startOverlay').wait_for(state='visible')
@@ -578,17 +609,21 @@ with sync_playwright() as p:
  mod=open_module('crane-game/play-v24-40.html')
  mod.locator('#rotateNotice').wait_for(state='visible')
  audit_state(mod,'Crane rotation instructions',['#rotateNotice strong','#rotateNotice span'])
+ mod.evaluate("""()=>{const data=loadHubSave();data.unlockedDucks=[...new Set([...(data.unlockedDucks||[]),'angry-duck','apple-duck'])];data.coins=Math.max(100,Number(data.coins)||0);saveHubSave(data);localStorage.removeItem(CRANE_SAVE_KEY)}""")
+ mod.reload(wait_until='domcontentloaded')
  mod.set_viewport_size({'width':844,'height':390})
- mod.wait_for_function("()=>prizes.length>0")
+ mod.wait_for_function("()=>prizes.some(p=>p.duckId)")
  # Deterministic catch in a disposable game, with original cost/reward path.
- mod.evaluate("()=>{setClawPosition(prizes[0].x,CLAW_HOME_Y,false);Math.random=()=>0}")
+ before=mod.evaluate("()=>{const p=prizes.find(p=>p.duckId),d=loadHubSave();setClawPosition(p.x,CLAW_HOME_Y,false);Math.random=()=>0;return {id:p.duckId,coins:getCoins(),owned:Math.max(1,Number(d.duckCollectionCounts?.[p.duckId])||0)}}")
  mod.locator('#dropButton').click()
  mod.locator('#winToast.show').wait_for(state='visible',timeout=15000)
+ assert mod.evaluate("b=>getCoins()===b.coins-10&&loadHubSave().duckCollectionCounts[b.id]===b.owned+1",before)
  audit_state(mod,'Crane actual caught prize',['#winName','#winRewardText','#winText'])
  mod.locator('#keepPlayingBtn').click()
  mod.close()
  buddy=fresh.new_page();buddy.goto(URL+'/task-buddy-beta.html',wait_until='domcontentloaded')
  buddy.wait_for_function("()=>typeof giftMenu==='function'&&!!document.getElementById('dd-nested-theme-style')")
+ buddy.evaluate("()=>{owner='moriko';inventory.pudding=1;inventory.cupcake=1;pickerGift='cupcake'}")
  for fn,selectors in [
   ('taskInventory()',['.inventory-quantity-card>span','.inventory-quantity-card .inventory-count']),
   ('giftMenu(true)',['#modal-content select','#modal-content .note']),
