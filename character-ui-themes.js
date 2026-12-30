@@ -61,7 +61,8 @@
     const inventory=extra||soft;
     const accentInk=c=>contrast(ink,c)>=4.5?ink:contrast("#ffffff",c)>=contrast("#000000",c)?"#ffffff":"#000000";
     const inventoryInk=accentInk(inventory);
-    const palette={paper,primary,secondary,border,ink,muted,bg,bg2,soft,selected,button,inventory,inventoryInk,primaryInk:accentInk(primary),secondaryInk:accentInk(secondary)};
+    const abilityInk=contrast("#17151b",inventory)>=4.5?"#17151b":accentInk(inventory);
+    const palette={paper,primary,secondary,border,ink,muted,bg,bg2,soft,selected,button,inventory,inventoryInk,abilityInk,dark:contrast("#ffffff",paper)>contrast("#000000",paper),primaryInk:accentInk(primary),secondaryInk:accentInk(secondary)};
     return Object.freeze({id:legacy?character:"character-"+character,name,swatches:[paper,primary,secondary,border,...(extra?[extra]:[])],themeColor:bg,requirement:main.has(character)?{stage:"meadow",level:10,character}:{npc:character,encounters:10},palette});
   };
   const themes=rows.map(r=>makeTheme(r));
@@ -98,7 +99,7 @@
       "--ink":p.ink,"--paper":p.paper,"--pink":p.primary,"--pink-dark":p.muted,"--shadow":"0 6px 0 "+mix(p.border,p.paper,.65),
       "--hub-bg-a":p.bg,"--hub-bg-b":p.bg2,"--hub-stage":p.paper,"--hub-panel":p.paper,"--hub-panel-soft":p.soft,"--hub-panel-accent":p.selected,"--hub-border":p.border,"--hub-border-strong":p.border,"--hub-button":p.button,"--hub-button-secondary":p.soft,"--hub-button-text":p.ink,"--hub-button-secondary-text":p.ink,"--hub-muted":p.muted,"--hub-chip":p.selected,
       "--cream":p.paper,"--deep-pink":p.muted,"--brown":p.ink,"--brown-2":p.muted,"--panel":p.paper,"--border":p.border,"--quest-bg-a":p.bg,"--quest-bg-b":p.bg2,"--quest-surface":p.paper,"--quest-surface-2":p.soft,"--quest-soft":p.soft,"--quest-button":p.button,"--quest-selected":p.selected,"--quest-accent":p.primary,"--quest-accent-2":p.secondary,"--quest-muted":p.muted,"--quest-title-shadow":p.paper,
-      "--dd-theme-primary-ink":p.primaryInk,"--dd-theme-secondary-ink":p.secondaryInk,"--dd-theme-inventory":p.inventory,"--dd-theme-inventory-ink":p.inventoryInk,"--dd-theme-paper":p.paper,"--dd-theme-ink":p.ink,"--dd-theme-muted":p.muted,"--dd-theme-border":p.border,"--dd-theme-bg":p.bg,"--dd-theme-bg2":p.bg2,"--dd-theme-soft":p.soft,"--dd-theme-button":p.button,"--dd-theme-selected":p.selected
+      "--dd-theme-ability-ink":p.abilityInk,"--dd-theme-primary-ink":p.primaryInk,"--dd-theme-secondary-ink":p.secondaryInk,"--dd-theme-inventory":p.inventory,"--dd-theme-inventory-ink":p.inventoryInk,"--dd-theme-paper":p.paper,"--dd-theme-ink":p.ink,"--dd-theme-muted":p.muted,"--dd-theme-border":p.border,"--dd-theme-bg":p.bg,"--dd-theme-bg2":p.bg2,"--dd-theme-soft":p.soft,"--dd-theme-button":p.button,"--dd-theme-selected":p.selected
     };
   }
   const style=document.createElement("style");
@@ -143,6 +144,9 @@
   window.addEventListener("pageshow",apply);
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply);else apply();
   // Module chrome. Explicit UI selectors avoid recoloring semantic game controls or art.
+  const darkIds=[...themes.filter(t=>t.palette.dark).map(t=>t.id),"miho-tea-room","midnight-pixel"];
+  const dark=`body:is(${darkIds.map(id=>`[data-quest-theme="${id}"]`).join(",")})`;
+  const character='body[data-quest-theme^="character-"]';
   const chrome=document.createElement("style");
   chrome.textContent=`
 body[data-quest-theme^="character-"] :is(.pixel-button.primary,.area-option.selected,.buddy-filter.selected){color:var(--dd-theme-primary-ink)!important}
@@ -153,6 +157,61 @@ body.dd-themed-hub[data-quest-theme^="character-"] #inventoryPanel .inventory-ta
 }
 body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"] span{color:inherit!important}
 
+/* Fifth accent for ability information, independent of the surrounding panel ink.
+   Keep exact swatches; if the fifth is dark, use a readable light foreground. */
+${character} #skillBookModal .skill-summary,
+${character} .attack-mastery-card-v318{
+  background:var(--dd-theme-inventory)!important;color:var(--dd-theme-ability-ink)!important;border-color:var(--border)!important;
+}
+${character} :is(#skillBookModal .skill-summary,.attack-mastery-copy-v318) :is(strong,small,span){
+  color:var(--dd-theme-ability-ink)!important;text-shadow:none!important;
+}
+${character} :is(#skillBookModal .skill-summary,.attack-mastery-card-v318).locked{
+  opacity:1!important;filter:none!important;border-style:dashed;
+}
+/* Dark theme Option A: normal controls and panels are dark, accents are
+   deliberate. Never apply these rules to art, swatches, HP or companion icons. */
+${dark}.dd-themed-hub .game-card{
+  background:var(--hub-button)!important;border-color:var(--hub-border)!important;color:var(--hub-button-text)!important;
+}
+${dark}.dd-themed-hub .game-card-copy strong{color:var(--hub-button-text)!important}
+${dark}.dd-themed-hub .game-card-copy :is(.game-card-kicker,span:last-child){color:var(--hub-muted)!important}
+${dark} :is(#battleScreen,#homeScreen,#skillBookModal,#questCharacterModal,#resultScreen) :is(.pixel-button:not(.primary),.skill-button,.battle-item-button,.command-button,.quest-oc-choice){
+  background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important;
+}
+${dark} :is(#battleScreen,#homeScreen,#questCharacterModal) :is(.skill-button,.command-button,.battle-item-button,.quest-oc-choice) :is(strong,span,small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${dark} :is(.command-overlay,.attack-mastery-note-v318,.attack-point-pill-v318,#questCharacterModal .quest-character-dialog){
+  background:var(--quest-surface-2)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${dark} :is(.skill-book-note,.result-stats span,.quest-character-dialog-subtitle,.dash-home-cost,.area-option-copy strong,.skill-summary-title small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${dark} :is(.quest-character-dialog-heading h2,.attack-mastery-heading-v318){color:var(--brown)!important}
+${dark} :is(.skill-button,.command-button,.battle-item-button,.pixel-button,.quest-oc-choice):disabled{
+  opacity:1!important;filter:none!important;border-style:dashed!important;
+}
+${dark} :is(.skill-button,.command-button,.battle-item-button,.pixel-button,.quest-oc-choice):disabled :is(strong,span,small){color:var(--quest-muted)!important}
+${dark} :is(.level-up-notice,.result-item.wallpaper-reward){
+  background:var(--quest-surface-2)!important;color:var(--brown)!important;border-color:var(--quest-accent)!important;
+}
+${dark} :is(.level-up-notice,.result-item.wallpaper-reward) :is(strong,span,small){color:var(--brown)!important}
+${dark} :is(.area-option.selected,.buddy-filter.selected,.ui-theme-card.selected){
+  background:var(--quest-selected)!important;color:var(--brown)!important;border-color:var(--quest-accent)!important;text-shadow:none!important;
+}
+${dark} .area-option.selected :is(strong,small){color:var(--brown)!important}
+${character} :is(#battleScreen,#homeScreen,#resultScreen) .pixel-button.primary:not(.command-button):not(.skill-button):not(.battle-item-button){
+  background:var(--quest-accent)!important;color:var(--dd-theme-primary-ink)!important;text-shadow:none!important;
+}
+${character} :is(#battleScreen,#homeScreen,#resultScreen) .pixel-button.primary:not(.command-button):not(.skill-button):not(.battle-item-button) :is(strong,span,small){
+  color:inherit!important;text-shadow:none!important;
+}
+/* Dark legacy mastery cards do not have a fifth color. */
+body:is([data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.attack-mastery-card-v318,.skill-summary){
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;opacity:1!important;filter:none!important;
+}
+body:is([data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.attack-mastery-copy-v318,.skill-summary) :is(strong,small,span){color:var(--brown)!important}
 html[data-dd-character-theme] body.dd-themed-module{background-color:var(--dd-theme-bg)!important;color:var(--dd-theme-ink)!important;--ink:var(--dd-theme-ink);--panel:var(--dd-theme-paper);--bg:var(--dd-theme-bg);--line:var(--dd-theme-border);--plum:var(--dd-theme-border);--pale:var(--dd-theme-soft)}
 html[data-dd-character-theme] body.dd-themed-module:not(.dd-art-background){background-image:linear-gradient(var(--dd-theme-bg),var(--dd-theme-bg2))!important}
 html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.room-card,.modal,.duckdoku-card,.table-panel,.sort-topbar,.top-bar,.result-card,.settings-card,.dialog-card,.modal-card,.coin-pill,.stat-pill,.top-stat,.hud-pill,.rule-card,.bearChoice,.panel,.card,.pill,.round-button,.pill-button,.mode-button,.room-close,.close,.primary-button,.secondary-button,.buy-life,.back-button,.menu-button){background-color:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important;color:var(--dd-theme-ink)!important}
@@ -162,6 +221,9 @@ html[data-dd-character-theme] .dd-themed-module :is(.resultsWindow,.stat-card,.s
 html[data-dd-character-theme] .dd-themed-module :is(.duration-choice.selected,.start-choice.selected,.compact-gift-tab.active,.shop-switch.active){background:var(--dd-theme-selected)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.pickIntro,.miniHint,.panel-subtitle,.title-wrap p,.mini-title small){color:var(--dd-theme-muted)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.topbar,.top-bar,.sort-topbar,.room-head,.modal-top,.title-wrap,.mini-title){color:var(--dd-theme-ink)!important}
+html:is(${themes.filter(t=>t.palette.dark).map(t=>`[data-dd-character-theme="${t.id}"]`).join(",")}) .dd-themed-module :is(.screenCard,.pickCard,.result-card,.modal-card,.dialog-card,.panel,.rule-card) :is(.pickIntro,.miniHint,.panel-subtitle,.subtitle,.hint,.note,.description){
+  color:var(--dd-theme-muted)!important;text-shadow:none!important;
+}
 `;
   document.head.appendChild(chrome);
 })();
