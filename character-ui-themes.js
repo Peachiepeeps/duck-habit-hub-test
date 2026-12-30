@@ -344,7 +344,7 @@ ${H} #taskFormPanel .reward-grid b{color:var(--ink)!important}
 /* Module chrome: start/result overlays and nested result chips are separate
    surfaces; replace gradients as well as base colors to avoid pale remnants. */
 ${M} :is(#startOverlay,#resultOverlay,#endOverlay) .overlay-card,
-${M} :is(.game .stat,.coin-pill,.stat-pill,.top-stat),
+${M} :is(.game .stat,.coin-pill,.stat-pill,.top-stat,.hud-pill),
 ${M} :is(#rotateNotice,#winToast,#emptyState,#settingsModal,#levelModal,#lifeModal,#resultModal,#gameOverModal,.play-goals,.game-info){
   background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
 }
@@ -356,6 +356,7 @@ ${M} :is(.hud-pill,.stat-pill,.top-stat) :is(small,span,b,strong),
 ${M} :is(#coinText,.energy-label,.game-info p,.table-note strong,.board-message,.status-text){
   color:var(--dd-theme-ink)!important;text-shadow:none!important;
 }
+${M} #rotateNotice span{opacity:1!important}
 ${M} :is(#resultOverlay,#endOverlay) :is(.result-grid>div,.reward-line),
 ${M} #resultModal .result-stats>div,
 ${M} #settingsModal .howto{
@@ -379,6 +380,7 @@ ${M} #modal-content :is(.v424-menu-option,.v424-section-toggle,.shop-primary,.fi
 }
 ${M} #modal-content .compact-gift-tab.active{background:var(--dd-theme-selected)!important}
 ${M} #modal-content :is(.inventory-count,.v424-section-toggle){background:var(--dd-theme-selected)!important;color:var(--dd-theme-ink)!important}
+${H} :is(.gacha-pull-button,.shop-tab,.inventory-tab,.crafter-tab,.achievement-tab,.duckipedia-tab):disabled{border-style:solid!important;opacity:1!important;box-shadow:none!important}
 ${M} #modal-content .v424-menu-option{width:100%;min-height:40px;padding:8px 12px;font-weight:800}
 `;
   document.head.appendChild(details);
