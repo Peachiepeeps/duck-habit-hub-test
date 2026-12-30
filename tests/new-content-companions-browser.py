@@ -646,18 +646,28 @@ with sync_playwright() as p:
   mod=open_module('memory-game/index.html')
   mod.locator('#startOverlay').wait_for(state='visible')
   audit_state(mod,'Memory Match start',['#startOverlay h2','#startOverlay .overlay-text'])
-  mod.locator('#startOverlay [data-pairs="6"]').click()
-  # Read the actual shuffled deck, then use its matching cards through the UI.
-  pairs=mod.evaluate("()=>Object.values(deck.reduce((m,c,i)=>{(m[c.matchKey]??=[]).push(i);return m},{}))")
-  assert len(pairs)==6 and all(len(pair)==2 for pair in pairs),pairs
-  for first,second in pairs:
-   mod.locator('#board .card').nth(first).click()
-   mod.locator('#board .card').nth(second).click()
-   mod.locator('#board .card').nth(second).wait_for(state='visible')
-   mod.wait_for_function('i=>document.querySelectorAll("#board .card")[i].classList.contains("is-matched")',arg=second)
-  mod.locator('#endOverlay').wait_for(state='visible')
-  assert mod.locator('#resultMoves').inner_text()=='6'
-  audit_state(mod,'Memory Match completed round',['#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard','#endFlavor'])
+  # Scope deterministic RNG to deck creation only; zero reproduces the split
+  # first two slots in the shuffled base deck and forces the 3% special pair.
+  for special,button in [(False,'#startOverlay [data-pairs="6"]'),(True,'#playAgainButton')]:
+   mod.evaluate("""v=>{const original=createDeck;createDeck=function(n){createDeck=original;const random=Math.random;Math.random=()=>v;try{return original(n)}finally{Math.random=random}}}""",0 if special else .5)
+   mod.locator(button).click()
+   # Actual matched-pair invariant, including the rare trading-card replacement.
+   info=mod.evaluate("""()=>{const pairs=Object.values(deck.reduce((m,c,i)=>{(m[c.matchKey]??=[]).push(i);return m},{}));const cards=deck.filter(c=>c.tradingCard);const id=cards[0]?.cardId;return {pairs,cards:cards.length,id,owned:id?(DuckieTradingCards.ensureState(save).owned[id]||0):0}}""")
+   pairs=info['pairs']
+   assert len(pairs)==6 and all(len(pair)==2 for pair in pairs),info
+   assert info['cards']==(2 if special else 0),info
+   for first,second in pairs:
+    mod.locator('#board .card').nth(first).click()
+    mod.locator('#board .card').nth(second).click()
+    mod.wait_for_function('i=>document.querySelectorAll("#board .card")[i].classList.contains("is-matched")',arg=second)
+   mod.locator('#endOverlay').wait_for(state='visible')
+   assert mod.locator('#resultMoves').inner_text()=='6'
+   if special:
+    earned=mod.evaluate("id=>DuckieTradingCards.ensureState(DuckieTradingCards.readSave()).owned[id]||0",info['id'])
+    assert earned==info['owned']+1,(info,earned)
+    assert 'Card' in mod.locator('#rewardValue').inner_text()
+    print('PASS Memory Match forced special pair is solvable and grants exactly one persisted trading card',flush=True)
+   audit_state(mod,'Memory Match '+('special-card' if special else 'ordinary')+' completed round',['#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard','#endFlavor'])
   mod.close()
  except Exception as exc:
   print('FAIL actual completion memory-game/index.html',str(exc),flush=True)
