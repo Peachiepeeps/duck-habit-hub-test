@@ -318,6 +318,46 @@ ${Q} .ui-theme-card-copy em{color:inherit!important}
 ${Q} .ui-theme-card:not(.selected){background:var(--quest-surface)!important;color:var(--brown)!important}
 ${Q} .ui-theme-card.selected{background:var(--quest-selected)!important;color:var(--brown)!important}
 
+/* Quest's embedded Duckie Dash has independent legacy surfaces. Pair the
+   setup, HUD and completion labels without tinting the course or sprites. */
+${Q} #dashScreen :is(.dq-feature-shell,.dash-config-v269,.dash-v184-stat,.dash-selector-card,.dash-oc-picker,.dash-cart-card,.dash-stage-button,.dash-cost-below-preview,.dash-overlay-card){
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen.dash-run-stage-v193,${Q} #dashScreen.dash-run-stage-v193 :is(.dq-feature-shell,.dash-overlay-card,.dash-hud>span){
+  background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen :is(.dash-config-v269 select,.dash-balances-v269 span,.dash-oc-choice,.dash-stage-button.selected,.dash-oc-choice.selected){
+  background:var(--quest-surface-2)!important;color:var(--brown)!important;border-color:var(--border)!important;
+}
+${Q} #dashScreen :is(.dash-config-v269 label,.dash-help-v269,.dash-balances-v269 strong,.dash-v184-stat span,.dash-v184-stat strong,.dash-selector-card span,.dash-selector-card strong,.dash-oc-choice small,.dash-overlay-card strong,.dash-overlay-card small,.dash-hud strong,.dash-v184-start-note,.dash-stage-button strong,.dash-stage-button small),
+${Q} #duckieDashHomeCard .dash-home-start-v180{color:var(--brown)!important;text-shadow:none!important;opacity:1!important}
+${Q} #dashScreen .pixel-button{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #dashScreen .pixel-button:disabled{background:var(--quest-surface)!important;border-color:var(--quest-muted)!important;opacity:1!important}
+
+/* Legacy Hub menus retain their palette, but use an opaque paper role for
+   actual label-bearing cards rather than inheriting the scene through translucent fills. */
+${H}:not([data-quest-theme^="character-"]) :is(.task-tab,.inventory-tab,.shop-tab,.crafter-tab,.duckipedia-tab,.achievement-tab){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;text-shadow:none!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-tab,.inventory-tab,.shop-tab,.crafter-tab,.duckipedia-tab,.achievement-tab).active{
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border-strong)!important;box-shadow:inset 0 -3px 0 var(--pink)!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-empty,.daily-card,.inventory-category-heading,.inventory-item-card,.shop-intro,.shop-item-card,.duckipedia-progress-card,.duckipedia-card,.game-card,.gacha-pity-card>div,.gacha-pull-button,.achievement-card,.status-profile-card,.status-stat-card,.status-rank-card,.profile-card,.save-data-intro,.save-data-action,.save-data-note){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.task-empty strong,.task-empty p,.daily-card-title span,.daily-card-title h2,.inventory-category-heading strong,.inventory-category-heading div>span,.inventory-item-card strong,.inventory-item-quantity,.shop-intro strong,.shop-intro p,.shop-item-copy>strong,.shop-item-price,.shop-item-owned,.duckipedia-progress-top strong,.duckipedia-card>strong,.duckipedia-card-state,.game-card-copy strong,.game-card-copy span,.gacha-pity-card span,.gacha-pity-card strong,.gacha-rates,.gacha-note,.gacha-pull-button span,.gacha-pull-button small,.achievement-card-copy strong,.achievement-card-copy small,.status-name,.status-progress-copy,.status-stat-card>span,.status-stat-card>strong,.status-rank-row span,.status-rank-row strong,.profile-copy strong,.profile-copy small,.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p){
+  color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+${H}:not([data-quest-theme^="character-"]) :is(.gacha-rates,.gacha-note){background:var(--paper)!important}
+${Q} #battlefield :is(.nameplate,.peep-status-stack small,.enemy-status-stack small,#loverAssistHpV385 small){
+  background:var(--quest-surface)!important;color:var(--brown)!important;
+}
+${Q} #battlefield .nameplate :is(strong,span){color:var(--brown)!important;text-shadow:none!important}
+${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288{
+  background:var(--quest-surface)!important;color:var(--brown)!important;
+}
+${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288 > :is(strong,p){color:var(--brown)!important;text-shadow:none!important}
+
 /* Hub: cards which previously kept a light legacy fill while inheriting dark ink. */
 ${H} :is(#statusPanel .status-rank-card,#statusPanel .status-coin-earned-card,#taskFormPanel .task-form-card,#wingDuckPicker .wing-duck-picker-card,#crafterPanel .crafter-intro,#crafterPanel .crafter-item-card,#achievementsPanel .achievement-tabs,#duckipediaPanel .tc-pack-bar,#duckipediaPanel .tc-toolbar,#duckipediaPanel .tc-craft-panel-v262,#duckipediaPanel .tc-lilguys-dustbar){
   background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
