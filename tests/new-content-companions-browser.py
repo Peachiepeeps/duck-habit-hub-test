@@ -435,9 +435,9 @@ with sync_playwright() as p:
  assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#454545'
  # Inspect the actual Inventory book button under each of the 35 theme rules,
  # without writing any test theme selection to the real storage.
- inventory_styles=q.evaluate("""()=>{const e=document.querySelector('.book-grid button[data-book-page=inventory]'),prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const s=getComputedStyle(e),p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
+ inventory_styles=q.evaluate("""()=>{const buttons=[...document.querySelectorAll('.book-grid button[data-book-page]')],prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:buttons.length===12&&buttons.every(e=>{const s=getComputedStyle(e);return s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk)}),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
  assert len(inventory_styles)==35 and all(x['actual'] and x['distinct'] and x['ratio']>=4.5 for x in inventory_styles),inventory_styles
- print('PASS all 35 five-color palettes use their fifth swatch on the actual Inventory button with readable foreground',flush=True)
+ print('PASS all 35 five-color palettes use their fifth swatch on the all 12 actual book buttons with readable foreground',flush=True)
  game_cards=q.evaluate("""()=>{const ratio=(a,b)=>{const L=c=>c.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);return(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05)};const prev=document.body.dataset.questTheme;const rows=DuckieCharacterThemes.filter(t=>t.palette.dark).map(t=>{document.body.dataset.questTheme=t.id;return [...document.querySelectorAll('.game-card')].map(c=>{const bg=getComputedStyle(c).backgroundColor;return {id:t.id,bg,ratios:[...c.querySelectorAll('.game-card-copy strong,.game-card-copy span')].map(e=>ratio(getComputedStyle(e).color,bg))}})}).flat();document.body.dataset.questTheme=prev;return rows}""")
  assert game_cards and all(min(x['ratios'])>=4.5 for x in game_cards),game_cards
  print('PASS actual dark-theme Games menu title, category and description contrast',flush=True)
@@ -544,6 +544,26 @@ with sync_playwright() as p:
   dialogue=v.locator('#battleMessage').evaluate("""e=>{const n=e.querySelector('strong'),t=n.nextSibling,range=document.createRange();range.setStart(t,1);range.setEnd(t,2);return {name:n.textContent,space:t.textContent.startsWith(' '),inline:getComputedStyle(n).display==='inline',bold:Number(getComputedStyle(n).fontWeight)>=700,same:Math.abs(n.getBoundingClientRect().top-range.getBoundingClientRect().top)<2,layout:getComputedStyle(e).display}}""")
   assert dialogue['name'].endswith(':') and dialogue['space'] and dialogue['inline'] and dialogue['bold'] and dialogue['same'] and dialogue['layout']=='block',(oc,dialogue)
   print('PASS original '+oc+' battle/reunion native sprite scale and inline bold dialogue',flush=True)
+ # Independently exercise the actual special encounter renderers, not mock DOM.
+ v.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+ v.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieLoversBattleV385")
+ v.evaluate("""()=>{activeCharacterId='angel';hubSave.angelDemonReunion={firstMet:true,totalEncounters:10};const old=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=old}}""")
+ def encounter(kind,extra=None,assist=False):
+  v.evaluate("""([kind,extra,assist])=>{const old=Math.random;Math.random=()=>assist?0:.99;try{currentRun.plan[currentRun.index]={type:kind,...extra};startEncounter()}finally{Math.random=old}}""",[kind,extra or {},assist])
+ def contrast_visible(selectors,minimum):
+  result=v.evaluate("""([selectors,minimum])=>{const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const rgb=c=>c.match(/[0-9.]+/g).map(Number);const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const labels=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim());const rows=labels.map(e=>{const fg=rgb(getComputedStyle(e).color);let bg,opacity=1;for(let n=e;n;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);const c=rgb(css.backgroundColor);if(!bg&&(c.length===3||c[3]===1))bg=c}return {text:e.textContent.trim(),ratio:bg?ratio(fg,bg):0,opacity}});return {id:t.id,count:rows.length,fail:rows.filter(r=>r.ratio<4.5||r.opacity<.99),minimum}})}""",[selectors,minimum])
+  assert all(r['count']>=minimum and not r['fail'] for r in result),result
+ encounter('boss',{'enemyId':'tree-squirrel'},True)
+ v.wait_for_selector('#battlefield.lover-assist-battle-v385 #loverAssistHpV385',state='visible')
+ contrast_visible('#battlefield.lover-assist-battle-v385 .nameplate strong,#battlefield.lover-assist-battle-v385 .nameplate span,#battlefield.lover-assist-battle-v385 .peep-status-stack small,#battlefield.lover-assist-battle-v385 .enemy-status-stack small,#loverAssistHpV385 small',9)
+ print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 35 theme palettes',flush=True)
+ for kind in ['lucky-picnic','wishing-fountain','mysterious-merchant']:
+  encounter(kind)
+  sel='#eventChoiceActions .merchant-choice-v218' if kind=='mysterious-merchant' else '#eventChoiceActions .event-choice-button'
+  v.wait_for_selector(sel,state='visible')
+  assert v.locator(sel).count()==3
+  contrast_visible(sel+' strong,'+sel+' small',6)
+  print('PASS actual '+kind+' titles and descriptions on all 35 theme palettes',flush=True)
  visual.close()
  fresh.close()
  browser.close()
