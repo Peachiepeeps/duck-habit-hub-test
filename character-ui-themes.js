@@ -2,41 +2,41 @@
 (function(){
   "use strict";
   const rows=[
-    ["shiyu","Shiyu Lavender Ribbon","#fff7eb","#f5d9ff","#ffe5e9","#473325","#d4bfb2"],
-    ["angel","Angel Amethyst Night","#454545","#e9d9fa","#8249bf","#212121","#f5f0fa"],
-    ["momoko","Momoko Peach Blossom","#faefde","#ffc2d0","#f2c888","#423326","#ede39f"],
-    ["lukio","Lukio Moonlit Garden","#5d618f","#e7a7bf","#bababa","#34465e","#a8c7a6"],
-    ["shinobu","Shinobu Woodland Hearth","#faecdc","#db6366","#a9bf8d","#36230e","#c7a997"],
-    ["cheryln","Cheryln Honeybee","#fffae5","#e8d1ba","#fff485","#38332c","#666462"],
-    ["hibiki","Hibiki Autumn Flame","#fff3f0","#ffd287","#ffbcab","#9e1f00","#e0c3ad"],
-    ["devlin","Devlin Coastal Linen","#fcf5f6","#a9b5c2","#8e9499","#3d4145","#d9b9a0"],
-    ["yuzuru","Yuzuru Icy Orchid","#fafeff","#ceeaf5","#e6c5fa","#170a57","#ffbdf5"],
-    ["westley","Westley Vanilla Sunshine","#474747","#fcf438","#fffbad","#40403c","#fffff2"],
-    ["circe","Circe Enchanted Lagoon","#47454d","#b8f2e6","#ffcce6","#3e0e61","#b383d6"],
-    ["quin","Quin Meadow Picnic","#f2e0d5","#c5e6ba","#c6e3f5","#4d2c1d","#ffc9de"],
-    ["kiri","Kiri Violet Truffle","#3e3842","#c270db","#ffade6","#710791","#9e6e62"],
-    ["midori","Midori Mint Soda","#4e5251","#a2e3b0","#7ac28a","#263f3d","#f28d8d"],
-    ["luka","Luka Teal Nebula","#4b5254","#7fc8f5","#578cad","#093047","#77828d"],
-    ["cybil","Cybil Apricot Sky","#f7fafc","#4c6170","#b9d9ee","#2a2f33","#f5c39d"],
-    ["nico","Nico Cherry Cocoa","#471d27","#a11230","#474247","#171417","#755449"],
-    ["nene","Nene Raspberry Cream","#fcf2f6","#ffe0ec","#ffa6c8","#4c021f","#f55d97"],
-    ["moriko","Moriko Strawberry Grove","#f7eadf","#d87579","#bd4d52","#3b0a01","#94c27e"],
-    ["jenson","Jenson Starlight","#fcfbf7","#9c9c9c","#a8b3c4","#0e1429","#f7f3da"],
-    ["shin","Shin Olive Lagoon","#fcfff0","#abede3","#a7b57b","#1a2e2b","#e3a19e"],
-    ["bubble","Bubble Candy Pop","#fffafc","#ffbad8","#c3edfa","#473644","#f7b0c1"],
-    ["lain","Lain Lime Circuit","#423c32","#9ffc7e","#5fab43","#29342a","#496136"],
-    ["tamao","Tamao Plum Mochi","#fbf5ff","#b96cf0","#bd518b","#170c06","#755948"],
-    ["ranger","Ranger Golden Trail","#1f1f1f","#ffde70","#ff9e4a","#0a0907","#f0ede4"],
-    ["lovell","Lovell Periwinkle Linen","#faffff","#bdbfbf","#dbcaef","#32303d","#e3dacc"],
-    ["collin","Collin Tidal Sunset","#edf7fa","#b0b0b0","#facc9d","#0e1b36","#6985c2"],
-    ["beau","Beau Gilded Forest","#292929","#4d945f","#8a6853","#331a09","#e8cc76"],
-    ["ein","Ein Honey Rose","#fffbed","#e3dab1","#bda08e","#362b20","#edb8ca"],
-    ["ideno","Ideno Crimson Midnight","#38383b","#cc6758","#7c87c2","#131424","#f5f5fc"],
-    ["hinaru","Hinaru Marigold","#faf3e8","#fcbe72","#dbc4af","#452701","#f0dd89"],
-    ["yukine","Yukine Winter Pine","#292938","#9ddff5","#a1f0b0","#0a0a3d","#f2f2f7"],
-    ["demon","Demon Amber Sky","#f7feff","#b1ebfa","#647fe3","#453700","#ffea94"],
-    ["minako","Minako Sunrise Petals","#fff9e0","#ffec9e","#ffcd99","#302511","#ffc7d1"],
-    ["osamu","Osamu Maple Tea","#fff5df","#d47c39","#9c7959","#592a06","#ebce44"]
+    ["shiyu","Shiyu's Theme","#fff7eb","#f5d9ff","#ffe5e9","#473325","#d4bfb2"],
+    ["angel","Angel's Theme","#454545","#e9d9fa","#8249bf","#212121","#f5f0fa"],
+    ["momoko","Momoko's Theme","#faefde","#ffc2d0","#f2c888","#423326","#ede39f"],
+    ["lukio","Lukio's Theme","#5d618f","#e7a7bf","#bababa","#34465e","#a8c7a6"],
+    ["shinobu","Shinobu's Theme","#faecdc","#db6366","#a9bf8d","#36230e","#c7a997"],
+    ["cheryln","Cheryln's Theme","#fffae5","#e8d1ba","#fff485","#38332c","#666462"],
+    ["hibiki","Hibiki's Theme","#fff3f0","#ffd287","#ffbcab","#9e1f00","#e0c3ad"],
+    ["devlin","Devlin's Theme","#fcf5f6","#a9b5c2","#8e9499","#3d4145","#d9b9a0"],
+    ["yuzuru","Yuzuru's Theme","#fafeff","#ceeaf5","#e6c5fa","#170a57","#ffbdf5"],
+    ["westley","Westley's Theme","#474747","#fcf438","#fffbad","#40403c","#fffff2"],
+    ["circe","Circe's Theme","#47454d","#b8f2e6","#ffcce6","#3e0e61","#b383d6"],
+    ["quin","Quin's Theme","#f2e0d5","#c5e6ba","#c6e3f5","#4d2c1d","#ffc9de"],
+    ["kiri","Kiri's Theme","#3e3842","#c270db","#ffade6","#710791","#9e6e62"],
+    ["midori","Midori's Theme","#4e5251","#a2e3b0","#7ac28a","#263f3d","#f28d8d"],
+    ["luka","Luka's Theme","#4b5254","#7fc8f5","#578cad","#093047","#77828d"],
+    ["cybil","Cybil's Theme","#f7fafc","#4c6170","#b9d9ee","#2a2f33","#f5c39d"],
+    ["nico","Nico's Theme","#471d27","#a11230","#474247","#171417","#755449"],
+    ["nene","Nene's Theme","#fcf2f6","#ffe0ec","#ffa6c8","#4c021f","#f55d97"],
+    ["moriko","Moriko's Theme","#f7eadf","#d87579","#bd4d52","#3b0a01","#94c27e"],
+    ["jenson","Jenson's Theme","#fcfbf7","#9c9c9c","#a8b3c4","#0e1429","#f7f3da"],
+    ["shin","Shin's Theme","#fcfff0","#abede3","#a7b57b","#1a2e2b","#e3a19e"],
+    ["bubble","Bubble's Theme","#fffafc","#ffbad8","#c3edfa","#473644","#f7b0c1"],
+    ["lain","Lain's Theme","#423c32","#9ffc7e","#5fab43","#29342a","#496136"],
+    ["tamao","Tamao's Theme","#fbf5ff","#b96cf0","#bd518b","#170c06","#755948"],
+    ["ranger","Ranger's Theme","#1f1f1f","#ffde70","#ff9e4a","#0a0907","#f0ede4"],
+    ["lovell","Lovell's Theme","#faffff","#bdbfbf","#dbcaef","#32303d","#e3dacc"],
+    ["collin","Collin's Theme","#edf7fa","#b0b0b0","#facc9d","#0e1b36","#6985c2"],
+    ["beau","Beau's Theme","#292929","#4d945f","#8a6853","#331a09","#e8cc76"],
+    ["ein","Ein's Theme","#fffbed","#e3dab1","#bda08e","#362b20","#edb8ca"],
+    ["ideno","Ideno's Theme","#38383b","#cc6758","#7c87c2","#131424","#f5f5fc"],
+    ["hinaru","Hinaru's Theme","#faf3e8","#fcbe72","#dbc4af","#452701","#f0dd89"],
+    ["yukine","Yukine's Theme","#292938","#9ddff5","#a1f0b0","#0a0a3d","#f2f2f7"],
+    ["demon","Demon's Theme","#f7feff","#b1ebfa","#647fe3","#453700","#ffea94"],
+    ["minako","Minako's Theme","#fff9e0","#ffec9e","#ffcd99","#302511","#ffc7d1"],
+    ["osamu","Osamu's Theme","#fff5df","#d47c39","#9c7959","#592a06","#ebce44"]
   ];
   const main=new Set(["shiyu","angel","momoko"]);
   const mix=(a,b,t)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
@@ -62,7 +62,7 @@
     const accentInk=c=>contrast(ink,c)>=4.5?ink:contrast("#ffffff",c)>=contrast("#000000",c)?"#ffffff":"#000000";
     const inventoryInk=accentInk(inventory);
     const palette={paper,primary,secondary,border,ink,muted,bg,bg2,soft,selected,button,inventory,inventoryInk,primaryInk:accentInk(primary),secondaryInk:accentInk(secondary)};
-    return Object.freeze({id:legacy?character:"character-"+character,name,description:"A palette inspired by "+name.split(" ")[0]+".",swatches:[paper,primary,secondary,border,...(extra?[extra]:[])],themeColor:bg,requirement:main.has(character)?{stage:"meadow",level:10,character}:{npc:character,encounters:10},palette});
+    return Object.freeze({id:legacy?character:"character-"+character,name,swatches:[paper,primary,secondary,border,...(extra?[extra]:[])],themeColor:bg,requirement:main.has(character)?{stage:"meadow",level:10,character}:{npc:character,encounters:10},palette});
   };
   const themes=rows.map(r=>makeTheme(r));
   window.DuckieCharacterThemes=Object.freeze(themes);
@@ -70,11 +70,11 @@
   // modules, use readable equivalents of the same colors, rather than reverting to pink.
   const legacyRows=[
     ["classic-cream","Classic Cream","#fff7e5","#f4a7c1","#f6c6d6","#8c625d"],
-    ["peep-picnic","Peep Picnic","#fff9f4","#e991b2","#9ed8cb","#805e68"],
-    ["miko-moonlight","Miko Moonlight","#f8f3e3","#86b8af","#d6bd72","#20292a"],
-    ["io-sweetheart","Io Sweetheart","#fff7fb","#e9619b","#f4b5c9","#84556c"],
-    ["miho-tea-room","Miho Silent Space","#f7eef0","#b98592","#d7c0c7","#20191e"],
-    ["annika-crimson","Annika Crimson","#fff7f4","#d98494","#f4d6dc","#843e4b"],
+    ["peep-picnic","Peep's Theme","#fff9f4","#e991b2","#9ed8cb","#805e68"],
+    ["miko-moonlight","Miko's Theme","#f8f3e3","#86b8af","#d6bd72","#20292a"],
+    ["io-sweetheart","Io's Theme","#fff7fb","#e9619b","#f4b5c9","#84556c"],
+    ["miho-tea-room","Miho's Theme","#f7eef0","#b98592","#d7c0c7","#20191e"],
+    ["annika-crimson","Annika's Theme","#fff7f4","#d98494","#f4d6dc","#843e4b"],
     ["meadow-bloom","Meadow Bloom","#f8f5d9","#a7c99e","#e6a9be","#536f4e"],
     ["ocean-breeze","Ocean Breeze","#f3fbff","#83bfd9","#e8a9af","#4a7284"],
     ["candy-pop","Candy Pop","#fff7fc","#ed8fbc","#c9a9ec","#865b8a"],
@@ -90,6 +90,7 @@
     ["rose-gold-royale","Rose-Gold Royale","#fff8f2","#b96e77","#e2b7aa","#7e5355"]
   ];
   const moduleThemes=[...themes,...legacyRows.map(r=>makeTheme(r,true))];
+  window.DuckieUiThemeIds=Object.freeze(moduleThemes.map(t=>t.id));
   const hubFallback=new Set(["matcha-cream","seafoam-pearl","strawberry-milk","lavender-starlight"]);
   window.DuckieHubThemeFallback=moduleThemes.filter(t=>hubFallback.has(t.id));
   function variables(p){

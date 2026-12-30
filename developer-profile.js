@@ -188,6 +188,37 @@
     status.textContent = '';
   }
   panel.querySelector('details').ontoggle = e => { if (e.target.open) refresh(); };
+  const unlockThemes = panel.querySelector('#testUnlockAllThemes');
+  unlockThemes.onclick = () => {
+    if (snapshot !== localStorage.getItem(STORAGE_KEY)) {
+      refresh();
+      status.textContent = 'Progress changed. Check the refreshed values and try again.';
+      return;
+    }
+    const ids = window.DuckieUiThemeIds;
+    if (!Array.isArray(ids) || !ids.includes('classic-cream')) {
+      status.textContent = 'Theme catalog unavailable. Reopen the TEST app and try again.';
+      return;
+    }
+    let next;
+    try { next = snapshot === null ? structuredClone(save) : JSON.parse(snapshot); }
+    catch { status.textContent = "Could not read the TEST save."; return; }
+    if (!next || typeof next !== "object" || Array.isArray(next)) return;
+    if (!next.duckQuest || typeof next.duckQuest !== 'object' || Array.isArray(next.duckQuest)) next.duckQuest = {};
+    const previous = Array.isArray(next.duckQuest.uiThemesUnlocked) ? next.duckQuest.uiThemesUnlocked : [];
+    const unlocked = [...new Set([...previous, ...ids])];
+    next.duckQuest.uiThemesUnlocked = unlocked;
+    try {
+      const serialized = JSON.stringify(next);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      save = next;
+      snapshot = serialized;
+    } catch {
+      status.textContent = 'Could not save changes. Check device storage.';
+      return;
+    }
+    status.textContent = 'All ' + ids.length + ' themes unlocked! Open Duck Quest to try them.';
+  };
   panel.onsubmit = event => {
     event.preventDefault();
     if (snapshot !== localStorage.getItem(STORAGE_KEY) ||

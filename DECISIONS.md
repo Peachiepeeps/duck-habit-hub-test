@@ -67,3 +67,6 @@ Approved in the separate TEST developer profile for all six companions. Offer lo
 
 ### Final 35 character palettes (2026-12-29 — owner approved)
 - The final owner-supplied five HEX swatches for every named character, recorded in character-ui-themes.js, supersede previous provisional colors. The fifth is the exact Inventory accent; choose contrasting foregrounds. Keep exact swatches and theme IDs, names, requirements, legacy themes and saved selections. For dark-base palettes, derive readable shared text and tonal UI surfaces; for raw accent buttons and badges, choose contrasting text independently. Minako follows the common selected-control mapping; her fifth color is now pink. No new unlock, progression or save behavior.
+
+### Character theme picker polish (2026-12-29 — owner approved)
+- All 40 character-specific themes use “Name's Theme”; retain 14 non-character names, all 54 IDs, approved palettes, app-wide behavior and ordinary unlocks. Remove descriptions from picker cards and shorten requirement labels. TEST Developer Profile has a separate Unlock All Themes button that changes only the saved theme unlock ledger, not selection or earned character/encounter/stage progress. Fuwa's white Quest icon shows the original head through mid-torso, raised, with side tail excluded; Pep unchanged.
