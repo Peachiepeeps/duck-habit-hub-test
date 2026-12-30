@@ -121,31 +121,31 @@ const QUEST_UI_THEMES = Object.freeze([
     swatches:["#fff7e5","#f4a7c1","#8c625d"], themeColor:"#f6c6d6", requirement:null
   },
   {
-    id:"peep-picnic", name:"Peep Picnic",
+    id:"peep-picnic", name:"Peep's Theme",
     description:"Blush pink, mint, and strawberry cream.",
     swatches:["#fff9f4","#e991b2","#9ed8cb"], themeColor:"#f4c6d6",
     requirement:{stage:"meadow",level:10,character:"peep"}
   },
   {
-    id:"miko-moonlight", name:"Miko Teal Moonlight",
+    id:"miko-moonlight", name:"Miko's Theme",
     description:"Deep teal, ink black, ivory cream, and warm gold.",
     swatches:["#f8f3e3","#3f958e","#20292a","#d6bd72"], themeColor:"#4b9e97",
     requirement:{stage:"meadow",level:10,character:"miko"}
   },
   {
-    id:"io-sweetheart", name:"Io Sweetheart",
+    id:"io-sweetheart", name:"Io's Theme",
     description:"Rose pink, berry accents, and soft candy cream.",
     swatches:["#fff7fb","#e9619b","#f4b5c9"], themeColor:"#f4bfd1",
     requirement:{stage:"meadow",level:10,character:"io"}
   },
   {
-    id:"miho-tea-room", name:"Miho Silent Space",
+    id:"miho-tea-room", name:"Miho's Theme",
     description:"Charcoal, wine red, dusty rose, and moonlit cream.",
     swatches:["#20191e","#99495d","#f7eef0","#d7c0c7"], themeColor:"#6f3948",
     requirement:{stage:"meadow",level:10,character:"miho"}
   },
   {
-    id:"annika-crimson", name:"Annika Crimson",
+    id:"annika-crimson", name:"Annika's Theme",
     description:"Cherry red with softer cream highlights for easier reading.",
     swatches:["#fff7f4","#b14b60","#f4d6dc"], themeColor:"#b14b60",
     requirement:{stage:"meadow",level:10,character:"annika"}
@@ -238,15 +238,13 @@ function questCharacterName(id){ return QUEST_CHARACTER_NAMES[id] || "OC"; }
 function questThemeRequirementText(theme){
   const req=theme?.requirement;
   if(!req) return "Always available";
-  if(req.npc) return `Encounter ${questCharacterName(req.npc)} ${req.encounters} times (${Math.min(npcQuestEncounterCount(req.npc),req.encounters)}/${req.encounters})`;
+  if(req.npc) return `Encounters: ${Math.min(npcQuestEncounterCount(req.npc),req.encounters)}/${req.encounters}`;
   if(req.endlessRuns){
     const current=Math.max(0,Math.floor(Number(questSave?.endlessRunsCompleted)||0));
-    return `Finish ${req.endlessRuns} Endless Runs (${Math.min(current,req.endlessRuns)}/${req.endlessRuns})`;
+    return `Endless runs: ${Math.min(current,req.endlessRuns)}/${req.endlessRuns}`;
   }
   const stage=getAreaConfig(req.stage).name;
-  return req.character
-    ? `Clear ${stage} Level ${req.level} with ${questCharacterName(req.character)}`
-    : `Clear ${stage} Level ${req.level}`;
+  return `Clear ${stage} Lv. ${req.level}`;
 }
 
 const ICON_BACKGROUND_COLORS = Object.freeze([
@@ -3445,9 +3443,8 @@ function renderUiThemePicker(){
     const copy=document.createElement("span");
     copy.className="ui-theme-card-copy";
     const title=document.createElement("strong"); title.textContent=theme.name;
-    const desc=document.createElement("small"); desc.textContent=theme.description;
     const status=document.createElement("em"); status.textContent=unlocked?(selected?"✓ Equipped":"Tap to equip"):`🔒 ${questThemeRequirementText(theme)}`;
-    copy.append(title,desc,status); button.appendChild(copy);
+    copy.append(title,status); button.appendChild(copy);
     if(unlocked) button.addEventListener("click",()=>{
       questSave.uiTheme=theme.id;
       applyQuestUiTheme();
