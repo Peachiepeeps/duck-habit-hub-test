@@ -476,8 +476,7 @@ with sync_playwright() as p:
  q.evaluate("()=>applyQuestThemeToHub()")
 
  # v24.543: read the nearest painted surface and blend transparent layers.
- # Test real nested DOM rather than an isolated palette demo. Hidden result
- # markup remains a CSS-state check, not proof of playing every round to completion.
+ # Test real, visible nested DOM; result screens below are reached via gameplay.
  nested_contrast="""([selectors,kind])=>{
   const rgb=s=>{const n=s.match(/[0-9.]+/g)?.map(Number)||[];return [n[0]||0,n[1]||0,n[2]||0,n.length===4?n[3]:1]};
   const blend=(a,b)=>a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])).concat(1);
@@ -487,10 +486,11 @@ with sync_playwright() as p:
   const out=[];
   for(const id of DuckieUiThemeIds){
    if(kind==='hub')applyQuestThemeToHub({duckQuest:{uiTheme:id}});
+   else if(kind==='quest'){questSave.uiTheme=id;applyQuestUiTheme()}
    else if(id==='classic-cream')delete document.documentElement.dataset.ddCharacterTheme;
    else document.documentElement.dataset.ddCharacterTheme=id;
    for(const sel of selectors){
-    const labels=[...document.querySelectorAll(sel)].filter(e=>e.textContent.trim()||e.matches('select,input'));
+    const labels=[...document.querySelectorAll(sel)].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible'&&(e.textContent.trim()||e.matches('select,input')));
     if(!labels.length){out.push({id,sel,error:'no matching label'});continue}
     for(const e of labels){
      const layers=[];let opaque=false;
@@ -502,36 +502,91 @@ with sync_playwright() as p:
    }
   }
   if(kind==='hub')applyQuestThemeToHub({duckQuest:{uiTheme:oldHub}});
+  else if(kind==='quest'){questSave.uiTheme=oldHub;applyQuestUiTheme()}
   else if(old)document.documentElement.dataset.ddCharacterTheme=old;else delete document.documentElement.dataset.ddCharacterTheme;
   return out;
  }"""
+ # Keep all diagnostics from the current batch even when one measured surface fails.
+ audit_failures=[]
+ def audit_state(page,label,selectors,kind='module'):
+  issues=page.evaluate(nested_contrast,[selectors,kind])
+  if issues:
+   print('FAIL readability '+label,issues[:25],flush=True)
+   audit_failures.append((label,len(issues),issues[:10]))
+  else:print('PASS visible '+label+' across all 54 themes',flush=True)
  # Reopen actual Hub nested forms and populated rank/crafter panels. The
  # source fixture remains disposable; no change is written to a player save.
  q.evaluate("()=>openStatus()")
- issues=q.evaluate(nested_contrast,[['#statusPanel .status-rank-card strong','#statusPanel .status-coin-earned-card span','#statusPanel .status-coin-earned-card strong'],'hub'])
- assert not issues,('Status',issues[:25])
+ audit_state(q,'Hub Status',['#statusPanel .status-rank-card strong','#statusPanel .status-coin-earned-card span','#statusPanel .status-coin-earned-card strong'],'hub')
  q.evaluate("()=>{if(typeof closeStatusToBook==='function')closeStatusToBook()}")
  q.evaluate("()=>openTaskForm()")
- issues=q.evaluate(nested_contrast,[['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub'])
- assert not issues,('Add Task',issues[:25])
+ audit_state(q,'Add Task',['#taskFormPanel .panel-header h1','#taskFormPanel .panel-header .eyebrow','#taskFormPanel .reward-grid b','#taskFormPanel #taskName'],'hub')
  q.locator('#closeTaskForm').evaluate('e=>e.click()')
  q.evaluate("()=>openWingDuckPicker(0,true)")
- issues=q.evaluate(nested_contrast,[['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note'],'hub'])
- assert not issues,('Shelf of Ducks',issues[:25])
+ audit_state(q,'Shelf of Ducks',['#wingDuckPicker h2','#wingDuckPicker .eyebrow','#wingDuckPicker .wing-duck-picker-note'],'hub')
  q.locator('#closeWingDuckPicker').evaluate('e=>e.click()')
- for path,selectors in [
-  ('bakery/index.html',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label']),
-  ('sort-game/index.html',['#startOverlay h1','#startOverlay .tip','#resultOverlay h1','#resultScore','#resultCorrect','#resultCombo','#resultCoins']),
-  ('memory-game/index.html',['#startOverlay h2','#startOverlay .overlay-text','#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard']),
-  ('duckdoku/index.html',['#levelText','#scoreText','#coinText','#statusText','#settingsTitle','.howto p','#resultTitle','#resultScore','#resultDifficulty']),
-  ('crane-game/play-v24-40.html',['#rotateNotice strong','#rotateNotice span','#winRewardText']),
- ]:
-  mod=fresh.new_page();mod.goto(URL+'/'+path,wait_until='domcontentloaded')
-  mod.wait_for_function("()=>!!document.getElementById('dd-nested-theme-style')")
-  issues=mod.evaluate(nested_contrast,[selectors,'module'])
-  assert not issues,(path,issues[:25])
-  print('PASS nested '+path+' text surfaces across 54 themes',flush=True)
-  mod.close()
+ def open_module(path,viewport=None):
+  page=fresh.new_page()
+  if viewport:page.set_viewport_size(viewport)
+  page.goto(URL+'/'+path,wait_until='domcontentloaded')
+  page.wait_for_function("()=>!!document.getElementById('dd-nested-theme-style')")
+  return page
+ mod=open_module('bakery/index.html')
+ audit_state(mod,'Bakery instructions and active goals',['.game-info-text','.merge-title','.chain-label','.merge-step','.merge-arrow','.play-goals-label','.energy-label'])
+ mod.close()
+ mod=open_module('memory-game/index.html')
+ mod.locator('#startOverlay').wait_for(state='visible')
+ audit_state(mod,'Memory Match start',['#startOverlay h2','#startOverlay .overlay-text'])
+ mod.locator('#startOverlay [data-pairs="6"]').click()
+ # Read the actual shuffled deck, then use its matching cards through the UI.
+ pairs=mod.evaluate("()=>Object.values(deck.reduce((m,c,i)=>{(m[c.matchKey]??=[]).push(i);return m},{}))")
+ assert len(pairs)==6 and all(len(pair)==2 for pair in pairs),pairs
+ for first,second in pairs:
+  mod.locator('#board .card').nth(first).click()
+  mod.locator('#board .card').nth(second).click()
+  mod.locator('#board .card').nth(second).wait_for(state='visible')
+  mod.wait_for_function('i=>document.querySelectorAll("#board .card")[i].classList.contains("is-matched")',arg=second)
+ mod.locator('#endOverlay').wait_for(state='visible')
+ assert mod.locator('#resultMoves').inner_text()=='6'
+ audit_state(mod,'Memory Match completed round',['#endOverlay h2','#rewardValue','#resultMoves','#resultTime','#resultBoard','#endFlavor'])
+ mod.close()
+ mod=open_module('sort-game/index.html')
+ mod.locator('#startOverlay').wait_for(state='visible')
+ audit_state(mod,'Duck Sort start',['#startOverlay h1','#startOverlay .tip','#startOverlay .eyebrow'])
+ mod.clock.install()
+ mod.locator('[data-seconds="30"]').click()
+ mod.locator('#startButton').click()
+ mod.clock.fast_forward(31000)
+ mod.locator('#resultOverlay').wait_for(state='visible')
+ assert 'Pink Coins' in mod.locator('#resultCoins').inner_text()
+ audit_state(mod,'Duck Sort completed timed round',['#resultOverlay h1','#resultScore','#resultCorrect','#resultCombo','#resultCoins','#bestMessage'])
+ mod.close()
+ mod=open_module('duckdoku/index.html?level=1')
+ audit_state(mod,'Duckdoku active board',['#levelText','#scoreText','#coinText','#statusText'])
+ mod.locator('#settingsButton').click()
+ mod.locator('#settingsModal').wait_for(state='visible')
+ audit_state(mod,'Duckdoku settings',['#settingsTitle','.howto p'])
+ mod.locator('#settingsModal [data-close-modal]').click()
+ # Exact original level-1 solution, using the real pointer double-tap handler.
+ for row,col in enumerate([4,1,3,5,2,0]):
+  cell=mod.locator('#board .cell').nth(6*row+col)
+  cell.dblclick(delay=40)
+  assert 'duck-cell' in cell.get_attribute('class'),(row,col)
+ mod.locator('#resultModal').wait_for(state='visible')
+ audit_state(mod,'Duckdoku completed puzzle',['#resultTitle','#resultScore','#resultDifficulty','#resultCopy'])
+ mod.close()
+ mod=open_module('crane-game/play-v24-40.html')
+ mod.locator('#rotateNotice').wait_for(state='visible')
+ audit_state(mod,'Crane rotation instructions',['#rotateNotice strong','#rotateNotice span'])
+ mod.set_viewport_size({'width':844,'height':390})
+ mod.wait_for_function("()=>prizes.length>0")
+ # Deterministic catch in a disposable game, with original cost/reward path.
+ mod.evaluate("()=>{setClawPosition(prizes[0].x,CLAW_HOME_Y,false);Math.random=()=>0}")
+ mod.locator('#dropButton').click()
+ mod.locator('#winToast.show').wait_for(state='visible',timeout=15000)
+ audit_state(mod,'Crane actual caught prize',['#winName','#winRewardText','#winText'])
+ mod.locator('#keepPlayingBtn').click()
+ mod.close()
  buddy=fresh.new_page();buddy.goto(URL+'/task-buddy-beta.html',wait_until='domcontentloaded')
  buddy.wait_for_function("()=>typeof giftMenu==='function'&&!!document.getElementById('dd-nested-theme-style')")
  for fn,selectors in [
@@ -543,9 +598,7 @@ with sync_playwright() as p:
   ('dailyBoss(true)',['#modal-content .battle-status','#modal-content .note']),
  ]:
   buddy.evaluate('()=>{'+fn+'}')
-  issues=buddy.evaluate(nested_contrast,[selectors,'module'])
-  assert not issues,(fn,issues[:25])
-  print('PASS actual Task Buddy '+fn+' across 54 themes',flush=True)
+  audit_state(buddy,'Task Buddy '+fn,selectors)
  buddy.close()
 
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
@@ -658,28 +711,34 @@ with sync_playwright() as p:
  def encounter(kind,extra=None,assist=False):
   v.evaluate("""([kind,extra,assist])=>{const old=Math.random;Math.random=()=>assist?0:.99;try{currentRun.plan[currentRun.index]={type:kind,...extra};startEncounter()}finally{Math.random=old}}""",[kind,extra or {},assist])
  def contrast_visible(selectors,minimum):
-  result=v.evaluate("""([selectors,minimum])=>{const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const rgb=c=>c.match(/[0-9.]+/g).map(Number);const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const labels=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim());const rows=labels.map(e=>{const fg=rgb(getComputedStyle(e).color);let bg,opacity=1;for(let n=e;n;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);const c=rgb(css.backgroundColor);if(!bg&&(c.length===3||c[3]===1))bg=c}return {text:e.textContent.trim(),ratio:bg?ratio(fg,bg):0,opacity}});return {id:t.id,applied:document.body.dataset.questTheme===t.id,count:rows.length,fail:rows.filter(r=>r.ratio<4.5||r.opacity<.99),minimum}})}""",[selectors,minimum])
+  result=v.evaluate("""([selectors,minimum])=>{const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const rgb=c=>c.match(/[0-9.]+/g).map(Number);const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieUiThemeIds.map(id=>{questSave.uiTheme=id;applyQuestUiTheme();const labels=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim());const rows=labels.map(e=>{const fg=rgb(getComputedStyle(e).color);let bg,opacity=1;for(let n=e;n;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);const c=rgb(css.backgroundColor);if(!bg&&(c.length===3||c[3]===1))bg=c}return {text:e.textContent.trim(),ratio:bg?ratio(fg,bg):0,opacity}});return {id,applied:document.body.dataset.questTheme===id,count:rows.length,fail:rows.filter(r=>r.ratio<4.5||r.opacity<.99),minimum}})}""",[selectors,minimum])
   assert all(r['applied'] and r['count']>=minimum and not r['fail'] for r in result),result
+ encounter('enemy',{'enemyId':'strawbunny'})
+ v.evaluate('()=>openEscapeConfirm()')
+ v.locator('#escapeConfirm').wait_for(state='visible')
+ audit_state(v,'Quest escape confirmation',['#escapeConfirmTitle','#escapeConfirmText','#escapeConfirm .mini-label'],'quest')
+ v.evaluate('()=>closeEscapeConfirm()')
  for kind,extra,minimum in [('enemy',{'enemyId':'strawbunny'},6),('double-enemy',{'enemyIds':['bee','cat-slime']},9),('boss',{'enemyId':'tree-squirrel'},6)]:
   encounter(kind,extra)
   contrast_visible('#battlefield .nameplate strong,#battlefield .nameplate span,#battlefield .peep-status-stack small,#battlefield .enemy-status-stack small',minimum)
-  print('PASS real '+kind+' HUD on all 35 palettes',flush=True)
+  print('PASS real '+kind+' HUD on all 54 palettes',flush=True)
  encounter('boss',{'enemyId':'tree-squirrel'},True)
  v.wait_for_selector('#battlefield.lover-assist-battle-v385 #loverAssistHpV385',state='visible')
  contrast_visible('#battlefield.lover-assist-battle-v385 .nameplate strong,#battlefield.lover-assist-battle-v385 .nameplate span,#battlefield.lover-assist-battle-v385 .peep-status-stack small,#battlefield.lover-assist-battle-v385 .enemy-status-stack small,#loverAssistHpV385 small',9)
- print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 35 theme palettes',flush=True)
+ print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 54 theme palettes',flush=True)
  for kind in ['lucky-picnic','wishing-fountain','mysterious-merchant']:
   encounter(kind)
   sel='#eventChoiceActions .merchant-choice-v218' if kind=='mysterious-merchant' else '#eventChoiceActions .event-choice-button'
   v.wait_for_selector(sel,state='visible')
   assert v.locator(sel).count()==3
   contrast_visible(sel+' strong,'+sel+' small',6)
-  print('PASS actual '+kind+' titles and descriptions on all 35 theme palettes',flush=True)
+  print('PASS actual '+kind+' titles and descriptions on all 54 theme palettes',flush=True)
  for gimmick in ['rotten-egg','lucky-cat','ghost-girl','pippa','artist-friend','angy-duck','quackers','ufono']:
   encounter('gimmick',{'gimmick':gimmick})
   v.wait_for_selector('#gimmickMenuV288',state='visible')
   contrast_visible('#gimmickMenuV288>strong,#gimmickMenuV288>p',2)
-  print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 35 palettes',flush=True)
+  print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 54 palettes',flush=True)
+ assert not audit_failures,audit_failures
  visual.close()
  fresh.close()
  browser.close()
