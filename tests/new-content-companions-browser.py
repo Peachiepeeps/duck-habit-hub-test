@@ -463,7 +463,7 @@ with sync_playwright() as p:
   ('SaveData','save-data','.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p')]
  # Separate strict sampling of nonempty, actual titles/subtitles/buttons, with
  # diagnostic rows rather than hiding unresolved contrasts behind a pass.
- hub_contrast_script="""([panel,selectors])=>{const rgb=c=>c.match(/[0-9.]+/g).map(Number);const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);const root=document.getElementById(panel);return DuckieUiThemeIds.map(id=>{applyQuestThemeToHub({duckQuest:{uiTheme:id}});let labels=[...root.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('[aria-hidden=true]'));const bad=[];let min=21;for(const e of labels){let background=null;const fg=rgb(getComputedStyle(e).color);for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]===1){background=c;break}}const ratio=background?R(fg,background):0;min=Math.min(min,ratio);if(ratio<4.5)bad.push({text:e.textContent.trim().slice(0,70),class:e.className,ratio})}return {id,count:labels.length,min,bad:bad.slice(0,8),applied:document.body.dataset.questTheme===id}})}"""
+ hub_contrast_script="""([panel,selectors])=>{const rgb=c=>c.match(/[0-9.]+/g).map(Number);const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);const root=document.getElementById(panel);return DuckieUiThemeIds.map(id=>{applyQuestThemeToHub({duckQuest:{uiTheme:id}});let labels=[...root.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('[aria-hidden=true]'));const bad=[];let min=21;for(const e of labels){let background=null;const fg=rgb(getComputedStyle(e).color),layers=[];for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);layers.push(c);if(c.length===3||c[3]===1){background=c.slice(0,3);break}}if(background)for(const c of layers.reverse().slice(1))background=c.slice(0,3).map((v,i)=>v*(c[3]??1)+background[i]*(1-(c[3]??1)));const ratio=background?R(fg,background):0;min=Math.min(min,ratio);if(ratio<4.5)bad.push({text:e.textContent.trim().slice(0,70),class:e.className,ratio})}return {id,count:labels.length,min,bad:bad.slice(0,8),applied:document.body.dataset.questTheme===id}})}"""
  for action,book,selectors in hub_checks:
   # Return to the actual book before triggering its menu button.
   q.evaluate("()=>document.getElementById('bookPanel').classList.remove('hidden')")
@@ -606,7 +606,8 @@ with sync_playwright() as p:
   mod.locator('#previewOrderTitle').wait_for(state='visible')
   # Use the real order and station-complete protocol from its actual iframe;
   # the station touch gestures themselves are not covered by this fixture.
-  before=mod.evaluate('()=>getCafePerfectOrders()')
+  before=mod.evaluate("()=>{localStorage.setItem(BAO_PERFECT_ORDERS_KEY,'7');return getCafePerfectOrders()}")
+  assert before==7,before
   mod.locator('#beginOrder').click()
   for current,next_station in [('base','sweetness'),('sweetness','flavor'),('flavor',None),('ice','toppings'),('toppings','finish')]:
    if current=='ice' and mod.evaluate("()=>station==='toppings'"):continue
@@ -621,7 +622,9 @@ with sync_playwright() as p:
   mod.locator('#resultTitle').wait_for(state='visible')
   audit_state(mod,'Bao Cafe actual order result via station protocol',['#resultTitle','#resultServedText','.statLabel','.statValue','#resultFinishInfo','#resultPerfectOrders'])
   assert readiness['mode']!='choice' and all(readiness['checks'].values()),readiness
-  mod.wait_for_function('n=>getCafePerfectOrders()===n',arg=before+1,timeout=5000)
+  reward=mod.evaluate("()=>({count:getCafePerfectOrders(),raw:localStorage.getItem(BAO_PERFECT_ORDERS_KEY),title:document.getElementById('resultTitle').textContent,recorded:countedPerfectOrder===order})")
+  assert reward['count']==before+1 and reward['raw']==str(before+1) and reward['recorded'],(before,reward)
+  print('PASS Bao actual perfect order counter',reward,flush=True)
   mod.close()
  except Exception as exc:
   print('FAIL actual completion bao-cafe/index.html',str(exc),flush=True)
@@ -848,6 +851,8 @@ with sync_playwright() as p:
   if len(result)!=54 or bad:
    print('FAIL Quest rendered '+selectors,bad[:10],flush=True)
    audit_failures.append(('Quest '+selectors,len(bad),bad[:10]))
+   return False
+  return True
  encounter('enemy',{'enemyId':'strawbunny'})
  v.evaluate('()=>openEscapeConfirm()')
  v.locator('#escapeConfirm').wait_for(state='visible')
@@ -855,25 +860,52 @@ with sync_playwright() as p:
  v.evaluate('()=>closeEscapeConfirm()')
  for kind,extra,minimum in [('enemy',{'enemyId':'strawbunny'},6),('double-enemy',{'enemyIds':['bee','cat-slime']},9),('boss',{'enemyId':'tree-squirrel'},6)]:
   encounter(kind,extra)
-  contrast_visible('#battlefield .nameplate strong,#battlefield .nameplate span,#battlefield .peep-status-stack small,#battlefield .enemy-status-stack small',minimum)
-  print('PASS real '+kind+' HUD on all 54 palettes',flush=True)
+  if contrast_visible('#battlefield .nameplate strong,#battlefield .nameplate span,#battlefield .peep-status-stack small,#battlefield .enemy-status-stack small',minimum):
+   print('PASS real '+kind+' HUD on all 54 palettes',flush=True)
  encounter('boss',{'enemyId':'tree-squirrel'},True)
  v.wait_for_selector('#battlefield.lover-assist-battle-v385 #loverAssistHpV385',state='visible')
- contrast_visible('#battlefield.lover-assist-battle-v385 .nameplate strong,#battlefield.lover-assist-battle-v385 .nameplate span,#battlefield.lover-assist-battle-v385 .peep-status-stack small,#battlefield.lover-assist-battle-v385 .enemy-status-stack small,#loverAssistHpV385 small',9)
- print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 54 theme palettes',flush=True)
+ if contrast_visible('#battlefield.lover-assist-battle-v385 .nameplate strong,#battlefield.lover-assist-battle-v385 .nameplate span,#battlefield.lover-assist-battle-v385 .peep-status-stack small,#battlefield.lover-assist-battle-v385 .enemy-status-stack small,#loverAssistHpV385 small',9):
+  print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 54 theme palettes',flush=True)
  for kind in ['lucky-picnic','wishing-fountain','mysterious-merchant']:
   encounter(kind)
   sel='#eventChoiceActions .merchant-choice-v218' if kind=='mysterious-merchant' else '#eventChoiceActions .event-choice-button'
   v.wait_for_selector(sel,state='visible')
   assert v.locator(sel).count()==3
-  contrast_visible(sel+' strong,'+sel+' small',6)
-  print('PASS actual '+kind+' titles and descriptions on all 54 theme palettes',flush=True)
+  if contrast_visible(sel+' strong,'+sel+' small',6):
+   print('PASS actual '+kind+' titles and descriptions on all 54 theme palettes',flush=True)
  for gimmick in ['rotten-egg','lucky-cat','ghost-girl','pippa','artist-friend','angy-duck','quackers','ufono']:
   encounter('gimmick',{'gimmick':gimmick})
   v.wait_for_selector('#gimmickMenuV288',state='visible')
-  contrast_visible('#gimmickMenuV288>strong,#gimmickMenuV288>p',2)
-  print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 54 palettes',flush=True)
- assert not audit_failures,audit_failures
+  if contrast_visible('#gimmickMenuV288>strong,#gimmickMenuV288>p',2):
+   print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 54 palettes',flush=True)
+ # Duckie Dash runs inside Quest and is not in the standalone route list.
+ dashpage=None
+ try:
+  dashpage=fresh.new_page()
+  dashpage.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+  dashpage.wait_for_function("()=>!!window.DUCKIE_DASH_API_V269&&!!document.getElementById('dd-nested-theme-style')")
+  dashpage.evaluate("()=>{hubSave.inventory=hubSave.inventory||{};hubSave.inventory['jump-token']=10;questSave.dash.freeRuns=0;DUCKIE_DASH_API_V269.setDuration(30);DUCKIE_DASH_API_V269.refresh()}")
+  dashpage.locator('#openDuckieDash').click()
+  dashpage.locator('#dashStartMenuV269').wait_for(state='visible')
+  audit_state(dashpage,'Duckie Dash setup',['#dashConfigV269 label','#dashRunDurationV235','#dashConfigV269 .dash-balances-v269 span','#dashConfigV269 .dash-balances-v269 strong','#dashHelpV269','#dashStartMenuV269','#dashSummaryV184 .dash-v184-stat span','#dashSummaryV184 .dash-v184-stat strong','#dashCompactSelectors .dash-selector-card span','#dashCompactSelectors .dash-selector-card strong'],'quest')
+  before=dashpage.evaluate("()=>({tokens:DUCKIE_DASH_API_V269.getStatus().tokens,runs:Number(questSave.dash.runs)||0})")
+  assert before['tokens']==10,before
+  dashpage.clock.install()
+  dashpage.evaluate("()=>{Math.random=()=>.99}")
+  dashpage.locator('#dashStartMenuV269').click()
+  dashpage.locator('#dashScreen.dash-run-stage-v193 .dash-hud').wait_for(state='visible')
+  audit_state(dashpage,'Duckie Dash active HUD',['#dashScreen .dash-hud>span','#dashScreen .dash-hud strong'],'quest')
+  dashpage.clock.run_for(35000)
+  dashpage.locator('#dashRunMenuV193').wait_for(state='visible',timeout=10000)
+  assert 'Time’s Up!' in dashpage.locator('#dashOverlay strong').inner_text()
+  assert dashpage.evaluate("()=>({tokens:DUCKIE_DASH_API_V269.getStatus().tokens,runs:Number(questSave.dash.runs)||0})")=={'tokens':before['tokens']-3,'runs':before['runs']+1}
+  audit_state(dashpage,'Duckie Dash actual completed timed run',['#dashOverlay .dash-overlay-card>strong','#dashOverlay .dash-overlay-card>small','#dashAgain','#dashRunMenuV193'],'quest')
+ except Exception as exc:
+  print('FAIL actual completion Duckie Dash',str(exc),flush=True)
+  audit_failures.append(('Duckie Dash execution',str(exc)))
+ finally:
+  if dashpage and not dashpage.is_closed():dashpage.close()
+ assert not audit_failures,[(x[0],x[1]) for x in audit_failures]
  visual.close()
  fresh.close()
  browser.close()
