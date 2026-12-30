@@ -151,11 +151,11 @@
   chrome.textContent=`
 body[data-quest-theme^="character-"] :is(.pixel-button.primary,.area-option.selected,.buddy-filter.selected){color:var(--dd-theme-primary-ink)!important}
 body[data-quest-theme^="character-"] :is(.level-badge,.buddy-count-pill){color:var(--dd-theme-secondary-ink)!important}
-body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"],
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page],
 body.dd-themed-hub[data-quest-theme^="character-"] #inventoryPanel .inventory-tab.active{
   background:var(--dd-theme-inventory)!important;color:var(--dd-theme-inventory-ink)!important;border-color:var(--hub-border)!important;
 }
-body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"] span{color:inherit!important}
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page] span{color:inherit!important}
 
 /* Fifth accent for ability information, independent of the surrounding panel ink.
    Keep exact swatches; if the fifth is dark, use a readable light foreground. */
@@ -169,6 +169,29 @@ ${character} :is(#skillBookModal .skill-summary,.attack-mastery-copy-v318) :is(s
 ${character} :is(#skillBookModal .skill-summary,.attack-mastery-card-v318).locked{
   opacity:1!important;filter:none!important;border-style:dashed;
 }
+
+/* Pair special encounter surfaces with readable text; preserve meter colors and art. */
+body[data-quest-theme] #battlefield.lover-assist-battle-v385 :is(.peep-status-stack,.enemy-status-stack,#loverAssistHpV385){
+  background:var(--quest-surface,var(--panel))!important;color:var(--brown)!important;
+}
+body[data-quest-theme] #battlefield.lover-assist-battle-v385 :is(.nameplate strong,.nameplate span,.peep-status-stack small,.enemy-status-stack small,#loverAssistHpV385 small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288),
+${dark} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288){
+  background:var(--quest-button)!important;border-color:var(--border)!important;color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288) :is(strong,span,small),
+${dark} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288) :is(strong,span,small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions .gimmick-menu-v288 > :is(strong,p),
+${dark} #battleScreen #eventChoiceActions .gimmick-menu-v288 > :is(strong,p),
+${character} #battleScreen #eventChoiceActions .gimmick-empty-v288,
+${dark} #battleScreen #eventChoiceActions .gimmick-empty-v288{
+  color:var(--brown)!important;text-shadow:none!important;
+}
+
 /* Dark theme Option A: normal controls and panels are dark, accents are
    deliberate. Never apply these rules to art, swatches, HP or companion icons. */
 ${dark}.dd-themed-hub .game-card{
