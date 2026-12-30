@@ -625,6 +625,12 @@ with sync_playwright() as p:
   reward=mod.evaluate("()=>({count:getCafePerfectOrders(),raw:localStorage.getItem(BAO_PERFECT_ORDERS_KEY),title:document.getElementById('resultTitle').textContent,recorded:countedPerfectOrder===order})")
   assert reward['count']==before+1 and reward['raw']==str(before+1) and reward['recorded'],(before,reward)
   print('PASS Bao actual perfect order counter',reward,flush=True)
+  # A delayed station-init delivers an old counter snapshot after the parent earns the reward.
+  late=mod.evaluate("""async old=>{const target=frame.contentWindow;const msg={type:'station-init',station:'finish',perfectOrders:old,order,state,orderText:fullGoal(),yourChoice:false};await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('station-init not received')),3000);target.addEventListener('message',function done(event){if(event.data?.type==='station-init'&&event.data.perfectOrders===old){target.removeEventListener('message',done);clearTimeout(timer);resolve()}});target.postMessage(msg,'*')});return {raw:localStorage.getItem(BAO_PERFECT_ORDERS_KEY),count:getCafePerfectOrders(),recorded:countedPerfectOrder===order}}""",before)
+  assert late=={'raw':str(before+1),'count':before+1,'recorded':True},late
+  duplicate=mod.evaluate("""async()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('duplicate finish not received')),3000);window.addEventListener('message',function done(event){if(event.source===frame.contentWindow&&event.data?.type==='finishing-complete'){window.removeEventListener('message',done);clearTimeout(timer);resolve()}});frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')});return {raw:localStorage.getItem(BAO_PERFECT_ORDERS_KEY),count:getCafePerfectOrders()}}""")
+  assert duplicate=={'raw':str(before+1),'count':before+1},duplicate
+  print('PASS late Bao station initialization and duplicate result preserve exact perfect-order ledger',flush=True)
   mod.close()
  except Exception as exc:
   print('FAIL actual completion bao-cafe/index.html',str(exc),flush=True)
