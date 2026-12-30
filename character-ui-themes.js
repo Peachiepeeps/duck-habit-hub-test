@@ -151,11 +151,38 @@
   chrome.textContent=`
 body[data-quest-theme^="character-"] :is(.pixel-button.primary,.area-option.selected,.buddy-filter.selected){color:var(--dd-theme-primary-ink)!important}
 body[data-quest-theme^="character-"] :is(.level-badge,.buddy-count-pill){color:var(--dd-theme-secondary-ink)!important}
-body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"],
+
+/* Hub cards and navigation: pair the actual surface with its text. Do not
+   recolor trophy tiers, duck art, item art, companion palettes or progress fills. */
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.inventory-tab,.shop-tab,.duckipedia-tab,.crafter-tab,.task-tab,.achievement-tab){
+  background:var(--hub-button)!important;color:var(--hub-button-text)!important;border-color:var(--hub-border)!important;text-shadow:none!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.shop-tab,.duckipedia-tab,.crafter-tab,.task-tab,.achievement-tab).active{
+  background:var(--hub-panel-accent)!important;color:var(--ink)!important;border-color:var(--hub-border-strong)!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.inventory-item-card,.inventory-sheet-card,.shop-intro,.shop-item-card,.shop-sheet-card,.status-profile-card,.status-stat-card,.status-extra-card,.task-card,.saved-task-card,.daily-card,.duckipedia-progress-card,.duckipedia-card,.duckipedia-bottom-counter,.profile-card,.profile-detail-card,.profile-info-list,.profile-description-card,.achievement-summary,.achievement-card,.achievement-detail-card,.gacha-pity-card>div,.save-data-intro,.save-data-action,.save-data-note){
+  background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.profile-card.current,.duckipedia-card.unlocked,.task-card.ready){
+  background:var(--hub-panel-accent)!important;border-color:var(--hub-border-strong)!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.inventory-category-heading strong,.inventory-category-heading div>span,.inventory-item-card strong,.inventory-item-quantity,.inventory-sheet-card h2,.inventory-sheet-category,.inventory-sheet-quantity,.shop-intro strong,.shop-intro p,.shop-item-copy>strong,.shop-item-price,.shop-item-owned,.shop-sheet-card h2,.shop-sheet-category,.status-name,.status-progress-copy,.status-stat-card>span,.status-stat-card>strong,.status-extra-card span,.status-extra-card strong,.status-rank-row span,.status-rank-row strong,.status-rank-row b,.task-card-text>strong,.task-card-meta,.task-coin-reward,.task-empty strong,.task-empty p,.daily-card-title span,.daily-card-title h2,.duckipedia-progress-top strong,.duckipedia-progress-top span:not(.duckipedia-percent),.duckipedia-card>strong,.duckipedia-card-state,.duckipedia-bottom-counter span,.duckipedia-bottom-counter strong,.profile-copy strong,.profile-copy small,.profile-detail-heading h2,.profile-info-row span,.profile-info-row strong,.profile-description-card>span,.profile-description-card p,.achievement-summary strong,.achievement-summary span,.achievement-card-copy strong,.achievement-card-copy small,.gacha-pity-card span,.gacha-pity-card strong,.gacha-rates,.gacha-note,.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p,.crafter-filter-empty strong,.crafter-filter-empty span){
+  color:var(--ink)!important;text-shadow:none!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.status-level-badge,.status-happiness-label,.duckipedia-percent,.shop-stock-count,.gacha-coin-pill,.status-header-coin){
+  background:var(--hub-chip)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.gacha-pull-button,.gacha-pull-button.ten){
+  background:var(--hub-button)!important;color:var(--hub-button-text)!important;border-color:var(--hub-border)!important;
+}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) .gacha-pull-button :is(strong,span,small){color:var(--hub-button-text)!important}
+body.dd-themed-hub:is([data-quest-theme^="character-"],[data-quest-theme="miho-tea-room"],[data-quest-theme="midnight-pixel"]) :is(.task-card.upcoming,.gacha-pull-button:disabled){opacity:1!important;border-style:dashed!important}
+
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page],
 body.dd-themed-hub[data-quest-theme^="character-"] #inventoryPanel .inventory-tab.active{
   background:var(--dd-theme-inventory)!important;color:var(--dd-theme-inventory-ink)!important;border-color:var(--hub-border)!important;
 }
-body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page="inventory"] span{color:inherit!important}
+body.dd-themed-hub[data-quest-theme^="character-"] .book-grid button[data-book-page] span{color:inherit!important}
 
 /* Fifth accent for ability information, independent of the surrounding panel ink.
    Keep exact swatches; if the fifth is dark, use a readable light foreground. */
@@ -169,12 +196,46 @@ ${character} :is(#skillBookModal .skill-summary,.attack-mastery-copy-v318) :is(s
 ${character} :is(#skillBookModal .skill-summary,.attack-mastery-card-v318).locked{
   opacity:1!important;filter:none!important;border-style:dashed;
 }
+
+
+${character} #battlefield:not(.lover-assist-battle-v385) :is(.nameplate,.peep-status-stack>small,.enemy-status-stack>small){
+  background:var(--quest-surface)!important;color:var(--brown)!important;
+}
+${character} #battlefield:not(.lover-assist-battle-v385) .nameplate :is(strong,span){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+
+/* Pair special encounter surfaces with readable text; preserve meter colors and art. */
+body[data-quest-theme] #battlefield.lover-assist-battle-v385 :is(.peep-status-stack,.enemy-status-stack,#loverAssistHpV385){
+  background:var(--quest-surface,var(--panel))!important;color:var(--brown)!important;
+}
+body[data-quest-theme] #battlefield.lover-assist-battle-v385 :is(.nameplate strong,.nameplate span,.peep-status-stack small,.enemy-status-stack small,#loverAssistHpV385 small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288),
+${dark} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288){
+  background:var(--quest-button)!important;border-color:var(--border)!important;color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288) :is(strong,span,small),
+${dark} #battleScreen #eventChoiceActions :is(.event-choice-button,.merchant-choice-v218,.gimmick-item-v288,.gimmick-recolor-row-v288) :is(strong,span,small){
+  color:var(--brown)!important;text-shadow:none!important;
+}
+${character} #battleScreen #eventChoiceActions .gimmick-menu-v288 > :is(strong,p),
+${dark} #battleScreen #eventChoiceActions .gimmick-menu-v288 > :is(strong,p),
+${character} #battleScreen #eventChoiceActions .gimmick-empty-v288,
+${dark} #battleScreen #eventChoiceActions .gimmick-empty-v288{
+  color:var(--brown)!important;text-shadow:none!important;
+}
+
 /* Dark theme Option A: normal controls and panels are dark, accents are
    deliberate. Never apply these rules to art, swatches, HP or companion icons. */
+${character}.dd-themed-hub .game-card,
 ${dark}.dd-themed-hub .game-card{
   background:var(--hub-button)!important;border-color:var(--hub-border)!important;color:var(--hub-button-text)!important;
 }
+${character}.dd-themed-hub .game-card-copy strong,
 ${dark}.dd-themed-hub .game-card-copy strong{color:var(--hub-button-text)!important}
+${character}.dd-themed-hub .game-card-copy :is(.game-card-kicker,span:last-child),
 ${dark}.dd-themed-hub .game-card-copy :is(.game-card-kicker,span:last-child){color:var(--hub-muted)!important}
 ${dark} :is(#battleScreen,#homeScreen,#skillBookModal,#questCharacterModal,#resultScreen) :is(.pixel-button:not(.primary),.skill-button,.battle-item-button,.command-button,.quest-oc-choice){
   background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important;
@@ -221,7 +282,7 @@ html[data-dd-character-theme] .dd-themed-module :is(.resultsWindow,.stat-card,.s
 html[data-dd-character-theme] .dd-themed-module :is(.duration-choice.selected,.start-choice.selected,.compact-gift-tab.active,.shop-switch.active){background:var(--dd-theme-selected)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.pickIntro,.miniHint,.panel-subtitle,.title-wrap p,.mini-title small){color:var(--dd-theme-muted)!important}
 html[data-dd-character-theme] .dd-themed-module :is(.topbar,.top-bar,.sort-topbar,.room-head,.modal-top,.title-wrap,.mini-title){color:var(--dd-theme-ink)!important}
-html:is(${themes.filter(t=>t.palette.dark).map(t=>`[data-dd-character-theme="${t.id}"]`).join(",")}) .dd-themed-module :is(.screenCard,.pickCard,.result-card,.modal-card,.dialog-card,.panel,.rule-card) :is(.pickIntro,.miniHint,.panel-subtitle,.subtitle,.hint,.note,.description){
+html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.result-card,.modal-card,.dialog-card,.panel,.rule-card) :is(.pickIntro,.miniHint,.panel-subtitle,.subtitle,.hint,.note,.description){
   color:var(--dd-theme-muted)!important;text-shadow:none!important;
 }
 `;

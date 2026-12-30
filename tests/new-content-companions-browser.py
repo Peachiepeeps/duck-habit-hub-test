@@ -435,13 +435,43 @@ with sync_playwright() as p:
  assert q.evaluate("()=>getComputedStyle(document.body).getPropertyValue('--hub-panel').trim()")=='#454545'
  # Inspect the actual Inventory book button under each of the 35 theme rules,
  # without writing any test theme selection to the real storage.
- inventory_styles=q.evaluate("""()=>{const e=document.querySelector('.book-grid button[data-book-page=inventory]'),prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const s=getComputedStyle(e),p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
+ inventory_styles=q.evaluate("""()=>{const buttons=[...document.querySelectorAll('.book-grid button[data-book-page]')],prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:buttons.length===12&&buttons.every(e=>{const s=getComputedStyle(e);return s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk)}),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
  assert len(inventory_styles)==35 and all(x['actual'] and x['distinct'] and x['ratio']>=4.5 for x in inventory_styles),inventory_styles
- print('PASS all 35 five-color palettes use their fifth swatch on the actual Inventory button with readable foreground',flush=True)
- game_cards=q.evaluate("""()=>{const ratio=(a,b)=>{const L=c=>c.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);return(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05)};const prev=document.body.dataset.questTheme;const rows=DuckieCharacterThemes.filter(t=>t.palette.dark).map(t=>{document.body.dataset.questTheme=t.id;return [...document.querySelectorAll('.game-card')].map(c=>{const bg=getComputedStyle(c).backgroundColor;return {id:t.id,bg,ratios:[...c.querySelectorAll('.game-card-copy strong,.game-card-copy span')].map(e=>ratio(getComputedStyle(e).color,bg))}})}).flat();document.body.dataset.questTheme=prev;return rows}""")
+ print('PASS all 35 five-color palettes use their fifth swatch on the all 12 actual book buttons with readable foreground',flush=True)
+ game_cards=q.evaluate("""()=>{const ratio=(a,b)=>{const L=c=>c.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);return(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05)};const prev=document.body.dataset.questTheme;const rows=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;return [...document.querySelectorAll('.game-card')].map(c=>{const bg=getComputedStyle(c).backgroundColor;return {id:t.id,bg,ratios:[...c.querySelectorAll('.game-card-copy strong,.game-card-copy span')].map(e=>ratio(getComputedStyle(e).color,bg))}})}).flat();document.body.dataset.questTheme=prev;return rows}""")
  assert game_cards and all(min(x['ratios'])>=4.5 for x in game_cards),game_cards
- print('PASS actual dark-theme Games menu title, category and description contrast',flush=True)
+ print('PASS actual all-theme Games menu title, category and description contrast',flush=True)
 
+
+ # Open the real Hub menu destinations and check foreground against actual
+ # opaque card/tab surfaces, not the theoretical swatch table.  All themes.
+ hub_checks=[
+  ('Tasks','tasks','.task-tab,.task-empty strong,.task-empty p'),
+  ('Dailies','dailies','.daily-card-title span,.daily-card-title h2'),
+  ('Inventory','inventory','.inventory-tab,.inventory-category-heading strong,.inventory-category-heading div>span,.inventory-item-card strong,.inventory-item-quantity'),
+  ('Shop','shop','.shop-tab,.shop-intro strong,.shop-intro p,.shop-item-copy>strong,.shop-item-price,.shop-item-owned'),
+  ('Crafter','crafter','.crafter-tab'),
+  ('Duckipedia','duckipedia','.duckipedia-tab,.duckipedia-progress-top strong,.duckipedia-card>strong,.duckipedia-card-state'),
+  ('Games','games','.game-card-copy strong,.game-card-copy span'),
+  ('Gacha','gacha','.gacha-pity-card span,.gacha-pity-card strong,.gacha-rates,.gacha-note,.gacha-pull-button span,.gacha-pull-button small'),
+  ('Achievements','achievements','.achievement-tab,.achievement-card-copy strong,.achievement-card-copy small'),
+  ('Status','status','.status-name,.status-progress-copy,.status-stat-card>span,.status-stat-card>strong,.status-rank-row span,.status-rank-row strong'),
+  ('Profiles','profiles','.profile-copy strong,.profile-copy small'),
+  ('SaveData','save-data','.save-data-intro strong,.save-data-intro p,.save-data-action strong,.save-data-action small,.save-data-note strong,.save-data-note p')]
+ # Separate strict sampling of nonempty, actual titles/subtitles/buttons, with
+ # diagnostic rows rather than hiding unresolved contrasts behind a pass.
+ hub_contrast_script="""([panel,selectors])=>{const rgb=c=>c.match(/[0-9.]+/g).map(Number);const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);const root=document.getElementById(panel);return DuckieCharacterThemes.map(t=>{applyQuestThemeToHub({duckQuest:{uiTheme:t.id}});let labels=[...root.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('[aria-hidden=true]'));const bad=[];let min=21;for(const e of labels){let background=null;const fg=rgb(getComputedStyle(e).color);for(let n=e;n;n=n.parentElement){const c=rgb(getComputedStyle(n).backgroundColor);if(c.length===3||c[3]===1){background=c;break}}const ratio=background?R(fg,background):0;min=Math.min(min,ratio);if(ratio<4.5)bad.push({text:e.textContent.trim().slice(0,70),class:e.className,ratio})}return {id:t.id,count:labels.length,min,bad:bad.slice(0,8),applied:document.body.dataset.questTheme===t.id}})}"""
+ for action,book,selectors in hub_checks:
+  # Return to the actual book before triggering its menu button.
+  q.evaluate("()=>document.getElementById('bookPanel').classList.remove('hidden')")
+  q.locator('[data-book-page="'+book+'"]').evaluate('e=>e.click()')
+  panel=action[0].lower()+action[1:]+'Panel'
+  q.locator('#'+panel).wait_for(state='visible')
+  rows=q.evaluate(hub_contrast_script,[panel,selectors])
+  assert len(rows)==35 and all(r['applied'] and r['count']>0 and not r['bad'] for r in rows),(action,rows)
+  print('PASS Hub '+action+' actual labels on all 35 character themes',flush=True)
+  q.evaluate("action=>{const close=window['close'+action+'ToBook'];if(typeof close==='function')close()}",action)
+ q.evaluate("()=>applyQuestThemeToHub()")
 
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
   print('Checking theme module',path,flush=True)
@@ -457,6 +487,8 @@ with sync_playwright() as p:
   assert module.locator(selector).count()>0,path
   actual=module.locator(selector).evaluate("e=>{const s=getComputedStyle(e),rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';return {bg:s.backgroundColor,fg:s.color,expected:[rgb(s.getPropertyValue('--dd-theme-paper')),rgb(s.getPropertyValue('--dd-theme-button'))],ink:rgb(s.getPropertyValue('--dd-theme-ink'))}}")
   assert actual['bg'] in actual['expected'] and actual['fg']==actual['ink'],(path,actual)
+  module_colors=module.locator(selector).evaluate("""e=>{const prev=document.documentElement.dataset.ddCharacterTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const rows=DuckieCharacterThemes.map(t=>{document.documentElement.dataset.ddCharacterTheme=t.id;const s=getComputedStyle(e);return {id:t.id,bg:s.backgroundColor,fg:s.color,expected:[rgb(t.palette.paper),rgb(t.palette.button)],ink:rgb(t.palette.ink)}});document.documentElement.dataset.ddCharacterTheme=prev;return rows}""")
+  assert len(module_colors)==35 and all(r['bg'] in r['expected'] and r['fg']==r['ink'] for r in module_colors),(path,module_colors)
   module.close()
  print('PASS 35 character themes unlock independently at 10, original unlock preserved, text contrast across palette surfaces, actual equip persisted into Hub and all seven separate game routes',flush=True)
 
@@ -544,6 +576,35 @@ with sync_playwright() as p:
   dialogue=v.locator('#battleMessage').evaluate("""e=>{const n=e.querySelector('strong'),t=n.nextSibling,range=document.createRange();range.setStart(t,1);range.setEnd(t,2);return {name:n.textContent,space:t.textContent.startsWith(' '),inline:getComputedStyle(n).display==='inline',bold:Number(getComputedStyle(n).fontWeight)>=700,same:Math.abs(n.getBoundingClientRect().top-range.getBoundingClientRect().top)<2,layout:getComputedStyle(e).display}}""")
   assert dialogue['name'].endswith(':') and dialogue['space'] and dialogue['inline'] and dialogue['bold'] and dialogue['same'] and dialogue['layout']=='block',(oc,dialogue)
   print('PASS original '+oc+' battle/reunion native sprite scale and inline bold dialogue',flush=True)
+ # Independently exercise the actual special encounter renderers, not mock DOM.
+ v.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+ v.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieLoversBattleV385")
+ v.evaluate("""()=>{activeCharacterId='angel';questSave.uiThemesUnlocked=[...DuckieUiThemeIds];hubSave.angelDemonReunion={firstMet:true,totalEncounters:10};const old=Math.random;Math.random=()=>.99;try{beginRun()}finally{Math.random=old}}""")
+ def encounter(kind,extra=None,assist=False):
+  v.evaluate("""([kind,extra,assist])=>{const old=Math.random;Math.random=()=>assist?0:.99;try{currentRun.plan[currentRun.index]={type:kind,...extra};startEncounter()}finally{Math.random=old}}""",[kind,extra or {},assist])
+ def contrast_visible(selectors,minimum):
+  result=v.evaluate("""([selectors,minimum])=>{const L=c=>c.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const rgb=c=>c.match(/[0-9.]+/g).map(Number);const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const labels=[...document.querySelectorAll(selectors)].filter(e=>e.getClientRects().length&&e.textContent.trim());const rows=labels.map(e=>{const fg=rgb(getComputedStyle(e).color);let bg,opacity=1;for(let n=e;n;n=n.parentElement){const css=getComputedStyle(n);opacity*=Number(css.opacity);const c=rgb(css.backgroundColor);if(!bg&&(c.length===3||c[3]===1))bg=c}return {text:e.textContent.trim(),ratio:bg?ratio(fg,bg):0,opacity}});return {id:t.id,applied:document.body.dataset.questTheme===t.id,count:rows.length,fail:rows.filter(r=>r.ratio<4.5||r.opacity<.99),minimum}})}""",[selectors,minimum])
+  assert all(r['applied'] and r['count']>=minimum and not r['fail'] for r in result),result
+ for kind,extra,minimum in [('enemy',{'enemyId':'strawbunny'},6),('double-enemy',{'enemyIds':['bee','cat-slime']},9),('boss',{'enemyId':'tree-squirrel'},6)]:
+  encounter(kind,extra)
+  contrast_visible('#battlefield .nameplate strong,#battlefield .nameplate span,#battlefield .peep-status-stack small,#battlefield .enemy-status-stack small',minimum)
+  print('PASS real '+kind+' HUD on all 35 palettes',flush=True)
+ encounter('boss',{'enemyId':'tree-squirrel'},True)
+ v.wait_for_selector('#battlefield.lover-assist-battle-v385 #loverAssistHpV385',state='visible')
+ contrast_visible('#battlefield.lover-assist-battle-v385 .nameplate strong,#battlefield.lover-assist-battle-v385 .nameplate span,#battlefield.lover-assist-battle-v385 .peep-status-stack small,#battlefield.lover-assist-battle-v385 .enemy-status-stack small,#loverAssistHpV385 small',9)
+ print('PASS real Angel/Demon friend-boss HUD names, levels and HP on all 35 theme palettes',flush=True)
+ for kind in ['lucky-picnic','wishing-fountain','mysterious-merchant']:
+  encounter(kind)
+  sel='#eventChoiceActions .merchant-choice-v218' if kind=='mysterious-merchant' else '#eventChoiceActions .event-choice-button'
+  v.wait_for_selector(sel,state='visible')
+  assert v.locator(sel).count()==3
+  contrast_visible(sel+' strong,'+sel+' small',6)
+  print('PASS actual '+kind+' titles and descriptions on all 35 theme palettes',flush=True)
+ for gimmick in ['rotten-egg','lucky-cat','ghost-girl','pippa','artist-friend','angy-duck','quackers','ufono']:
+  encounter('gimmick',{'gimmick':gimmick})
+  v.wait_for_selector('#gimmickMenuV288',state='visible')
+  contrast_visible('#gimmickMenuV288>strong,#gimmickMenuV288>p',2)
+  print('PASS real '+gimmick+' gimmick heading and instruction contrast on all 35 palettes',flush=True)
  visual.close()
  fresh.close()
  browser.close()
