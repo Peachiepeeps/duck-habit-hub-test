@@ -493,11 +493,19 @@ with sync_playwright() as p:
  # Real, non-substituted original scene sprites and the ordinary battle
  # counterpart, using a new disposable save (no scene reward is claimed).
  visual=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
+ # Source-only checkout deliberately excludes all PNGs. Load the original
+ # scene and battle frames from the exact checked-out commit, not placeholders.
+ visual_prefixes=('duck-quest/assets/characters/angel/base/','duck-quest/assets/encounters/demon/','duck-quest/assets/characters/momoko/base/','duck-quest/assets/love-interests/minako/')
+ visual_paths=subprocess.check_output(['git','ls-tree','-r','--name-only','HEAD','--',*visual_prefixes],cwd=ROOT,text=True).splitlines()
+ visual_assets={n:subprocess.check_output(['git','show','HEAD:'+n],cwd=ROOT) for n in visual_paths if n.endswith('.png')}
+ for prefix in visual_prefixes:
+  assert sum(n.startswith(prefix) for n in visual_assets)>=2,prefix
  def visual_route(r):
   rel=r.request.url.split('?')[0].removeprefix(URL+'/')
-  if r.request.resource_type=='image' and rel.startswith(('duck-quest/assets/characters/angel/base/','duck-quest/assets/encounters/demon/','duck-quest/assets/characters/momoko/base/','duck-quest/assets/love-interests/minako/')):
-   art=ROOT/rel
-   if art.is_file():r.fulfill(status=200,content_type='image/png' if art.suffix=='.png' else 'image/webp',body=art.read_bytes());return
+  if r.request.resource_type=='image' and rel in visual_assets:
+   r.fulfill(status=200,content_type='image/png',body=visual_assets[rel]);return
+  if r.request.resource_type=='image' and rel.startswith(visual_prefixes):
+   r.abort();return  # Missing/miscased original art must fail, not pass with a substitute.
   route(r)
  visual.route('**/*',visual_route)
  v=visual.new_page()
@@ -512,14 +520,26 @@ with sync_playwright() as p:
   v.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieLoveInterests&&!!window.DUCKIE_ANGEL_DEMON_V409")
   assert v.evaluate('()=>activeCharacterId')==oc
   v.evaluate("()=>{const old=Math.random;Math.random=()=>.99;try{beginRun();startEnemy('strawbunny',{suppressIntro:true})}finally{Math.random=old}}")
-  v.wait_for_function("()=>{const im=document.querySelector('#battleHeroComposite img');return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30}")
+  try:
+   v.wait_for_function("()=>{const im=document.querySelector('#battleHeroComposite img');return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30}")
+  except Exception:
+   print('Original battle sprite diagnostic',oc,v.evaluate("()=>{const im=document.querySelector('#battleHeroComposite img');return {src:im?.src,naturalHeight:im?.naturalHeight,renderedHeight:im?.getBoundingClientRect().height,screen:document.querySelector('#battleScreen')?.className,field:document.querySelector('#battlefield')?.className}}"),flush=True)
+   raise
   measure="e=>({height:e.getBoundingClientRect().height,scale:e.getBoundingClientRect().height/e.naturalHeight,field:document.querySelector('#battlefield').clientHeight})"
   base=v.locator('#battleHeroComposite img').evaluate(measure)
   if oc=='angel':v.evaluate("()=>{currentRun.plan[currentRun.index]={type:'angel-demon-reunion'};startEncounter()}")
   else:v.evaluate("()=>DuckieLoveInterests.trigger('minako-first')")
   v.wait_for_function("sel=>{const im=document.querySelector(sel);return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30&&im.classList.contains('dq-scaled-scene-sprite')}",arg=selector)
   scene=v.locator(selector).evaluate(measure)
+  right_selector='#siblingRight' if oc=='angel' else '.love-interest-battle-right'
+  v.wait_for_function("sel=>{const im=document.querySelector(sel);return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30&&im.classList.contains('dq-scaled-scene-sprite')}",arg=right_selector)
+  right=v.locator(right_selector).evaluate(measure)
+  for sel in ('#battleHeroComposite img',selector,right_selector):
+   src=v.locator(sel).evaluate("e=>e.src.split('?')[0]")
+   assert src.removeprefix(URL+'/') in visual_assets,(oc,sel,src)
+  print('Original scene sprite geometry',oc,base,scene,right,flush=True)
   assert abs(base['scale']/base['field']-scene['scale']/scene['field'])<.0002,(oc,base,scene)
+  assert abs(right['scale']/right['field']-.5376/96)<.0002,(oc,right)
   v.wait_for_function("()=>!!document.querySelector('#battleMessage > strong')")
   dialogue=v.locator('#battleMessage').evaluate("""e=>{const n=e.querySelector('strong'),t=n.nextSibling,range=document.createRange();range.setStart(t,1);range.setEnd(t,2);return {name:n.textContent,space:t.textContent.startsWith(' '),inline:getComputedStyle(n).display==='inline',bold:Number(getComputedStyle(n).fontWeight)>=700,same:Math.abs(n.getBoundingClientRect().top-range.getBoundingClientRect().top)<2,layout:getComputedStyle(e).display}}""")
   assert dialogue['name'].endswith(':') and dialogue['space'] and dialogue['inline'] and dialogue['bold'] and dialogue['same'] and dialogue['layout']=='block',(oc,dialogue)
