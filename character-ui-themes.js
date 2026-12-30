@@ -322,6 +322,10 @@ ${Q} .ui-theme-card.selected{background:var(--quest-selected)!important;color:va
 ${H} :is(#statusPanel .status-rank-card,#statusPanel .status-coin-earned-card,#taskFormPanel .task-form-card,#wingDuckPicker .wing-duck-picker-card,#crafterPanel .crafter-intro,#crafterPanel .crafter-item-card,#achievementsPanel .achievement-tabs,#duckipediaPanel .tc-pack-bar,#duckipediaPanel .tc-toolbar,#duckipediaPanel .tc-craft-panel-v262,#duckipediaPanel .tc-lilguys-dustbar){
   background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
 }
+/* The coin summary's two cells have their own legacy opaque fill. */
+${H} #statusPanel .status-coin-earned-card > div{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #wingDuckPicker .wing-duck-choice{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #wingDuckPicker .wing-duck-choice :is(span,small){color:var(--ink)!important;opacity:1!important}
 ${H} :is(#statusPanel .status-coin-earned-card,#statusPanel .status-rank-card) :is(span,strong,b),
 ${H} #taskFormPanel .panel-header :is(h1,.eyebrow),
 ${H} #wingDuckPicker .wing-duck-picker-card :is(h1,h2,.eyebrow,.wing-duck-picker-note),
@@ -364,6 +368,15 @@ ${M} #settingsModal .howto{
 }
 ${M} :is(#resultOverlay,#endOverlay,#resultModal,#settingsModal) :is(.result-grid,.result-stats,.reward-line,.howto) :is(b,strong,small,span,p){
   color:var(--dd-theme-ink)!important;text-shadow:none!important;
+}
+/* Completion and order cards: explicitly pair inner surfaces and ink. */
+${M} #winModal .modal-card,${M} #result .resultStats,${M} #result .resultMiniTag{
+  background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;
+}
+${M} #bakeryRewardBox{background:var(--dd-theme-soft)!important;color:var(--dd-theme-ink)!important}
+${M} #winModal :is(h2,p,strong,#bakeryRewardBox>div),
+${M} #result :is(#resultTitle,#resultServedText,.statLabel,.statValue,#resultFinishInfo,#resultPerfectOrders){
+  color:var(--dd-theme-ink)!important;text-shadow:none!important;opacity:1!important;
 }
 /* Buddy submenus: input and option colors belong to the field, not the modal. */
 ${M} #modal-content :is(.compact-stat-head,.compact-stat-section,.stat-relationship,.stat-gift,.game-card,.inventory-quantity-card,.v424-request-section,.v424-request-card,.v424-actor,.v424-scene-line){
