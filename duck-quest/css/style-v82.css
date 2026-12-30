@@ -4486,3 +4486,36 @@ body.hatchery-v178-active{overflow:hidden!important;}
 
 /* v24.235 faster configurable Duckie Dash */
 .dash-home-cost,.dash-title-cost{display:none!important}.dash-duration-label-v235{display:grid;gap:6px;font-weight:900;color:#70495d}.dash-duration-label-v235 select{width:100%;border:2px solid #db8eb0;border-radius:10px;background:#fff;padding:8px;color:#654356;font:inherit;font-weight:800}
+
+/* v24.541: shared 96px reference for humanoid combat and dialogue.
+   Combatant height = 96% of battlefield, so scene heights use the same ratio.
+   Preserve Momoko's approved phone transparency compensation and floor anchor. */
+#battlefield{--dq-scene-base:51.84%;--dq-scene-floor:7.76%;--dq-battle-base:54%}
+#battlefield .dq-scaled-scene-sprite{position:absolute!important;top:auto!important;object-fit:contain!important;max-width:none!important;max-height:none!important;image-rendering:pixelated}
+#battlefield #siblingScene .dq-scaled-scene-sprite{flex:none}
+#battlefield #siblingScene #siblingLeft.dq-scaled-scene-sprite{left:6%;right:auto}
+#battlefield #siblingScene #siblingRight.dq-scaled-scene-sprite{right:6%;left:auto}
+#battlefield .peep-combatant .peep-fighter{height:calc(var(--dq-battle-base)*var(--dq-source-height,1))!important}
+#battlefield:is(.momoko-active,.miko-active,.io-active,.miho-active,.annika-active,.shiyu-active,.angel-active,.npc-hero-active) .peep-combatant .battle-hero-composite{
+  position:absolute!important;left:5%!important;top:auto!important;bottom:6%!important;width:auto!important;height:calc(var(--dq-battle-base)*var(--dq-source-height,1))!important;margin:0!important;display:grid!important;place-items:end start!important
+}
+#battlefield.npc-hero-active .peep-combatant .battle-hero-composite img{width:auto!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
+@media(max-width:600px){
+  #battlefield{--dq-scene-base:53.76%;--dq-scene-floor:8.72%;--dq-battle-base:56%}
+  #battlefield.momoko-active{--dq-battle-base:61.5%}
+  #battlefield .dq-scene-momoko{--dq-scene-base:59.04%;--dq-scene-floor:7.76%}
+  #battlefield:is(.miko-active,.io-active,.miho-active,.annika-active,.shiyu-active,.angel-active,.npc-hero-active) .peep-combatant .battle-hero-composite{bottom:7%!important}
+  #battlefield #siblingScene #siblingLeft.dq-scaled-scene-sprite{left:4%}
+  #battlefield #siblingScene #siblingRight.dq-scaled-scene-sprite{right:4%}
+}
+/* Inline bold name + regular dialogue, not two flex items. No change to
+   narrator, rewards or battle messages without a speaker. */
+#battleScreen #battleMessage:has(>strong){
+  display:block!important;text-align:left!important;overflow-wrap:break-word;
+  padding:12px 14px!important;line-height:1.45!important;font-weight:400
+}
+#battleScreen #battleMessage:has(>strong)>strong{
+  display:inline!important;font-family:inherit!important;font-size:inherit!important;
+  font-weight:900!important;color:inherit!important;margin:0!important;padding:0!important;
+  text-shadow:none!important;letter-spacing:inherit!important;white-space:nowrap
+}
