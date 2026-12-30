@@ -139,7 +139,7 @@ const ESSENTIAL_SHELL=[
   "./memory-game/index.html",
   "./memory-game/script-v24-44.js?v=24.526-298",
   "./memory-game/style-v24-42.css?v=24.526-255",
-  "./memory-game/trading-card-memory-v235.js?v=24.526-255",
+  "./memory-game/trading-card-memory-v235.js?v=24.544",
   "./sock-fashion-shared.js?v=24.526",
   "./sock-gremlin-fashion-fix-v312.css?v=24.526",
   "./sock-gremlin-fashion-fix-v312.js?v=24.526",
