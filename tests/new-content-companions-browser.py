@@ -423,6 +423,12 @@ with sync_playwright() as p:
  assert all(x['ratio']>=4.5 for x in contrast),contrast
  accent_contrast=q.evaluate("""()=>{const L=h=>h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);const R=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);return DuckieCharacterThemes.map(t=>Math.min(R(t.palette.primary,t.palette.primaryInk),R(t.palette.secondary,t.palette.secondaryInk)))}""")
  assert all(x>=4.5 for x in accent_contrast),accent_contrast
+ # Actual skill book and command styles, not just the palette variable table.
+ q.evaluate("()=>{closeUiThemePicker();openSkillBook()}")
+ panels=q.evaluate("""()=>{const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const l=c=>c.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);const ratio=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);const css=e=>getComputedStyle(e);return DuckieCharacterThemes.map(t=>{questSave.uiTheme=t.id;applyQuestUiTheme();const skill=document.querySelector('#skillBookModal .skill-summary'),mastery=document.querySelector('.attack-mastery-card-v318'),title=skill.querySelector('strong'),description=skill.querySelector('span'),bg=css(skill).backgroundColor, m=css(mastery).backgroundColor;const cards=[...document.querySelectorAll('#skillBookModal .skill-summary')];const ability=bg===rgb(t.swatches[4])&&m===bg&&cards.every(c=>css(c).opacity==='1')&&ratio(css(title).color,bg)>=4.5&&ratio(css(description).color,bg)>=4.5&&ratio(css(mastery.querySelector('strong')).color,m)>=4.5;const command=[...document.querySelectorAll('#commandGrid .command-button')].map(c=>({bg:css(c).backgroundColor,ratio:ratio(css(c.querySelector('strong')||c).color,css(c).backgroundColor)}));const dark=!t.palette.dark||command.every(c=>c.bg===rgb(t.palette.button)&&c.ratio>=4.5);return {id:t.id,ability,dark,command}})}""")
+ assert all(x['ability'] and x['dark'] for x in panels),panels
+ q.evaluate("()=>closeSkillBook()")
+ print('PASS actual ability banners use fifth swatch and readable text across all 35 palettes, locked labels and dark command buttons',flush=True)
  q.evaluate("()=>{questSave.uiTheme='character-angel';applyQuestUiTheme();syncQuestThemeIntoHubSave();persistAll()}")
  q.goto(URL+'/index.html',wait_until='domcontentloaded')
  q.wait_for_function("()=>document.body.dataset.questTheme==='character-angel'")
@@ -432,6 +438,10 @@ with sync_playwright() as p:
  inventory_styles=q.evaluate("""()=>{const e=document.querySelector('.book-grid button[data-book-page=inventory]'),prev=document.body.dataset.questTheme;const rgb=h=>'rgb('+h.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16)).join(', ')+')';const lum=h=>{const v=h.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};const out=DuckieCharacterThemes.map(t=>{document.body.dataset.questTheme=t.id;const s=getComputedStyle(e),p=t.palette,l=lum(p.inventory),f=lum(p.inventoryInk);return {id:t.id,actual:s.backgroundColor===rgb(t.swatches[4])&&s.color===rgb(p.inventoryInk)&&getComputedStyle(e.querySelector('span')).color===rgb(p.inventoryInk),distinct:t.swatches[4]!==t.swatches[0],ratio:(Math.max(l,f)+.05)/(Math.min(l,f)+.05)}});document.body.dataset.questTheme=prev;return out}""")
  assert len(inventory_styles)==35 and all(x['actual'] and x['distinct'] and x['ratio']>=4.5 for x in inventory_styles),inventory_styles
  print('PASS all 35 five-color palettes use their fifth swatch on the actual Inventory button with readable foreground',flush=True)
+ game_cards=q.evaluate("""()=>{const ratio=(a,b)=>{const L=c=>c.match(/[0-9.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);return(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05)};const prev=document.body.dataset.questTheme;const rows=DuckieCharacterThemes.filter(t=>t.palette.dark).map(t=>{document.body.dataset.questTheme=t.id;return [...document.querySelectorAll('.game-card')].map(c=>{const bg=getComputedStyle(c).backgroundColor;return {id:t.id,bg,ratios:[...c.querySelectorAll('.game-card-copy strong,.game-card-copy span')].map(e=>ratio(getComputedStyle(e).color,bg))}})}).flat();document.body.dataset.questTheme=prev;return rows}""")
+ assert game_cards and all(min(x['ratios'])>=4.5 for x in game_cards),game_cards
+ print('PASS actual dark-theme Games menu title, category and description contrast',flush=True)
+
 
  for path,selector in [('bakery/index.html','#bakeBtn'),('bao-cafe/index.html','#startDrink'),('duckdoku/index.html','#backButton'),('memory-game/index.html','#backButton'),('sort-game/index.html','#startButton'),('crane-game/play-v24-40.html','#keepPlayingBtn'),('task-buddy-beta.html','#room-screen')]:
   print('Checking theme module',path,flush=True)
@@ -480,6 +490,61 @@ with sync_playwright() as p:
  assert u.locator('[data-theme-id=peep-picnic]').get_attribute('aria-pressed')=='true'
  shortcut.close()
  print('PASS TEST unlock-all 54 themes, failure rollback, unchanged selected theme/entire other save and live sentinel, persisted Quest picker',flush=True)
+ # Real, non-substituted original scene sprites and the ordinary battle
+ # counterpart, using a new disposable save (no scene reward is claimed).
+ visual=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
+ # Source-only checkout deliberately excludes all PNGs. Load the original
+ # scene and battle frames from the exact checked-out commit, not placeholders.
+ visual_prefixes=('duck-quest/assets/characters/angel/base/','duck-quest/assets/encounters/demon/','duck-quest/assets/characters/momoko/base/','duck-quest/assets/love-interests/minako/')
+ visual_paths=subprocess.check_output(['git','ls-tree','-r','--name-only','HEAD','--',*visual_prefixes],cwd=ROOT,text=True).splitlines()
+ visual_assets={n:subprocess.check_output(['git','show','HEAD:'+n],cwd=ROOT) for n in visual_paths if n.endswith('.png')}
+ for prefix in visual_prefixes:
+  assert sum(n.startswith(prefix) for n in visual_assets)>=2,prefix
+ def visual_route(r):
+  rel=r.request.url.split('?')[0].removeprefix(URL+'/')
+  if r.request.resource_type=='image' and rel in visual_assets:
+   r.fulfill(status=200,content_type='image/png',body=visual_assets[rel]);return
+  if r.request.resource_type=='image' and rel.startswith(visual_prefixes):
+   r.abort();return  # Missing/miscased original art must fail, not pass with a substitute.
+  route(r)
+ visual.route('**/*',visual_route)
+ v=visual.new_page()
+ v.goto(URL+'/index.html',wait_until='domcontentloaded')
+ v.wait_for_function("()=>!!window.DuckieUiThemeIds&&!!DuckieCompanionHome")
+ v.evaluate("()=>{save.unlockedCharacters=['peep','angel','momoko'];save.selectedCharacter='angel';save.duckQuest={activeCharacter:'angel',uiTheme:'character-angel',uiThemesUnlocked:['classic-cream','character-angel']};persist()}")
+ for oc,selector in [('angel','#siblingLeft'),('momoko','.love-interest-battle-left')]:
+  v.goto(URL+'/index.html',wait_until='domcontentloaded')
+  v.wait_for_function("()=>!!window.DuckieUiThemeIds")
+  v.evaluate("oc=>{save.selectedCharacter=oc;save.duckQuest.activeCharacter=oc;persist()}",oc)
+  v.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+  v.wait_for_function("()=>typeof beginRun==='function'&&!!window.DuckieLoveInterests&&!!window.DUCKIE_ANGEL_DEMON_V409")
+  assert v.evaluate('()=>activeCharacterId')==oc
+  v.evaluate("()=>{const old=Math.random;Math.random=()=>.99;try{beginRun();startEnemy('strawbunny',{suppressIntro:true})}finally{Math.random=old}}")
+  try:
+   v.wait_for_function("()=>{const im=document.querySelector('#battleHeroComposite img');return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30}")
+  except Exception:
+   print('Original battle sprite diagnostic',oc,v.evaluate("()=>{const im=document.querySelector('#battleHeroComposite img');return {src:im?.src,naturalHeight:im?.naturalHeight,renderedHeight:im?.getBoundingClientRect().height,screen:document.querySelector('#battleScreen')?.className,field:document.querySelector('#battlefield')?.className}}"),flush=True)
+   raise
+  measure="e=>({height:e.getBoundingClientRect().height,scale:e.getBoundingClientRect().height/e.naturalHeight,field:document.querySelector('#battlefield').clientHeight})"
+  base=v.locator('#battleHeroComposite img').evaluate(measure)
+  if oc=='angel':v.evaluate("()=>{currentRun.plan[currentRun.index]={type:'angel-demon-reunion'};startEncounter()}")
+  else:v.evaluate("()=>DuckieLoveInterests.trigger('minako-first')")
+  v.wait_for_function("sel=>{const im=document.querySelector(sel);return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30&&im.classList.contains('dq-scaled-scene-sprite')}",arg=selector)
+  scene=v.locator(selector).evaluate(measure)
+  right_selector='#siblingRight' if oc=='angel' else '.love-interest-battle-right'
+  v.wait_for_function("sel=>{const im=document.querySelector(sel);return im?.complete&&im.naturalHeight>90&&im.getBoundingClientRect().height>30&&im.classList.contains('dq-scaled-scene-sprite')}",arg=right_selector)
+  right=v.locator(right_selector).evaluate(measure)
+  for sel in ('#battleHeroComposite img',selector,right_selector):
+   src=v.locator(sel).evaluate("e=>e.src.split('?')[0]")
+   assert src.removeprefix(URL+'/') in visual_assets,(oc,sel,src)
+  print('Original scene sprite geometry',oc,base,scene,right,flush=True)
+  assert abs(base['scale']/base['field']-scene['scale']/scene['field'])<.0002,(oc,base,scene)
+  assert abs(right['scale']/right['field']-.5376/96)<.0002,(oc,right)
+  v.wait_for_function("()=>!!document.querySelector('#battleMessage > strong')")
+  dialogue=v.locator('#battleMessage').evaluate("""e=>{const n=e.querySelector('strong'),t=n.nextSibling,range=document.createRange();range.setStart(t,1);range.setEnd(t,2);return {name:n.textContent,space:t.textContent.startsWith(' '),inline:getComputedStyle(n).display==='inline',bold:Number(getComputedStyle(n).fontWeight)>=700,same:Math.abs(n.getBoundingClientRect().top-range.getBoundingClientRect().top)<2,layout:getComputedStyle(e).display}}""")
+  assert dialogue['name'].endswith(':') and dialogue['space'] and dialogue['inline'] and dialogue['bold'] and dialogue['same'] and dialogue['layout']=='block',(oc,dialogue)
+  print('PASS original '+oc+' battle/reunion native sprite scale and inline bold dialogue',flush=True)
+ visual.close()
  fresh.close()
  browser.close()
 server.shutdown()

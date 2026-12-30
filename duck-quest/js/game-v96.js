@@ -4867,6 +4867,7 @@ function renderHeroVisuals(){
   ui.battlefield?.classList.toggle("shiyu-active",isShiyu);
   ui.battlefield?.classList.toggle("angel-active",isAngel);
   ui.battlefield?.classList.toggle("momoko-active",activeCharacterId==="momoko");
+  ui.battlefield?.classList.toggle("npc-hero-active",Boolean(QUEST_NPC_HEROES[activeCharacterId]));
   ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && (currentRun?.area||selectedArea)==="meadow");
   const name=heroDisplayName();
   if(ui.heroNameHome) ui.heroNameHome.textContent=name;
@@ -4888,6 +4889,13 @@ function renderHeroVisuals(){
     renderHeroComposite(ui.battleHeroComposite,idle);
     renderHeroComposite(ui.resultHeroComposite,idle);
     syncMomokoBattleSize();
+    const img=ui.battleHeroComposite?.querySelector("img");
+    if(img&&!img._dqCanvasScale){img._dqCanvasScale=true;img.addEventListener("load",()=>setQuestSpriteCanvasScale(img,ui.battleHeroComposite));}
+    setQuestSpriteCanvasScale(img,ui.battleHeroComposite);
+  }else{
+    const img=ui.peepSprite;
+    if(img&&!img._dqCanvasScale){img._dqCanvasScale=true;img.addEventListener("load",()=>setQuestSpriteCanvasScale(img));}
+    setQuestSpriteCanvasScale(img);
   }
   applyQuestIconBorder(ui.heroSpriteWrap, activeCharacterId);
 }
@@ -5841,6 +5849,7 @@ function startEncounter() {
     setQuestSpriteFrame(ui.battleBg,cfg.backgrounds[currentRun.index]);
     ui.battlefield.classList.toggle("ocean-peep-raised", currentRun.area==="ocean" && (currentRun.index===1 || currentRun.index===2));
   }
+  ui.battlefield?.classList.toggle("npc-hero-active",Boolean(QUEST_NPC_HEROES[activeCharacterId]));
   ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && currentRun?.area==="meadow");
   updateEncounterHeader(encounter);
 
@@ -8516,13 +8525,27 @@ function showFloat(text,type="damage",target="enemy") {
   }, 520);
 }
 
+// One native-pixel display scale for normal humanoid sprites and scene layers.
+function setQuestSpriteCanvasScale(img,box=img){
+  if(img?.naturalHeight&&box)box.style.setProperty("--dq-source-height",img.naturalHeight>1?img.naturalHeight/96:1);
+}
+function sizeQuestSceneSprite(img,character,adjustment={}){
+  if(!img?.naturalWidth||!img.naturalHeight)return;
+  img.classList.add("dq-scaled-scene-sprite");
+  img.classList.toggle("dq-scene-momoko",character==="momoko");
+  img.style.setProperty("--dq-source-height",(img.naturalHeight>1?img.naturalHeight/96:1)*(Number(adjustment.scale)||1));
+  img.style.setProperty("height","calc(var(--dq-scene-base) * var(--dq-source-height))","important");
+  img.style.setProperty("width","auto","important");
+  img.style.setProperty("bottom",adjustment.bottom||"var(--dq-scene-floor)","important");
+  img.style.setProperty("object-fit","contain","important");
+}
 function setMessage(text, speaker) {
   const el = ui.battleMessage;
   if (speaker === undefined) { el.textContent = text; return; }
   el.textContent = '';
   const name = document.createElement('strong');
-  name.textContent = speaker + ': ';
-  el.append(name, document.createTextNode(text));
+  name.textContent = speaker + ':';
+  el.append(name, document.createTextNode(' ' + text));
 }
 
 function returnHome() {
@@ -9330,10 +9353,16 @@ setInterval(()=>{
   const SIBLING_IDLE_FRAMES={miko:['assets/characters/miko/base/idle-1.webp','assets/characters/miko/base/idle-2.webp'],miho:['assets/characters/miho/base/idle-1.webp','assets/characters/miho/base/idle-2.webp']};
   function siblingSprite(who,expression,frame=0){if(expression==='neutral'){const idle=SIBLING_IDLE_FRAMES[who];if(idle?.length)return idle[frame%idle.length]}return SIBLING_SPRITES[who]?.[expression]||SIBLING_SPRITES[who]?.neutral||''}
   function stopSiblingAnimation(){if(siblingIdleTimer){clearInterval(siblingIdleTimer);siblingIdleTimer=null}}
-  function updateSiblingSceneSprites(){const state=siblingDialogueState;if(!state)return;const left=document.querySelector('#siblingLeft'),right=document.querySelector('#siblingRight');if(left)left.src=siblingSprite(state.leftWho,state.leftExpression,siblingIdleIndex);if(right)right.src=siblingSprite(state.rightWho,state.rightExpression,siblingIdleIndex)}
+  function setSiblingSceneFrame(img,who,src){
+    if(!img||!src)return;
+    img.onload=()=>sizeQuestSceneSprite(img,who);
+    setQuestSpriteFrame(img,src);
+    if(img.complete&&img.naturalWidth)sizeQuestSceneSprite(img,who);
+  }
+  function updateSiblingSceneSprites(){const state=siblingDialogueState;if(!state)return;const left=document.querySelector('#siblingLeft'),right=document.querySelector('#siblingRight');setSiblingSceneFrame(left,state.leftWho,siblingSprite(state.leftWho,state.leftExpression,siblingIdleIndex));setSiblingSceneFrame(right,state.rightWho,siblingSprite(state.rightWho,state.rightExpression,siblingIdleIndex))}
   function startSiblingAnimation(){stopSiblingAnimation();siblingIdleIndex=0;updateSiblingSceneSprites();siblingIdleTimer=setInterval(()=>{siblingIdleIndex=(siblingIdleIndex+1)%2;updateSiblingSceneSprites()},520)}
   function showSiblingEvent(){const script=SIBLING_SCRIPTS[activeCharacterId];if(!script)return;const hero=document.querySelector('.peep-combatant');hero?.classList.add('hidden','sibling-spat-hidden-v224');currentEnemy=null;ui.enemyCombatant.classList.add('hidden');ui.enemyCombatant2?.classList.add('hidden');ui.buddyCombatant?.classList.add('hidden');ui.commandGrid.classList.add('hidden');closeCommandWindow();ui.chestLayer.classList.add('hidden');const scene=document.querySelector('#siblingScene'),left=document.querySelector('#siblingLeft'),right=document.querySelector('#siblingRight');scene?.classList.add('sibling-spat-v224');scene?.classList.remove('hidden');scene?.setAttribute('aria-hidden','false');left?.classList.add('sibling-left-v224');right?.classList.add('sibling-right-v224');const leftWho=activeCharacterId,rightWho=activeCharacterId==='miko'?'miho':'miko';if(left)left.alt=leftWho==='miko'?'Miko':'Miho';if(right)right.alt=rightWho==='miko'?'Miko':'Miho';siblingDialogueState={script,leftWho,rightWho,leftExpression:'neutral',rightExpression:'neutral'};siblingDialogueIndex=0;startSiblingAnimation();renderSiblingLine();}
-  function renderSiblingLine(){const state=siblingDialogueState;if(!state)return;const line=state.script[siblingDialogueIndex];if(!line)return;const side=line.who===state.leftWho?'left':'right';state[`${side}Expression`]=line.expression;const img=document.querySelector(side==='left'?'#siblingLeft':'#siblingRight');if(img)img.src=siblingSprite(line.who,line.expression);setMessage(line.text, line.speaker);const holder=ui.eventChoiceActions;holder.innerHTML='';const b=document.createElement('button');b.type='button';b.className='pixel-button primary';const last=siblingDialogueIndex>=state.script.length-1;b.textContent=last?'Fight!':'Next';b.addEventListener('click',()=>{if(last)beginSiblingBattle();else{siblingDialogueIndex++;renderSiblingLine()}});const row=document.createElement('div');row.className='sibling-dialogue-actions';row.appendChild(b);holder.appendChild(row);holder.classList.remove('hidden');ui.battleUi?.classList.add('event-mode');}
+  function renderSiblingLine(){const state=siblingDialogueState;if(!state)return;const line=state.script[siblingDialogueIndex];if(!line)return;const side=line.who===state.leftWho?'left':'right';state[`${side}Expression`]=line.expression;const img=document.querySelector(side==='left'?'#siblingLeft':'#siblingRight');setSiblingSceneFrame(img,line.who,siblingSprite(line.who,line.expression));setMessage(line.text, line.speaker);const holder=ui.eventChoiceActions;holder.innerHTML='';const b=document.createElement('button');b.type='button';b.className='pixel-button primary';const last=siblingDialogueIndex>=state.script.length-1;b.textContent=last?'Fight!':'Next';b.addEventListener('click',()=>{if(last)beginSiblingBattle();else{siblingDialogueIndex++;renderSiblingLine()}});const row=document.createElement('div');row.className='sibling-dialogue-actions';row.appendChild(b);holder.appendChild(row);holder.classList.remove('hidden');ui.battleUi?.classList.add('event-mode');}
   function beginSiblingBattle(){const opponent=activeCharacterId==='miko'?'sibling-miho':'sibling-miko';stopSiblingAnimation();document.querySelector('.peep-combatant')?.classList.remove('hidden','sibling-spat-hidden-v224');document.querySelector('#siblingScene')?.classList.add('hidden');document.querySelector('#siblingScene')?.setAttribute('aria-hidden','true');hideEventChoices();ui.enemyCombatant.classList.remove('hidden');ui.commandGrid.classList.remove('hidden');startEnemy(opponent,{suppressIntro:true});ui.battlefield?.classList.add('sibling-battle-v230');ui.enemySprite?.classList.add('sibling-opponent-v230');currentEnemy.uncatchable=true;currentEnemy.siblingCharacterId=opponent.endsWith('miko')?'miko':'miho';currentEnemy.siblingAttackBuffTurns=0;currentEnemy.siblingAttackMultiplier=1;currentEnemy.siblingBuffUsed=false;setMessage(`Sibling Spat! ${currentEnemy.name} is ready to fight!`);}
 
   const oldCatchRate=buddyPonCatchRate;buddyPonCatchRate=function(pon,enemy){if(enemy?.uncatchable)return 0;return oldCatchRate(pon,enemy)};
@@ -9858,7 +9887,8 @@ setInterval(()=>{
         setQuestSpriteFrame(ui.battleBg,cfg.backgrounds[currentRun.index]);
         ui.battlefield.classList.toggle('ocean-peep-raised', currentRun.area==='ocean' && (currentRun.index===1 || currentRun.index===2));
       }
-      ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && currentRun?.area==="meadow");
+      ui.battlefield?.classList.toggle("npc-hero-active",Boolean(QUEST_NPC_HEROES[activeCharacterId]));
+  ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && currentRun?.area==="meadow");
       updateEncounterHeader(encounter);
       ui.peepLevelCombat.textContent=`Lv. ${activeHeroProgress().level}`;
       renderPeepHp();
@@ -9893,7 +9923,8 @@ setInterval(()=>{
         setQuestSpriteFrame(ui.battleBg,cfg.backgrounds[currentRun.index]);
         ui.battlefield.classList.toggle('ocean-peep-raised', currentRun.area==='ocean' && (currentRun.index===1 || currentRun.index===2));
       }
-      ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && currentRun?.area==="meadow");
+      ui.battlefield?.classList.toggle("npc-hero-active",Boolean(QUEST_NPC_HEROES[activeCharacterId]));
+  ui.battlefield?.classList.toggle("momoko-meadow-v424",activeCharacterId==="momoko" && currentRun?.area==="meadow");
       updateEncounterHeader(encounter);
       ui.peepLevelCombat.textContent=`Lv. ${activeHeroProgress().level}`;
       renderPeepHp();

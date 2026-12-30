@@ -46,13 +46,7 @@
   .angel-demon-next{width:100%;min-height:44px}
   `;document.head.appendChild(style);
  function sizeSceneSprite(img){
-  const battlefield=document.querySelector('#battlefield');
-  if(!img||!battlefield||!img.naturalWidth||!img.naturalHeight)return;
-  const referenceHeight=96;
-  const referenceDisplayHeight=Math.max(120,battlefield.clientHeight*0.76);
-  const sourcePixelScale=referenceDisplayHeight/referenceHeight;
-  img.style.width=`${Math.round(img.naturalWidth*sourcePixelScale)}px`;
-  img.style.height=`${Math.round(img.naturalHeight*sourcePixelScale)}px`;
+  sizeQuestSceneSprite(img,img?.id==="siblingLeft"?"angel":"demon");
  }
  function setSceneSpriteSource(img,src){
   if(!img||!src)return;
