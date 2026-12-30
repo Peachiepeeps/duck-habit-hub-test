@@ -333,9 +333,19 @@ ${H} #crafterPanel :is(.crafter-intro strong,.crafter-intro p,.crafter-item-card
 ${H} #duckipediaPanel :is(.tc-pack-bar>div,.tc-pack-bar>div>strong,.tc-pack-bar>div>div,.tc-dust-line-v262 strong,.tc-pack-chances,.tc-toolbar>strong,.tc-toolbar>label:not(.tc-toggle),.tc-entry-label,.tc-owned,.tc-empty,.tc-craft-status-v262,.tc-craft-heading-v262){
   color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
 }
+/* Populated Crafter badges and a card's nested details have their own surfaces. */
+${H} #crafterPanel .crafter-discovered-count{background:#fff0bc!important;color:#624716!important}
+${H} #crafterPanel .crafter-missing-toggle{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #crafterPanel .crafter-missing-toggle.active{background:var(--hub-panel-accent)!important;color:var(--ink)!important}
+${H} .tc-detail-layer .tc-detail-card{background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} .tc-detail-layer :is(#tcDetailBody>h2,#tcDetailBody>p,#tcDetailBody>p strong,.tc-lilguys-variants>strong){color:var(--ink)!important;text-shadow:none!important;opacity:1!important}
+${H} .tc-detail-layer :is(.tc-detail-close,.tc-detail-fav,.tc-detail-workshop-v264,.tc-lilguys-variant-chip){background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} .tc-detail-layer .tc-lilguys-variant-chip :is(span,small){color:var(--ink)!important}
+${H} .tc-detail-layer .tc-lilguys-variant-chip:disabled{opacity:1!important;box-shadow:none!important;border-color:var(--hub-muted)!important}
+${H} #duckipediaPanel #tcPackCount{color:var(--ink)!important}
 ${H} #shopPanel .shop-item-copy>strong{white-space:normal!important;overflow-wrap:anywhere;display:block}
-${H} #wingDuckPicker .wing-duck-clear,
-${H} #duckipediaPanel :is(.tc-open-pack,.tc-craft-button-v262){background:var(--hub-button)!important;color:var(--hub-button-text)!important;border-color:var(--hub-border)!important;border-style:solid!important}
+${H} #wingDuckPicker .wing-duck-clear{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;border-style:solid!important}
+${H} #duckipediaPanel :is(.tc-open-pack,.tc-craft-button-v262){background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;border-style:solid!important}
 ${H} :is(#wingDuckPicker .wing-duck-clear,#duckipediaPanel .tc-open-pack):disabled{opacity:1!important;box-shadow:none!important;border-color:var(--hub-muted)!important;background:var(--hub-panel)!important;color:var(--ink)!important}
 ${H} #duckipediaPanel :is(.tc-toolbar select,.tc-toggle){background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
 ${H} #taskFormPanel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
