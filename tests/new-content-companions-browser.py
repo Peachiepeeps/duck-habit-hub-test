@@ -268,9 +268,9 @@ with sync_playwright() as p:
  page.wait_for_function("()=>!!document.querySelector('[data-companion=fuwafuwa]')")
  page.wait_for_function("""()=>{const im=document.querySelector('[data-companion=fuwafuwa] img');return im?.complete&&im.naturalWidth>0}""")
  # Compare exact rendered data URL pixels to the upper-body band of the original source.
- crop=page.evaluate("""async()=>{const im=document.querySelector('[data-companion=fuwafuwa] img'),src=new Image();src.src='../assets/companions/Fuwa-Fuwa.png';await src.decode();const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;const x=c.getContext('2d');x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,x1=-1,y0=c.height,y1=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++)if(d[(y*c.width+i)*4+3]>16){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,y);y1=Math.max(y1,y)}const ch=Math.round((y1-y0+1)*.62);let l=c.width,r=-1;for(let y=y0;y<y0+ch;y++)for(let i=x0;i<=x1;i++)if(d[(y*c.width+i)*4+3]>16){l=Math.min(l,i);r=Math.max(r,i)}const cw=r-l+1,z=Math.max(cw,ch),expected=document.createElement('canvas');expected.width=expected.height=z;expected.getContext('2d').drawImage(src,l,y0,cw,ch,Math.round((z-cw)/2),Math.max(0,z-ch-Math.round(z*.08)),cw,ch);return {match:im.src===expected.toDataURL(),size:im.naturalWidth,full:y1-y0+1}}""")
+ crop=page.evaluate("""async()=>{const im=document.querySelector('[data-companion=fuwafuwa] img'),src=new Image();src.src='../assets/companions/Fuwa-Fuwa.png';await src.decode();const c=document.createElement('canvas');c.width=src.naturalWidth;c.height=src.naturalHeight;const x=c.getContext('2d');x.drawImage(src,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,x1=-1,y0=c.height,y1=-1;for(let y=0;y<c.height;y++)for(let i=0;i<c.width;i++)if(d[(y*c.width+i)*4+3]>16){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,y);y1=Math.max(y1,y)}const ch=Math.round((y1-y0+1)*.78);let l=c.width,r=-1;for(let y=y0;y<y0+ch;y++)for(let i=x0;i<=x1;i++)if(d[(y*c.width+i)*4+3]>16){l=Math.min(l,i);r=Math.max(r,i)}r=Math.min(r,x0+Math.round((x1-x0+1)*.76)-1);const cw=r-l+1,z=Math.max(cw,ch),expected=document.createElement('canvas');expected.width=expected.height=z;expected.getContext('2d').drawImage(src,l,y0,cw,ch,Math.round((z-cw)/2),0,cw,ch);return {match:im.src===expected.toDataURL(),size:im.naturalWidth,full:y1-y0+1}}""")
  assert crop['match'] and crop['size']<crop['full'],crop
- print('PASS Fuwa battle icon uses exact original centered upper-body crop, not full sprite',flush=True)
+ print('PASS Fuwa battle icon uses exact original top-aligned head-to-mid-torso crop, not full sprite',flush=True)
  click('[data-companion=fuwafuwa]')
  assert 'Petal Protect' in page.locator('#companionEffectDialog').inner_text() and 'Used this run' in page.locator('#companionEffectDialog').inner_text()
  click('.cb-effect-close')
@@ -406,6 +406,12 @@ with sync_playwright() as p:
  assert boundary=={'locked':True,'unlocked':True,'old':True,'ids':35,'total':54},boundary
  q.evaluate("()=>{syncQuestThemeIntoHubSave();persistAll();openUiThemePicker()}")
  assert q.locator('[data-theme-id^=character-]').count()==35
+ names=q.evaluate("()=>QUEST_UI_THEMES.filter(t=>t.requirement?.character||t.requirement?.npc).map(t=>({name:t.name,expected:questCharacterName(t.requirement.character||t.requirement.npc)+\"'s Theme\"}))")
+ assert len(names)==40 and all(x['name']==x['expected'] for x in names),names
+ assert q.locator('.ui-theme-card-copy small').count()==0
+ assert q.locator('.ui-theme-card').first.evaluate("e=>e.getBoundingClientRect().height<=90")
+ assert q.evaluate("()=>questThemeRequirementText(questUiThemeById('character-shin'))")=='Encounters: 10/10'
+ print('PASS uniform 40 character theme names, compact cards and condensed requirements',flush=True)
  palette_data=q.evaluate("()=>Object.fromEntries(DuckieCharacterThemes.map(t=>[t.id,t.swatches]))")
  assert len(palette_data)==35 and all(len(v)==5 and len(set(v))==5 for v in palette_data.values()),palette_data
  expected_palettes={'character-shiyu': ['#fff7eb', '#f5d9ff', '#ffe5e9', '#473325', '#d4bfb2'], 'character-angel': ['#454545', '#e9d9fa', '#8249bf', '#212121', '#f5f0fa'], 'character-momoko': ['#faefde', '#ffc2d0', '#f2c888', '#423326', '#ede39f'], 'character-lukio': ['#5d618f', '#e7a7bf', '#bababa', '#34465e', '#a8c7a6'], 'character-shinobu': ['#faecdc', '#db6366', '#a9bf8d', '#36230e', '#c7a997'], 'character-cheryln': ['#fffae5', '#e8d1ba', '#fff485', '#38332c', '#666462'], 'character-hibiki': ['#fff3f0', '#ffd287', '#ffbcab', '#9e1f00', '#e0c3ad'], 'character-devlin': ['#fcf5f6', '#a9b5c2', '#8e9499', '#3d4145', '#d9b9a0'], 'character-yuzuru': ['#fafeff', '#ceeaf5', '#e6c5fa', '#170a57', '#ffbdf5'], 'character-westley': ['#474747', '#fcf438', '#fffbad', '#40403c', '#fffff2'], 'character-circe': ['#47454d', '#b8f2e6', '#ffcce6', '#3e0e61', '#b383d6'], 'character-quin': ['#f2e0d5', '#c5e6ba', '#c6e3f5', '#4d2c1d', '#ffc9de'], 'character-kiri': ['#3e3842', '#c270db', '#ffade6', '#710791', '#9e6e62'], 'character-midori': ['#4e5251', '#a2e3b0', '#7ac28a', '#263f3d', '#f28d8d'], 'character-luka': ['#4b5254', '#7fc8f5', '#578cad', '#093047', '#77828d'], 'character-cybil': ['#f7fafc', '#4c6170', '#b9d9ee', '#2a2f33', '#f5c39d'], 'character-nico': ['#471d27', '#a11230', '#474247', '#171417', '#755449'], 'character-nene': ['#fcf2f6', '#ffe0ec', '#ffa6c8', '#4c021f', '#f55d97'], 'character-moriko': ['#f7eadf', '#d87579', '#bd4d52', '#3b0a01', '#94c27e'], 'character-jenson': ['#fcfbf7', '#9c9c9c', '#a8b3c4', '#0e1429', '#f7f3da'], 'character-shin': ['#fcfff0', '#abede3', '#a7b57b', '#1a2e2b', '#e3a19e'], 'character-bubble': ['#fffafc', '#ffbad8', '#c3edfa', '#473644', '#f7b0c1'], 'character-lain': ['#423c32', '#9ffc7e', '#5fab43', '#29342a', '#496136'], 'character-tamao': ['#fbf5ff', '#b96cf0', '#bd518b', '#170c06', '#755948'], 'character-ranger': ['#1f1f1f', '#ffde70', '#ff9e4a', '#0a0907', '#f0ede4'], 'character-lovell': ['#faffff', '#bdbfbf', '#dbcaef', '#32303d', '#e3dacc'], 'character-collin': ['#edf7fa', '#b0b0b0', '#facc9d', '#0e1b36', '#6985c2'], 'character-beau': ['#292929', '#4d945f', '#8a6853', '#331a09', '#e8cc76'], 'character-ein': ['#fffbed', '#e3dab1', '#bda08e', '#362b20', '#edb8ca'], 'character-ideno': ['#38383b', '#cc6758', '#7c87c2', '#131424', '#f5f5fc'], 'character-hinaru': ['#faf3e8', '#fcbe72', '#dbc4af', '#452701', '#f0dd89'], 'character-yukine': ['#292938', '#9ddff5', '#a1f0b0', '#0a0a3d', '#f2f2f7'], 'character-demon': ['#f7feff', '#b1ebfa', '#647fe3', '#453700', '#ffea94'], 'character-minako': ['#fff9e0', '#ffec9e', '#ffcd99', '#302511', '#ffc7d1'], 'character-osamu': ['#fff5df', '#d47c39', '#9c7959', '#592a06', '#ebce44']}
@@ -444,6 +450,36 @@ with sync_playwright() as p:
   module.close()
  print('PASS 35 character themes unlock independently at 10, original unlock preserved, text contrast across palette surfaces, actual equip persisted into Hub and all seven separate game routes',flush=True)
 
+ # Independently test the direct TEST-only unlock-all button; no actual encounter
+ # counters or progression may change, including unsaved developer form controls.
+ shortcut=browser.new_context(service_workers='block',viewport={'width':390,'height':844})
+ shortcut.route('**/*',route)
+ u=shortcut.new_page()
+ u.goto(URL+'/index.html',wait_until='domcontentloaded')
+ u.wait_for_function("()=>!!window.DuckieUiThemeIds&&!!DuckieCompanionHome")
+ u.evaluate("([k,live])=>{save.duckQuest={uiTheme:'peep-picnic',uiThemesUnlocked:['classic-cream','peep-picnic'],testProgress:42};save.coins=1234;save.testThemeSentinel='keep';persist();localStorage.setItem(live,'LIVE-THEME-SENTINEL');openSaveData()}",[SAVE,LIVE])
+ u.locator('#developerProfile summary').evaluate('e=>e.click()')
+ u.wait_for_function("()=>document.querySelector('#developerProfile details').open&&document.querySelector('[name=coins]').value==='1234'")
+ pre=u.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
+ u.locator('[name=coins]').fill('987654')
+ u.evaluate("k=>{const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key===k)throw Error('TEST quota');return orig.call(this,key,value)};try{document.querySelector('#testUnlockAllThemes').click()}finally{Storage.prototype.setItem=orig}}",SAVE)
+ assert 'Could not save' in u.locator('#developerProfile output').inner_text()
+ assert u.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)==pre
+ u.locator('#testUnlockAllThemes').evaluate('e=>e.click()')
+ after=u.evaluate('k=>JSON.parse(localStorage.getItem(k))',SAVE)
+ ids=u.evaluate('()=>DuckieUiThemeIds')
+ assert len(ids)==54 and set(after['duckQuest']['uiThemesUnlocked'])==set(ids)
+ assert after['duckQuest']['uiTheme']=='peep-picnic'
+ after['duckQuest']['uiThemesUnlocked']=pre['duckQuest']['uiThemesUnlocked']
+ assert after==pre,(after,pre)
+ assert u.evaluate('k=>localStorage.getItem(k)',LIVE)=='LIVE-THEME-SENTINEL'
+ u.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
+ u.wait_for_function("()=>typeof openUiThemePicker==='function'")
+ u.evaluate('()=>openUiThemePicker()')
+ assert u.locator('.ui-theme-card.unlocked').count()==54
+ assert u.locator('[data-theme-id=peep-picnic]').get_attribute('aria-pressed')=='true'
+ shortcut.close()
+ print('PASS TEST unlock-all 54 themes, failure rollback, unchanged selected theme/entire other save and live sentinel, persisted Quest picker',flush=True)
  fresh.close()
  browser.close()
 server.shutdown()
