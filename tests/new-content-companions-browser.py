@@ -953,7 +953,10 @@ with sync_playwright() as p:
   polish.wait_for_function("()=>currentRun?.mode==='endless'&&currentRun.floor===1&&!!currentEnemy&&!actionLocked")
   polish.locator('#attackMenuButton').evaluate('e=>e.click()')
   polish.locator('#commandWindow[data-kind=attack]').wait_for(state='visible')
-  audit_state(polish,'Quest actual Floor 1 battle Attack menu',['#commandWindowTitle','#commandWindow .skill-button strong','#commandWindow .skill-button span'],'quest')
+  # The legacy battle title is intentionally hidden; audit the real visible Back and move labels.
+  assert polish.locator('#commandWindowTitle').text_content()=='Attack'
+  audit_state(polish,'Quest actual Floor 1 battle Attack menu',['#closeCommandWindow','#commandWindow .skill-button strong','#commandWindow .skill-button span'],'quest')
+  assert polish.evaluate("""()=>{const old=questSave.uiTheme,menu=document.querySelector('#commandWindow');try{return DuckieUiThemeIds.every(id=>{questSave.uiTheme=id;applyQuestUiTheme();return getComputedStyle(menu,'::before').backgroundColor===getComputedStyle(menu).backgroundColor})}finally{questSave.uiTheme=old;applyQuestUiTheme()}}""")
   print('PASS actual Continue from Floor 1 starts a battle',flush=True)
   print('PASS focused Quest shiny colors, removed broken navigation and crisp action labels',flush=True)
  except Exception as exc:
