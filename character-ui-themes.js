@@ -113,6 +113,9 @@
     const ink=contrast("#ffffff",color)>contrast("#000000",color)?"#ffffff":"#000000";
     return `body[data-quest-theme="${t.id}"]{--dd-shiny-surface:${color};--dd-shiny-ink:${ink}}`;
   }).join("\n");
+  // Dedicated action roles for all Hub themes, including legacy themes whose
+  // original CSS variables intentionally stay unchanged.
+  style.textContent+="\n"+moduleThemes.map(t=>`body.dd-themed-hub[data-quest-theme="${t.id}"]{--dd-polish-action:${t.palette.primary};--dd-polish-action-ink:${t.palette.primaryInk}}`).join("\n");
   document.head.appendChild(style);
   // Separate mini-game documents use the same saved selection without writing a save.
   // Apply only to UI chrome, never to sprite artwork, gameplay tiles or drink controls.
@@ -142,6 +145,16 @@
           html #cafeQuickNav button{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
           html #cafeStationPlainTitle{color:${p.ink}!important;text-shadow:none!important}
           html:not(.resultPreviewMode) .showcase::before{background:${p.paper}!important}
+          /* Flavor shelf: theme the chooser, not the pale bottle tiles or artwork. */
+          html body #flavorOverlay.open{background:${p.paper}!important;color:${p.ink}!important}
+          html body #flavorOverlay .flavorCard:not(.blank){background:#fff!important;color:#35262c!important}
+          html body #flavorOverlay .rowName{color:${p.ink}!important;text-shadow:none!important}
+          html body #flavorOverlay .rowName.cafeFavoritePick{color:${p.dark?'#ffc2df':'#a11158'}!important}
+          html body #flavorOverlay .shelfHeader :is(h2,p){color:${p.ink}!important}
+          /* The labels are printed on fixed pale bin artwork, not theme surfaces. */
+          html body .binHit.cafeFavoritePick span{color:#a11158!important;font-weight:1000!important;text-shadow:none!important}
+          /* Bright pink fill and a thin white edge stand out from the existing pink outline. */
+          html body .swatch.cafeFavoritePick::before{color:#ff1681!important;font-size:13px!important;text-shadow:0 1px #fff,1px 0 #fff,-1px 0 #fff,0 -1px #fff!important}
           /* Toppings preview: one coherent surface; labels sit on painted cream bins. */
           .previewRow{background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
           html body .previewRow .previewText{background:transparent!important;color:${p.ink}!important}
@@ -417,6 +430,13 @@ ${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288{
 }
 ${Q} #eventChoiceActions.gimmick-choice-panel-v294 #gimmickMenuV288 > :is(strong,p){color:var(--brown)!important;text-shadow:none!important}
 
+/* v24.546 phone polish: actual Tasks header, Task Shop purchase controls
+   and three Dailies state/action rows. Preserve the original icons and palettes. */
+${H} #tasksPanel .tasks-header-v257 h1{color:var(--ink)!important;text-shadow:none!important;opacity:1!important}
+${H} #dailiesPanel .shopping-state{margin-top:10px;background:var(--paper)!important;color:var(--ink)!important;border:1px solid var(--hub-border)!important}
+${H} #dailiesPanel .shopping-state :is(strong,p),${H} #dailiesPanel .daily-small-note{color:var(--ink)!important;text-shadow:none!important;opacity:1!important}
+${H} :is(#taskShopPanel .task-shop-item-foot-v254 button:not(.task-dresser-button-v260):not(.task-customize-btn-v393),#dailiesPanel .daily-card .daily-main-button){background:var(--dd-polish-action)!important;color:var(--dd-polish-action-ink)!important;border:2px solid var(--hub-border-strong)!important;text-shadow:none!important;opacity:1!important}
+${H} :is(#taskShopPanel .task-shop-item-foot-v254 button:disabled,#dailiesPanel .daily-card .daily-main-button:disabled){background:var(--paper)!important;color:var(--ink)!important;border:2px dashed var(--hub-border)!important;opacity:1!important}
 /* Hub: cards which previously kept a light legacy fill while inheriting dark ink. */
 ${H} :is(#statusPanel .status-rank-card,#statusPanel .status-coin-earned-card,#taskFormPanel .task-form-card,#wingDuckPicker .wing-duck-picker-card,#crafterPanel .crafter-intro,#crafterPanel .crafter-item-card,#achievementsPanel .achievement-tabs,#duckipediaPanel .tc-pack-bar,#duckipediaPanel .tc-toolbar,#duckipediaPanel .tc-craft-panel-v262,#duckipediaPanel .tc-lilguys-dustbar){
   background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;

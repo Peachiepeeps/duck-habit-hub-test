@@ -449,8 +449,8 @@ with sync_playwright() as p:
  # opaque card/tab surfaces, not the theoretical swatch table.  All themes.
  audit_failures=[]
  hub_checks=[
-  ('Tasks','tasks','.task-tab,.task-empty strong,.task-empty p'),
-  ('Dailies','dailies','.daily-card-title span,.daily-card-title h2'),
+  ('Tasks','tasks','.tasks-header-v257 h1,.task-tab,.task-empty strong,.task-empty p'),
+  ('Dailies','dailies','.daily-card-title span,.daily-card-title h2,.shopping-state strong,.shopping-state p,.daily-main-button,.daily-small-note'),
   ('Inventory','inventory','.inventory-tab,.inventory-category-heading strong,.inventory-category-heading div>span,.inventory-item-card strong,.inventory-item-quantity'),
   ('Shop','shop','.shop-tab,.shop-intro strong,.shop-intro p,.shop-item-copy>strong,.shop-item-price,.shop-item-owned'),
   ('Crafter','crafter','.crafter-tab'),
@@ -518,6 +518,21 @@ with sync_playwright() as p:
    print('FAIL readability '+label,issues[:25],flush=True)
    audit_failures.append((label,len(issues),issues[:10]))
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
+ # v24.546: actual Dailies spacing and Task Shop action contrast.
+ try:
+  q.evaluate("()=>openDailies()")
+  q.locator('#dailiesPanel').wait_for(state='visible')
+  assert q.evaluate("""()=>[...document.querySelectorAll('#dailiesPanel .daily-card')].every(card=>card.querySelector('.shopping-state').getBoundingClientRect().top-card.querySelector('.daily-card-top').getBoundingClientRect().bottom>=9)""")
+  q.evaluate("()=>openTasks()")
+  q.locator('#openTaskShopButton').evaluate('e=>e.click()')
+  q.locator('#taskShopPanel').wait_for(state='visible')
+  audit_state(q,'Task Shop purchase buttons',['.task-shop-item-foot-v254 button:not(.task-dresser-button-v260):not(.task-customize-btn-v393)'],'hub')
+  q.locator('#closeTaskShop').evaluate('e=>e.click()')
+ except Exception as exc:
+  print('FAIL v24.546 Hub polish',str(exc),flush=True)
+  audit_failures.append(('v24.546 Hub execution',str(exc)))
+ finally:
+  q.evaluate("()=>closePanels()")
  # Reopen actual Hub nested forms and populated rank/crafter panels. The
  # source fixture remains disposable; no change is written to a player save.
  try:
@@ -606,6 +621,11 @@ with sync_playwright() as p:
   assert mod.evaluate("()=>getComputedStyle(document.querySelector('#startDrink')).backgroundColor!==getComputedStyle(document.querySelector('#duckieDaysCafeBackHome')).backgroundColor")
   mod.locator('#startDrink').click()
   mod.locator('#previewOrderTitle').wait_for(state='visible')
+  # Seed the next-order customer in the disposable context, then use the
+  # normal order renderer (no synthetic DOM or saved progress).
+  mod.evaluate("""()=>{const favorite=CAFE_BEAR_FAVORITES[selectedBear].customers.find(n=>CUSTOMER_SPRITES.some(c=>c.name===n));customerBag.push(CUSTOMER_SPRITES.find(c=>c.name===favorite));prepareOrder()}""")
+  assert mod.evaluate("""()=>{const e=document.querySelector('#orderPreview .cafeScene.bearFavoriteCustomer .counterBear');if(!e)return false;const p=getComputedStyle(e,'::after'),sheet=document.getElementById('duckieBearFavoriteStylesV389').sheet,anim=[...sheet.cssRules].find(r=>r.name==='baoFavoriteHeart');return Math.abs(parseFloat(p.left)-e.clientWidth/2)<2&&[...anim.cssRules].every(r=>r.style.transform.startsWith('translate(-50%,')&&!r.style.transform.includes('rotate'))}""")
+  print('PASS actual favorite customer heart centered with vertical-only movement',flush=True)
   # Use the real order and station-complete protocol from its actual iframe;
   # the station touch gestures themselves are not covered by this fixture.
   before=mod.evaluate("()=>{localStorage.setItem(BAO_PERFECT_ORDERS_KEY,'7');return getCafePerfectOrders()}")
@@ -616,14 +636,24 @@ with sync_playwright() as p:
    mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"&&frame.srcdoc===STATIONS_RAW[s]',arg=current)
    mod.wait_for_function("()=>!!frame.contentDocument?.getElementById('dd-station-theme')")
    assert mod.evaluate("()=>{const d=frame.contentDocument,w=d.defaultView,n=d.querySelector('#cafeQuickNav button');return !!n&&w.getComputedStyle(n).backgroundColor===getComputedStyle(document.body).getPropertyValue('--dd-theme-button').trim().replace(/#([0-9a-f]{6})/i,(_,v)=>'rgb('+v.match(/../g).map(h=>parseInt(h,16)).join(', ')+')')}")
+   if current=='flavor':
+    mod.frame_locator('#stationFrame').locator('#selectFlavor').evaluate('e=>e.click()')
+    mod.frame_locator('#stationFrame').locator('#flavorOverlay.open').wait_for(state='visible')
+    checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,p=w.getComputedStyle(d.querySelector('#flavorOverlay.open')),tile=w.getComputedStyle(d.querySelector('.flavorCard:not(.blank)')),paper=getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim(),rgb=paper.replace(/#([0-9a-f]{6})/i,(_,v)=>'rgb('+v.match(/../g).map(h=>parseInt(h,16)).join(', ')+')');if(p.backgroundColor!==rgb||tile.backgroundColor!=='rgb(255, 255, 255)')bad.push({id,panel:p.backgroundColor,tile:tile.backgroundColor,expected:rgb})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
+    assert not checks,checks
+    print('PASS actual flavor overlay and white bottle tiles on 54 palettes',flush=True)
    if current=='toppings':
-    checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,c=s=>w.getComputedStyle(d.querySelector(s));const bg=c('.previewRow').backgroundColor;const text=c('.previewText');const label=c('.binHit span');const cup=c('.cupStage');const matrix=new DOMMatrix(cup.transform==='none'?undefined:cup.transform);if(text.backgroundColor!=='rgba(0, 0, 0, 0)'||text.color!==c('.previewRow').color||label.color!=='rgb(74, 48, 54)'||matrix.f!==0||bg==='rgba(0, 0, 0, 0)')bad.push({id,bg,textBg:text.backgroundColor,textColor:text.color,parentColor:c('.previewRow').color,labelColor:label.color,cupTransform:cup.transform})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
+    mod.frame_locator('#stationFrame').locator('.binHit.cafeFavoritePick').first.wait_for(state='visible')
+    checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,c=s=>w.getComputedStyle(d.querySelector(s));const bg=c('.previewRow').backgroundColor;const text=c('.previewText');const label=c('.binHit:not(.cafeFavoritePick) span');const favorite=c('.binHit.cafeFavoritePick span');const cup=c('.cupStage');const matrix=new DOMMatrix(cup.transform==='none'?undefined:cup.transform);if(text.backgroundColor!=='rgba(0, 0, 0, 0)'||text.color!==c('.previewRow').color||label.color!=='rgb(74, 48, 54)'||favorite.color!=='rgb(161, 17, 88)'||matrix.f!==0||bg==='rgba(0, 0, 0, 0)')bad.push({id,bg,textBg:text.backgroundColor,textColor:text.color,parentColor:c('.previewRow').color,labelColor:label.color,cupTransform:cup.transform})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
     assert not checks,checks
     print('PASS active toppings frame surface, label ink and centered cup on 54 palettes',flush=True)
    mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
    if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
    else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
   mod.wait_for_function("()=>station==='finish'&&frame.contentDocument?.readyState==='complete'")
+  mod.frame_locator('#stationFrame').locator('.swatch.cafeFavoritePick').first.wait_for(state='visible')
+  assert mod.evaluate("""()=>{const d=frame.contentDocument,w=d.defaultView,target=d.querySelector('.swatch.cafeFavoritePick');return w.getComputedStyle(target,'::before').color==='rgb(255, 22, 129)'&&w.getComputedStyle(target,'::before').fontSize==='13px'}""")
+  print('PASS actual finishing favorite color heart is bright pink with larger marker',flush=True)
   readiness=mod.evaluate("()=>({mode:cafeOrderMode,order,state,checks:{base:state.base===order.base,sweetness:Math.abs(state.sweetness-order.sweetness)<=5,flavor:state.flavor===order.flavor,ice:normalizeIceForBase(state.base,state.ice)===normalizeIceForBase(order.base,order.ice),toppings:toppingsMatch(state.toppings,order.toppings)}})")
   print('Bao order before completion',readiness,flush=True)
   mod.evaluate("""()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""")
