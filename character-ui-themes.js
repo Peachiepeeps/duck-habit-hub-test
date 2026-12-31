@@ -99,12 +99,20 @@
       "--ink":p.ink,"--paper":p.paper,"--pink":p.primary,"--pink-dark":p.muted,"--shadow":"0 6px 0 "+mix(p.border,p.paper,.65),
       "--hub-bg-a":p.bg,"--hub-bg-b":p.bg2,"--hub-stage":p.paper,"--hub-panel":p.paper,"--hub-panel-soft":p.soft,"--hub-panel-accent":p.selected,"--hub-border":p.border,"--hub-border-strong":p.border,"--hub-button":p.button,"--hub-button-secondary":p.soft,"--hub-button-text":p.ink,"--hub-button-secondary-text":p.ink,"--hub-muted":p.muted,"--hub-chip":p.selected,
       "--cream":p.paper,"--deep-pink":p.muted,"--brown":p.ink,"--brown-2":p.muted,"--panel":p.paper,"--border":p.border,"--quest-bg-a":p.bg,"--quest-bg-b":p.bg2,"--quest-surface":p.paper,"--quest-surface-2":p.soft,"--quest-soft":p.soft,"--quest-button":p.button,"--quest-selected":p.selected,"--quest-accent":p.primary,"--quest-accent-2":p.secondary,"--quest-muted":p.muted,"--quest-title-shadow":p.paper,
-      "--dd-theme-ability-ink":p.abilityInk,"--dd-theme-primary-ink":p.primaryInk,"--dd-theme-secondary-ink":p.secondaryInk,"--dd-theme-inventory":p.inventory,"--dd-theme-inventory-ink":p.inventoryInk,"--dd-theme-paper":p.paper,"--dd-theme-ink":p.ink,"--dd-theme-muted":p.muted,"--dd-theme-border":p.border,"--dd-theme-bg":p.bg,"--dd-theme-bg2":p.bg2,"--dd-theme-soft":p.soft,"--dd-theme-button":p.button,"--dd-theme-selected":p.selected
+      "--dd-theme-primary":p.primary,"--dd-theme-secondary":p.secondary,"--dd-theme-ability-ink":p.abilityInk,"--dd-theme-primary-ink":p.primaryInk,"--dd-theme-secondary-ink":p.secondaryInk,"--dd-theme-inventory":p.inventory,"--dd-theme-inventory-ink":p.inventoryInk,"--dd-theme-paper":p.paper,"--dd-theme-ink":p.ink,"--dd-theme-muted":p.muted,"--dd-theme-border":p.border,"--dd-theme-bg":p.bg,"--dd-theme-bg2":p.bg2,"--dd-theme-soft":p.soft,"--dd-theme-button":p.button,"--dd-theme-selected":p.selected
     };
   }
   const style=document.createElement("style");
   style.id="dd-character-theme-style";
   style.textContent=moduleThemes.map(t=>`html[data-dd-character-theme="${t.id}"]${themes.includes(t)?`,body[data-quest-theme="${t.id}"]`:hubFallback.has(t.id)?`,body.dd-themed-hub[data-quest-theme="${t.id}"]`:""}{${Object.entries(variables(t.palette)).map(([k,v])=>k+":"+v).join(";")}}`).join("\n");
+
+  // Shiny collection tiles use the final displayed swatch, not a universal gold.
+  const legacyShiny={"classic-cream":"#8c625d","peep-picnic":"#9ed8cb","miko-moonlight":"#d6bd72","io-sweetheart":"#f4b5c9","miho-tea-room":"#d7c0c7","annika-crimson":"#f4d6dc","meadow-bloom":"#e6a9be","ocean-breeze":"#e8a9af","candy-pop":"#c9a9ec","cloud-dream":"#c6b4e8","matcha-cream":"#c9dbae","seafoam-pearl":"#eadbb1","strawberry-milk":"#f3c2ca","lavender-starlight":"#ead7a9","rose-arcade":"#7d5266","mint-circuit":"#344e4a","midnight-pixel":"#f2f2ff","peach-sunset":"#efb6ad","rose-gold-royale":"#e2b7aa"};
+  style.textContent+="\n"+moduleThemes.map(t=>{
+    const color=legacyShiny[t.id]||t.swatches.at(-1);
+    const ink=contrast("#ffffff",color)>contrast("#000000",color)?"#ffffff":"#000000";
+    return `body[data-quest-theme="${t.id}"]{--dd-shiny-surface:${color};--dd-shiny-ink:${ink}}`;
+  }).join("\n");
   document.head.appendChild(style);
   // Separate mini-game documents use the same saved selection without writing a save.
   // Apply only to UI chrome, never to sprite artwork, gameplay tiles or drink controls.
@@ -117,11 +125,23 @@
       try{
         const doc=frame.contentDocument;if(!doc?.head)return;
         doc.getElementById("dd-station-theme")?.remove();
-        if(!theme||theme.id==="classic-cream")return;
+        if(!theme)return;
         const p=theme.palette,st=doc.createElement("style");st.id="dd-station-theme";
+        // Only theme station chrome; the dispensers, drinks, ingredient swatches,
+        // favorite markers, controls drawn as artwork, and stab target stay intact.
         st.textContent=`
-          :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,#continueBtn,#newOrder){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
-          :is(.modal,.modalCard,.menuCard,.menuPanel,.popup,.dialogCard){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          html,body{background:${p.bg}!important;color:${p.ink}!important}
+          body{background:linear-gradient(${p.bg},${p.bg2})!important}
+          :is(.app,.overlay,.machineCard,.playArea,.stationCard,.flavorCard,.menuPanel,.menu,.overlayFooter,.optionPanel,.orderCard,.showcase,.stabFooter,.stabTop,#gwOrderChip,#gwUnifiedStationHeader,.orderChip,.readout,.status,.result,.amountPill,.previewText,.selectedInfo){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          :is(.top h1,.eyebrow,.helper,.targetText,.flavorHelper,.iceHelper,.pumpHint,.sideLabel,.menuTitle,.pageLabel,.optionTitle,.showtext,.colorHint,.emptyHint,.stabSubtitle,.stabMessage,.stabZoneLabel,#gwOrderLabel,#gwUnifiedStationHeader,.orderChip,.orderCard,.amountLabel,.bottleName,.status,.result,.previewText,#selectedInfo){color:${p.ink}!important;text-shadow:none!important;opacity:1!important}
+          :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,.ctrl,.miniBtn,.stabSmallBtn,.action,.primary,#continueBtn,#newOrder,#resetBtn,#serveBtn,#save,#reset,#closeShelf,#stabBack,#stabRestartTop,#closeMenuBtn,.menuButtons button,.targetButtons button,.seg button){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
+          :is(.actionBtn.primary,.primary,#continueBtn,#serveBtn,#save,#newOrder){background:${p.primary}!important;color:${p.primaryInk}!important}
+          :is(.actionBtn,.ctrl,.miniBtn,.stabSmallBtn,.seg button).active{background:${p.secondary}!important;color:${p.secondaryInk}!important}
+          :is(.modal,.modalCard,.menuCard,.menuPanel,.popup,.dialogCard,.overlayFooter){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          :is(.menuTitle,.shelfHeader,.optionTitle,.stabCount,.countBadge){color:${p.ink}!important}
+          html #cafeQuickNav button{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
+          html #cafeStationPlainTitle{color:${p.ink}!important;text-shadow:none!important}
+          html:not(.resultPreviewMode) .showcase::before{background:${p.paper}!important}
         `;
         doc.head.appendChild(st);
       }catch(_){}
@@ -135,7 +155,7 @@
     const theme=(document.body?.classList.contains("dd-themed-module")?moduleThemes:themes).find(t=>t.id===id);
     if(theme && id!=="classic-cream")document.documentElement.dataset.ddCharacterTheme=id;
     else delete document.documentElement.dataset.ddCharacterTheme;
-    if(document.body?.classList.contains("dd-themed-module"))applyStationTheme(theme);
+    if(document.body?.classList.contains("dd-themed-module"))applyStationTheme(theme||moduleThemes.find(t=>t.id==="classic-cream"));
     if(theme && id!=="classic-cream" && document.body?.classList.contains("dd-themed-module")){
       document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=theme.themeColor);
     }
@@ -298,7 +318,30 @@ html[data-dd-character-theme] .dd-themed-module :is(.screenCard,.pickCard,.resul
   const classicRoles=Object.entries(variables(moduleThemes.find(t=>t.id==='classic-cream').palette)).filter(([k])=>k.startsWith('--dd-theme-')).map(([k,v])=>k+':'+v).join(';');
   details.textContent=`
 html:not([data-dd-character-theme]) body.dd-themed-module{${classicRoles}}
+/* Bao Café: consistent UI roles on the picker, order preview and result. */
+${M}:has(#stationFrame) :is(.pickCard,.screenCard,.resultsWindow,.resultStats,.resultMiniTag){background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important}
+${M}:has(#stationFrame) :is(.bearChoice,.pickActions button,.previewActions button,.resultActions button,#duckieDaysCafeResultHome){background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;text-shadow:none!important;box-shadow:none!important}
+${M}:has(#stationFrame) :is(#startDrink,#beginOrder,#again){background:var(--dd-theme-primary)!important;color:var(--dd-theme-primary-ink)!important}
+${M}:has(#stationFrame) :is(#duckieDaysCafeBackHome,#duckieDaysCafeResultHome){background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important}
+${M}:has(#stationFrame) .bearChoice.selected{background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important}
+${M}:has(#stationFrame) :is(.pickIntro,.lookLabel,.resultsWindowTitle,.statLabel,.statValue,#resultServedText,#resultFinishInfo,#resultPerfectOrders,.cafeFavoriteBonus){color:var(--dd-theme-ink)!important;text-shadow:none!important;opacity:1!important}
+${M}:has(#stationFrame) :is(#resultFinishInfo,#resultPerfectOrders,.cafeFavoriteBonus){background:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important}
+
 /* Quest: modal surfaces and disabled controls share the equipped palette. */
+/* Focused Quest polish: labels, final-swatch shiny tiles, and Charm book. */
+${Q} :is(#tokenShopModalV200 button,#startCurrentRoute,.egg-inventory-card button,.charm-tier-action){text-shadow:none!important}
+${Q} #buddyScreen .buddy-book-heading{grid-template-columns:minmax(0,1fr) auto!important}
+${Q} #buddyScreen .buddy-book-heading>div{grid-column:1!important;grid-row:1!important;text-align:left}
+${Q} #buddyScreen .buddy-count-pill{grid-column:2!important;grid-row:1!important}
+${Q} #buddyScreen .buddy-family-tile.shiny{background:var(--dd-shiny-surface,var(--quest-accent-2))!important;color:var(--dd-shiny-ink,var(--brown))!important;border-color:var(--border)!important;box-shadow:none!important}
+${Q} #buddyScreen .buddy-family-tile.shiny :is(strong,small){color:inherit!important;text-shadow:none!important;opacity:1!important}
+${Q} #charmScreen :is(.charm-book-card,.charm-family-card,.charm-tier-row,.charm-equip-slot){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #charmScreen :is(.charm-family-heading,.charm-equipped-panel,.charm-equip-slot.filled,.charm-tier-row.equipped,.charm-tier-row.special){background:var(--quest-surface-2)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #charmScreen :is(.charm-book-heading,.charm-equipped-panel,.charm-family-heading,.charm-tier-copy,.charm-equip-slot) :is(h2,h3,strong,p,small,span:not(.charm-art)){color:var(--brown)!important;text-shadow:none!important;opacity:1!important}
+${Q} #charmScreen :is(.charm-message,.mini-label,.charm-tier-row.locked){color:var(--brown)!important;opacity:1!important;text-shadow:none!important}
+${Q} #charmScreen .charm-tier-action{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #charmScreen .charm-tier-row.owned .charm-tier-copy strong::after{color:inherit!important}
+
 ${Q} #escapeConfirm .escape-confirm-card{
   background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important;
 }
