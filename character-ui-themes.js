@@ -132,7 +132,7 @@
         st.textContent=`
           html,body{background:${p.bg}!important;color:${p.ink}!important}
           body{background:linear-gradient(${p.bg},${p.bg2})!important}
-          :is(.app,.overlay,.machineCard,.playArea,.stationCard,.flavorCard,.menuPanel,.menu,.overlayFooter,.optionPanel,.orderCard,.showcase,.stabFooter,.stabTop,#gwOrderChip,#gwUnifiedStationHeader,.orderChip,.readout,.status,.result,.amountPill,.previewText,.selectedInfo){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          :is(.app,.overlay,.machineCard,.playArea,.stationCard,.flavorCard,.menuPanel,.menu,.overlayFooter,.optionPanel,.orderCard,.showcase,.stabFooter,.stabTop,#gwOrderChip,#gwUnifiedStationHeader,.orderChip,.readout,.status,.result,.amountPill,.selectedInfo){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
           :is(.top h1,.eyebrow,.helper,.targetText,.flavorHelper,.iceHelper,.pumpHint,.sideLabel,.menuTitle,.pageLabel,.optionTitle,.showtext,.colorHint,.emptyHint,.stabSubtitle,.stabMessage,.stabZoneLabel,#gwOrderLabel,#gwUnifiedStationHeader,.orderChip,.orderCard,.amountLabel,.bottleName,.status,.result,.previewText,#selectedInfo){color:${p.ink}!important;text-shadow:none!important;opacity:1!important}
           :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,.ctrl,.miniBtn,.stabSmallBtn,.action,.primary,#continueBtn,#newOrder,#resetBtn,#serveBtn,#save,#reset,#closeShelf,#stabBack,#stabRestartTop,#closeMenuBtn,.menuButtons button,.targetButtons button,.seg button){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
           :is(.actionBtn.primary,.primary,#continueBtn,#serveBtn,#save,#newOrder){background:${p.primary}!important;color:${p.primaryInk}!important}
@@ -144,7 +144,7 @@
           html:not(.resultPreviewMode) .showcase::before{background:${p.paper}!important}
           /* Toppings preview: one coherent surface; labels sit on painted cream bins. */
           .previewRow{background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
-          .previewRow .previewText{background:transparent!important;color:${p.ink}!important}
+          html body .previewRow .previewText{background:transparent!important;color:${p.ink}!important}
           .previewRow .counter,.previewRow .emptyHint{color:${p.ink}!important}
           .previewRow .chip{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
           .previewRow .cupStage{transform:none!important}
