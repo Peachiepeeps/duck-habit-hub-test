@@ -132,7 +132,7 @@
         st.textContent=`
           html,body{background:${p.bg}!important;color:${p.ink}!important}
           body{background:linear-gradient(${p.bg},${p.bg2})!important}
-          :is(.app,.overlay,.machineCard,.playArea,.stationCard,.flavorCard,.menuPanel,.menu,.overlayFooter,.optionPanel,.orderCard,.showcase,.stabFooter,.stabTop,#gwOrderChip,#gwUnifiedStationHeader,.orderChip,.readout,.status,.result,.amountPill,.previewText,.selectedInfo){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          :is(.app,.overlay,.machineCard,.playArea,.stationCard,.flavorCard,.menuPanel,.menu,.overlayFooter,.optionPanel,.orderCard,.showcase,.stabFooter,.stabTop,#gwOrderChip,#gwUnifiedStationHeader,.orderChip,.readout,.status,.result,.amountPill,.selectedInfo){background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
           :is(.top h1,.eyebrow,.helper,.targetText,.flavorHelper,.iceHelper,.pumpHint,.sideLabel,.menuTitle,.pageLabel,.optionTitle,.showtext,.colorHint,.emptyHint,.stabSubtitle,.stabMessage,.stabZoneLabel,#gwOrderLabel,#gwUnifiedStationHeader,.orderChip,.orderCard,.amountLabel,.bottleName,.status,.result,.previewText,#selectedInfo){color:${p.ink}!important;text-shadow:none!important;opacity:1!important}
           :is(.actionBtn,.ghostBtn,.closeMini,.selectBtn,.smallBtn,.pageBtn,.reset,.ctrl,.miniBtn,.stabSmallBtn,.action,.primary,#continueBtn,#newOrder,#resetBtn,#serveBtn,#save,#reset,#closeShelf,#stabBack,#stabRestartTop,#closeMenuBtn,.menuButtons button,.targetButtons button,.seg button){background:${p.button}!important;border-color:${p.border}!important;color:${p.ink}!important;text-shadow:none!important}
           :is(.actionBtn.primary,.primary,#continueBtn,#serveBtn,#save,#newOrder){background:${p.primary}!important;color:${p.primaryInk}!important}
@@ -142,6 +142,22 @@
           html #cafeQuickNav button{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
           html #cafeStationPlainTitle{color:${p.ink}!important;text-shadow:none!important}
           html:not(.resultPreviewMode) .showcase::before{background:${p.paper}!important}
+          /* Toppings preview: one coherent surface; labels sit on painted cream bins. */
+          .previewRow{background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          html body .previewRow .previewText{background:transparent!important;color:${p.ink}!important}
+          .previewRow .counter,.previewRow .emptyHint{color:${p.ink}!important}
+          .previewRow .chip{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
+          .previewRow .cupStage{transform:none!important}
+          @media(max-height:650px){.previewRow .cupStage{transform:scale(.82)!important}}
+          .binHit span{color:#4a3036!important;text-shadow:none!important;opacity:1!important}
+          /* Straw station chrome, not the cup, straw, ingredient or hit target. */
+          #stabScreen,#stabArena{background:${p.paper}!important;border-color:${p.border}!important;color:${p.ink}!important}
+          #stabScreen .stabTop,#stabScreen .stabFooter{background:transparent!important}
+          #stabScreen :is(.stabSubtitle,.stabCount,.stabZoneLabel,.stabMessage){color:${p.ink}!important;text-shadow:none!important}
+          #stabScreen :is(.stabZoneLabel,.stabMessage){background:${p.soft}!important;border-color:${p.border}!important}
+          #stabRetry{background:${p.button}!important;color:${p.ink}!important;border-color:${p.border}!important}
+          #stabDone{background:${p.primary}!important;color:${p.primaryInk}!important;border-color:${p.border}!important}
+
         `;
         doc.head.appendChild(st);
       }catch(_){}
@@ -488,6 +504,50 @@ ${M} #modal-content .compact-gift-tab.active{background:var(--dd-theme-selected)
 ${M} #modal-content :is(.inventory-count,.v424-section-toggle){background:var(--dd-theme-selected)!important;color:var(--dd-theme-ink)!important}
 ${H} :is(.gacha-pull-button,.shop-tab,.inventory-tab,.crafter-tab,.achievement-tab,.duckipedia-tab):disabled{border-style:solid!important;opacity:1!important;box-shadow:none!important}
 ${M} #modal-content .v424-menu-option{width:100%;min-height:40px;padding:8px 12px;font-weight:800}
+`;
+  details.textContent+=`
+/* v24.545 follow-up: use palette roles for actual nested Quest screens. */
+${Q} #homeScreen :is(.icon-background-picker,.quest-border-style-picker){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #homeScreen .icon-background-choice[aria-current="true"]{outline-color:var(--quest-accent)!important}
+${Q} #buddyScreen .buddy-family-tile:is(.boss,.shiny){background:var(--dd-shiny-surface,var(--quest-accent-2))!important;color:var(--dd-shiny-ink,var(--brown))!important;border-color:var(--border)!important}
+${Q} #buddyScreen .buddy-family-tile:is(.boss,.shiny) :is(strong,small){color:inherit!important;opacity:1!important;text-shadow:none!important}
+${Q} #buddyScreen .buddy-tile-badge{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #buddyBoxLayerV265 :is(.buddy-box-card-v265,.buddy-box-detail-v265,.buddy-box-level-card-v276){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #buddyBoxLayerV265 :is(.buddy-box-head-v265 h2,.mini-label,.buddy-box-empty-v265,.buddy-box-tools-v265 label){color:var(--brown)!important;opacity:1!important;text-shadow:none!important}
+${Q} #buddyBoxLayerV265 :is(.buddy-box-filters-v265 button,.buddy-box-tools-v265 select,.buddy-box-tile-v265,.buddy-box-dust-v265,.buddy-box-detail-close-v265){background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #buddyBoxLayerV265 .buddy-box-filters-v265 button.selected{background:var(--quest-selected)!important;color:var(--brown)!important;border-color:var(--quest-accent)!important}
+${Q} #buddyBoxLayerV265 .buddy-box-tile-v265.shiny{background:var(--dd-shiny-surface,var(--quest-accent-2))!important;color:var(--dd-shiny-ink,var(--brown))!important}
+${Q} #buddyBoxLayerV265 :is(.buddy-box-tile-v265,.buddy-box-dust-v265) :is(strong,span,small){color:inherit!important;opacity:1!important;text-shadow:none!important}
+${Q} #hatcheryScreenV179 :is(.hatchery-v179-title,.hatch-world-ready,.hatch-slot-status,.hatch-inventory-button,.hatch-empty-plus,#warmComfortPep,#hatchAllButtonV343){background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #hatcheryScreenV179 #hatchAllResultsV343 .bulk-card{background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #hatcheryScreenV179 #hatchAllResultsV343 .bulk-close{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #hatcheryScreenV179 .hatch-inventory-button .count{background:var(--quest-selected)!important;color:var(--brown)!important}
+${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-card,.egg-inventory-card,.hatch-detail-status,.hatch-result,.hatch-window){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-heading,.egg-inventory-card,.hatch-result) :is(h2,strong,small,.mini-label,.egg-count),${Q} #eggInventoryModal .egg-inventory-note{color:var(--brown)!important;opacity:1!important;text-shadow:none!important}
+${Q} :is(#eggInventoryModal,#hatchDetailModal) .hatch-modal-close{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"]{background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"]::before{background:var(--quest-surface)!important;border-color:var(--border)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"] #closeCommandWindow{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button:disabled{background:var(--quest-surface-2)!important;border-color:var(--quest-muted)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button :is(strong,small,span){color:inherit!important;text-shadow:none!important;opacity:1!important}
+/* Compact results preserve the scene artwork and all rewards/controls. */
+${M}:has(#stationFrame) #result .resultCard{padding:8px 10px!important;box-sizing:border-box}
+${M}:has(#stationFrame) #result .resultMiniTag{margin-bottom:3px!important;padding:3px 8px!important}
+${M}:has(#stationFrame) #result .resultScene{margin:3px auto 5px!important;zoom:.82}
+${M}:has(#stationFrame) #result .resultsWindow{padding:5px 8px!important}
+${M}:has(#stationFrame) #result .resultsWindowTitle{margin-bottom:3px!important}
+${M}:has(#stationFrame) #result .resultStats{margin-top:0!important;padding:3px 6px!important;gap:1px!important}
+${M}:has(#stationFrame) #result .statRow{min-height:20px!important}
+${M}:has(#stationFrame) #result :is(.resultPerfectOrders,.resultFinishInfo,.cafeFavoriteBonus){margin-top:3px!important}
+${M}:has(#stationFrame) #result .cafe-bear-rewards{margin:3px auto 0!important;padding:4px 6px!important;background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important}
+${M}:has(#stationFrame) #result .cafe-bear-rewards strong{color:var(--dd-theme-ink)!important}
+${M}:has(#stationFrame) #result .cafe-bear-rewards .cafe-bear-reward-items span{background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important}
+${M}:has(#stationFrame) #result .resultActions{margin-top:4px!important}
+${M}:has(#stationFrame) #duckieDaysCafeResultHome{margin-top:5px!important;min-height:34px!important}
+@media(max-height:700px){${M}:has(#stationFrame) #result .resultScene{zoom:.60}}
+@media(max-height:650px){${M}:has(#stationFrame) #result .resultScene{zoom:.43}}
+@media(max-height:600px){${M}:has(#stationFrame) #result .resultScene{zoom:.36}}
 `;
   document.head.appendChild(details);
 })();

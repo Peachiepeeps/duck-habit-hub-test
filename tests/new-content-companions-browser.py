@@ -616,6 +616,10 @@ with sync_playwright() as p:
    mod.wait_for_function('s=>station===s&&frame.contentDocument?.readyState==="complete"&&frame.srcdoc===STATIONS_RAW[s]',arg=current)
    mod.wait_for_function("()=>!!frame.contentDocument?.getElementById('dd-station-theme')")
    assert mod.evaluate("()=>{const d=frame.contentDocument,w=d.defaultView,n=d.querySelector('#cafeQuickNav button');return !!n&&w.getComputedStyle(n).backgroundColor===getComputedStyle(document.body).getPropertyValue('--dd-theme-button').trim().replace(/#([0-9a-f]{6})/i,(_,v)=>'rgb('+v.match(/../g).map(h=>parseInt(h,16)).join(', ')+')')}")
+   if current=='toppings':
+    checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,c=s=>w.getComputedStyle(d.querySelector(s));const bg=c('.previewRow').backgroundColor;const text=c('.previewText');const label=c('.binHit span');const cup=c('.cupStage');const matrix=new DOMMatrix(cup.transform==='none'?undefined:cup.transform);if(text.backgroundColor!=='rgba(0, 0, 0, 0)'||text.color!==c('.previewRow').color||label.color!=='rgb(74, 48, 54)'||matrix.f!==0||bg==='rgba(0, 0, 0, 0)')bad.push({id,bg,textBg:text.backgroundColor,textColor:text.color,parentColor:c('.previewRow').color,labelColor:label.color,cupTransform:cup.transform})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
+    assert not checks,checks
+    print('PASS active toppings frame surface, label ink and centered cup on 54 palettes',flush=True)
    mod.evaluate("""s=>{const visual=goalDrinkVisual(),msg={type:'station-complete',station:s,value:order[s],drinkColor:visual.color,drinkOpacity:visual.opacity};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""",current)
    if next_station:mod.wait_for_function('s=>station===s',arg=next_station)
    else:mod.wait_for_function("()=>station==='ice'||station==='toppings'")
@@ -625,6 +629,11 @@ with sync_playwright() as p:
   mod.evaluate("""()=>{const msg={type:'finishing-complete',value:{lid:'flat',lidColor:'#f5a9c2',lidPattern:'classic',strawColor:'#f5a9c2',strawPattern:'classic'}};frame.contentWindow.eval('parent.postMessage('+JSON.stringify(msg)+', "*")')}""")
   mod.locator('#resultTitle').wait_for(state='visible')
   audit_state(mod,'Bao Cafe actual order result via station protocol',['#resultTitle','#resultServedText','.statLabel','.statValue','#resultFinishInfo','#resultPerfectOrders'])
+  for width,height in [(390,844),(360,700),(320,640)]:
+   mod.set_viewport_size({'width':width,'height':height})
+   layout=mod.evaluate("()=>{const card=document.querySelector('#result .resultCard'),home=document.querySelector('#duckieDaysCafeResultHome');return {scroll:card.scrollHeight,client:card.clientHeight,bottom:home.getBoundingClientRect().bottom,height:innerHeight}}")
+   assert layout['scroll']<=layout['client']+2 and layout['bottom']<=layout['height']+2,(width,height,layout)
+  mod.set_viewport_size({'width':390,'height':844})
   assert readiness['mode']!='choice' and all(readiness['checks'].values()),readiness
   reward=mod.evaluate("()=>({count:getCafePerfectOrders(),raw:localStorage.getItem(BAO_PERFECT_ORDERS_KEY),title:document.getElementById('resultTitle').textContent,recorded:countedPerfectOrder===order})")
   assert reward['count']==before+1 and reward['raw']==str(before+1) and reward['recorded'],(before,reward)
@@ -903,11 +912,24 @@ with sync_playwright() as p:
  try:
   polish.goto(URL+'/duck-quest/index.html',wait_until='domcontentloaded')
   polish.wait_for_function("()=>!!window.DuckieHatchApiV178&&!!document.getElementById('dd-nested-theme-style')")
-  polish.evaluate("()=>{showScreen('buddy');document.querySelector('[data-buddy-filter=shiny]').click()}")
+  polish.evaluate("()=>{questSave.uiThemesUnlocked=QUEST_UI_THEMES.map(t=>t.id);showScreen('buddy');document.querySelector('[data-buddy-filter=shiny]').click()}")
   assert polish.locator('[id="backFromLil Guys"]').count()==0
   assert polish.locator('.buddy-family-tile.shiny').count()>0
   assert polish.evaluate("""()=>{const old=questSave.uiTheme;const rgb=h=>'rgb('+h.match(/../g).map(v=>parseInt(v,16)).join(', ')+')';const bad=[];for(const t of QUEST_UI_THEMES){document.body.dataset.questTheme=t.id;const tile=document.querySelector('.buddy-family-tile.shiny');if(getComputedStyle(tile).backgroundColor!==rgb(t.swatches.at(-1).slice(1)))bad.push(t.id)}questSave.uiTheme=old;applyQuestUiTheme();return bad.length===0}""")
   audit_state(polish,'Quest shiny collection',['.buddy-family-tile.shiny strong','.buddy-family-tile.shiny small'],'quest')
+  polish.locator('[data-buddy-filter=meadow]').evaluate('e=>e.click()')
+  assert polish.locator('.buddy-family-tile.boss').count()>0
+  assert polish.evaluate("""()=>{const old=questSave.uiTheme;const rgb=h=>'rgb('+h.match(/../g).map(v=>parseInt(v,16)).join(', ')+')';const bad=[];for(const t of QUEST_UI_THEMES){questSave.uiTheme=t.id;applyQuestUiTheme();if([...document.querySelectorAll('.buddy-family-tile.boss')].some(tile=>getComputedStyle(tile).backgroundColor!==rgb(t.swatches.at(-1).slice(1))))bad.push(t.id)}questSave.uiTheme=old;applyQuestUiTheme();return bad.length===0}""")
+  audit_state(polish,'Quest boss collection tiles and badges',['.buddy-family-tile.boss strong','.buddy-family-tile.boss small','.buddy-tile-badge'],'quest')
+  polish.evaluate("()=>showScreen('home')")
+  polish.locator('#openBuddyBoxHomeV269').evaluate('e=>e.click()')
+  polish.locator('#buddyBoxLayerV265').wait_for(state='visible')
+  audit_state(polish,'Quest Your Buddies box',['.buddy-box-head-v265 h2','.buddy-box-dust-v265 strong','.buddy-box-filters-v265 button','#buddyBoxSortV265','#closeBuddyBoxV265'],'quest')
+  polish.locator('#closeBuddyBoxV265').evaluate('e=>e.click()')
+  polish.evaluate("()=>showScreen('home')")
+  polish.locator('#iconBackgroundButton').evaluate('e=>e.click()')
+  assert polish.evaluate("""()=>{const old=questSave.uiTheme;const bad=[];const picker=document.querySelector('#iconBackgroundPicker');for(const id of DuckieUiThemeIds){questSave.uiTheme=id;applyQuestUiTheme();const probe=document.createElement('span');probe.style.background='var(--quest-surface)';picker.append(probe);if(getComputedStyle(picker).backgroundColor!==getComputedStyle(probe).backgroundColor)bad.push(id);probe.remove()}questSave.uiTheme=old;applyQuestUiTheme();return bad.length===0}""")
+  polish.locator('#iconBackgroundButton').evaluate('e=>e.click()')
   polish.evaluate("()=>showScreen('charm')")
   audit_state(polish,'Quest charm book',['.charm-book-heading h2','.charm-book-heading small','.charm-equipped-panel strong','.charm-equip-slot small','.charm-message','.charm-family-heading h3','.charm-family-heading p','.charm-tier-copy strong','.charm-tier-copy small','.charm-tier-action'],'quest')
   polish.evaluate("()=>{showScreen('home');openRoutePicker('meadow')}")
@@ -915,8 +937,27 @@ with sync_playwright() as p:
   polish.evaluate("()=>{closeRoutePicker();document.querySelector('#openTokenShopV200').click()}")
   assert polish.locator('#tokenShopModalV200 .token-shop-buy-v200').first.evaluate("e=>getComputedStyle(e).textShadow")=='none'
   polish.locator('#closeTokenShopV200').evaluate('e=>e.click()')
-  polish.evaluate("()=>DuckieHatchApiV178.openEggInventory()")
+  polish.locator('#openHatchery').click()
+  polish.locator('#hatcheryScreenV179').wait_for(state='visible')
+  audit_state(polish,'Quest Hatching Area',['.hatchery-v179-title','#hatchInventoryButton','#hatchInventoryCount'],'quest')
+  polish.locator('#hatchInventoryButton').evaluate('e=>e.click()')
+  audit_state(polish,'Quest Egg Inventory',['#eggInventoryTitle','#eggInventoryModal .mini-label','#eggInventoryModal .hatch-modal-heading small','.egg-inventory-card strong','.egg-inventory-card small','.egg-inventory-card button','#eggInventoryNote'],'quest')
   assert polish.locator('.egg-inventory-card button').first.evaluate("e=>getComputedStyle(e).textShadow")=='none'
+  polish.locator('#closeEggInventory').evaluate('e=>e.click()')
+  polish.locator('#backGames').click()
+  polish.locator('#hatcheryScreenV179').wait_for(state='hidden')
+  polish.locator('#homeScreen').wait_for(state='visible')
+  polish.evaluate("()=>{endlessProgress().record=0;endlessProgress().checkpoint=1;renderMeta()}")
+  assert polish.locator('#continueEndless').is_enabled()
+  polish.evaluate("()=>{const old=Math.random;try{Math.random=()=>.5;document.querySelector('#continueEndless').click()}finally{Math.random=old}}")
+  polish.wait_for_function("()=>currentRun?.mode==='endless'&&currentRun.floor===1&&!!currentEnemy&&!actionLocked")
+  polish.locator('#attackMenuButton').evaluate('e=>e.click()')
+  polish.locator('#commandWindow[data-kind=attack]').wait_for(state='visible')
+  # The legacy battle title is intentionally hidden; audit the real visible Back and move labels.
+  assert polish.locator('#commandWindowTitle').text_content()=='Attack'
+  audit_state(polish,'Quest actual Floor 1 battle Attack menu',['#closeCommandWindow','#commandWindow .skill-button strong','#commandWindow .skill-button span'],'quest')
+  assert polish.evaluate("""()=>{const old=questSave.uiTheme,menu=document.querySelector('#commandWindow');try{return DuckieUiThemeIds.every(id=>{questSave.uiTheme=id;applyQuestUiTheme();return getComputedStyle(menu,'::before').backgroundColor===getComputedStyle(menu).backgroundColor})}finally{questSave.uiTheme=old;applyQuestUiTheme()}}""")
+  print('PASS actual Continue from Floor 1 starts a battle',flush=True)
   print('PASS focused Quest shiny colors, removed broken navigation and crisp action labels',flush=True)
  except Exception as exc:
   print('FAIL targeted Quest polish',str(exc),flush=True)
