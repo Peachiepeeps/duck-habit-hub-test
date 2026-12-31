@@ -526,6 +526,8 @@ ${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-card,.egg-invent
 ${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-heading,.egg-inventory-card,.hatch-result) :is(h2,strong,small,.mini-label,.egg-count),${Q} #eggInventoryModal .egg-inventory-note{color:var(--brown)!important;opacity:1!important;text-shadow:none!important}
 ${Q} :is(#eggInventoryModal,#hatchDetailModal) .hatch-modal-close{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
 ${Q} #battleScreen #commandWindow[data-kind="attack"]{background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"]::before{background:var(--quest-surface)!important;border-color:var(--border)!important}
+${Q} #battleScreen #commandWindow[data-kind="attack"] #closeCommandWindow{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
 ${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
 ${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button:disabled{background:var(--quest-surface-2)!important;border-color:var(--quest-muted)!important}
 ${Q} #battleScreen #commandWindow[data-kind="attack"] .skill-button :is(strong,small,span){color:inherit!important;text-shadow:none!important;opacity:1!important}
@@ -543,8 +545,9 @@ ${M}:has(#stationFrame) #result .cafe-bear-rewards strong{color:var(--dd-theme-i
 ${M}:has(#stationFrame) #result .cafe-bear-rewards .cafe-bear-reward-items span{background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important}
 ${M}:has(#stationFrame) #result .resultActions{margin-top:4px!important}
 ${M}:has(#stationFrame) #duckieDaysCafeResultHome{margin-top:5px!important;min-height:34px!important}
-@media(max-height:700px){${M}:has(#stationFrame) #result .resultScene{zoom:.68}}
-@media(max-height:600px){${M}:has(#stationFrame) #result .resultScene{zoom:.54}}
+@media(max-height:700px){${M}:has(#stationFrame) #result .resultScene{zoom:.60}}
+@media(max-height:650px){${M}:has(#stationFrame) #result .resultScene{zoom:.43}}
+@media(max-height:600px){${M}:has(#stationFrame) #result .resultScene{zoom:.36}}
 `;
   document.head.appendChild(details);
 })();
