@@ -518,8 +518,10 @@ ${Q} #buddyBoxLayerV265 :is(.buddy-box-filters-v265 button,.buddy-box-tools-v265
 ${Q} #buddyBoxLayerV265 .buddy-box-filters-v265 button.selected{background:var(--quest-selected)!important;color:var(--brown)!important;border-color:var(--quest-accent)!important}
 ${Q} #buddyBoxLayerV265 .buddy-box-tile-v265.shiny{background:var(--dd-shiny-surface,var(--quest-accent-2))!important;color:var(--dd-shiny-ink,var(--brown))!important}
 ${Q} #buddyBoxLayerV265 :is(.buddy-box-tile-v265,.buddy-box-dust-v265) :is(strong,span,small){color:inherit!important;opacity:1!important;text-shadow:none!important}
-${Q} #hatcheryScreenV178 :is(.hatchery-v178-title,.hatch-world-ready,.hatch-slot-status,.hatch-inventory-button,.hatch-empty-plus){background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
-${Q} #hatcheryScreenV178 .hatch-inventory-button .count{background:var(--quest-selected)!important;color:var(--brown)!important}
+${Q} #hatcheryScreenV179 :is(.hatchery-v179-title,.hatch-world-ready,.hatch-slot-status,.hatch-inventory-button,.hatch-empty-plus,#warmComfortPep,#hatchAllButtonV343){background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important;text-shadow:none!important}
+${Q} #hatcheryScreenV179 #hatchAllResultsV343 .bulk-card{background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #hatcheryScreenV179 #hatchAllResultsV343 .bulk-close{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
+${Q} #hatcheryScreenV179 .hatch-inventory-button .count{background:var(--quest-selected)!important;color:var(--brown)!important}
 ${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-card,.egg-inventory-card,.hatch-detail-status,.hatch-result,.hatch-window){background:var(--quest-surface)!important;color:var(--brown)!important;border-color:var(--border)!important}
 ${Q} :is(#eggInventoryModal,#hatchDetailModal) :is(.hatch-modal-heading,.egg-inventory-card,.hatch-result) :is(h2,strong,small,.mini-label,.egg-count),${Q} #eggInventoryModal .egg-inventory-note{color:var(--brown)!important;opacity:1!important;text-shadow:none!important}
 ${Q} :is(#eggInventoryModal,#hatchDetailModal) .hatch-modal-close{background:var(--quest-button)!important;color:var(--brown)!important;border-color:var(--border)!important}
