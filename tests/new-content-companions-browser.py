@@ -616,7 +616,9 @@ with sync_playwright() as p:
  mod=None
  try:
   mod=open_module('bao-cafe/index.html')
+  assert mod.evaluate("""()=>STATIONS_RAW===null&&!document.querySelector('script[src*="stations.js"]')"""), "Station payload should not be requested on the picker"
   mod.locator('.bearChoice').first.click()
+  assert mod.evaluate("()=>{let a=document.querySelector('.bearChoice.selected'),b=document.querySelector('.bearChoice:not(.selected)');return a.getAttribute('aria-pressed')==='true'&&b.getAttribute('aria-pressed')==='false'&&getComputedStyle(a).boxShadow!=='none'&&getComputedStyle(a.querySelector('strong'),'::after').content.includes('✓')}")
   audit_state(mod,'Bao Café bear picker and navigation',['#startDrink','#duckieDaysCafeBackHome','.bearChoice strong','.pickIntro'])
   assert mod.evaluate("()=>getComputedStyle(document.querySelector('#startDrink')).backgroundColor!==getComputedStyle(document.querySelector('#duckieDaysCafeBackHome')).backgroundColor")
   mod.locator('#startDrink').click()
@@ -625,7 +627,9 @@ with sync_playwright() as p:
   # normal order renderer (no synthetic DOM or saved progress).
   mod.evaluate("""()=>{const favorite=CAFE_BEAR_FAVORITES[selectedBear].customers.find(n=>CUSTOMER_SPRITES.some(c=>c.name===n));customerBag.push(CUSTOMER_SPRITES.find(c=>c.name===favorite));prepareOrder()}""")
   assert mod.evaluate("""()=>{const e=document.querySelector('#orderPreview .cafeScene.bearFavoriteCustomer .counterBear');if(!e)return false;const p=getComputedStyle(e,'::after'),sheet=document.getElementById('duckieBearFavoriteStylesV389').sheet,anim=[...sheet.cssRules].find(r=>r.name==='baoFavoriteHeart');return Math.abs(parseFloat(p.left)-e.clientWidth/2)<2&&[...anim.cssRules].every(r=>r.style.transform.startsWith('translate(-50%,')&&!r.style.transform.includes('rotate'))}""")
-  print('PASS actual favorite customer heart centered with vertical-only movement',flush=True)
+  mod.wait_for_function("()=>['previewBearSprite','previewCustomerSprite'].every(id=>{const i=document.getElementById(id);return i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>0})")
+  assert mod.evaluate("()=>{const e=document.querySelector('#orderPreview .bear.counterBear');return e.getBoundingClientRect().height>0&&getComputedStyle(e,'::after').backgroundImage.includes('Favorite-customer-heart.png')}")
+  print('PASS actual favorite customer sprites and heart centered with vertical-only movement',flush=True)
   # Use the real order and station-complete protocol from its actual iframe;
   # the station touch gestures themselves are not covered by this fixture.
   before=mod.evaluate("()=>{localStorage.setItem(BAO_PERFECT_ORDERS_KEY,'7');return getCafePerfectOrders()}")
@@ -641,7 +645,8 @@ with sync_playwright() as p:
     mod.frame_locator('#stationFrame').locator('#flavorOverlay.open').wait_for(state='visible')
     checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,p=w.getComputedStyle(d.querySelector('#flavorOverlay.open')),tile=w.getComputedStyle(d.querySelector('.flavorCard:not(.blank)')),paper=getComputedStyle(document.body).getPropertyValue('--dd-theme-paper').trim(),rgb=paper.replace(/#([0-9a-f]{6})/i,(_,v)=>'rgb('+v.match(/../g).map(h=>parseInt(h,16)).join(', ')+')');if(p.backgroundColor!==rgb||tile.backgroundColor!=='rgb(255, 255, 255)')bad.push({id,panel:p.backgroundColor,tile:tile.backgroundColor,expected:rgb})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
     assert not checks,checks
-    print('PASS actual flavor overlay and white bottle tiles on 54 palettes',flush=True)
+    assert mod.evaluate("()=>{let d=frame.contentDocument,el=d.querySelector('.flavorCard.cafeFavoritePick');return !!el&&parseFloat(d.defaultView.getComputedStyle(el).outlineOffset)<=-2}")
+    print('PASS actual flavor overlay and unclipped inset favorite outlines on 54 palettes',flush=True)
    if current=='toppings':
     mod.frame_locator('#stationFrame').locator('.binHit.cafeFavoritePick').first.wait_for(state='visible')
     checks=mod.evaluate("""()=>{const key='dd-test:duckHabitHubSave_v1',old=localStorage.getItem(key),save=JSON.parse(old||'{}'),bad=[];save.duckQuest??={};try{for(const id of DuckieUiThemeIds){save.duckQuest.uiTheme=id;localStorage.setItem(key,JSON.stringify(save));dispatchEvent(new Event('storage'));const d=frame.contentDocument,w=d.defaultView,c=s=>w.getComputedStyle(d.querySelector(s));const bg=c('.previewRow').backgroundColor;const text=c('.previewText');const label=c('.binHit:not(.cafeFavoritePick) span');const favorite=c('.binHit.cafeFavoritePick span');const cup=c('.cupStage');const matrix=new DOMMatrix(cup.transform==='none'?undefined:cup.transform);if(text.backgroundColor!=='rgba(0, 0, 0, 0)'||text.color!==c('.previewRow').color||label.color!=='rgb(74, 48, 54)'||favorite.color!=='rgb(161, 17, 88)'||matrix.f!==0||bg==='rgba(0, 0, 0, 0)')bad.push({id,bg,textBg:text.backgroundColor,textColor:text.color,parentColor:c('.previewRow').color,labelColor:label.color,cupTransform:cup.transform})}}finally{if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);dispatchEvent(new Event('storage'))}return bad}""")
