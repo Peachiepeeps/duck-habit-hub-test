@@ -3,7 +3,7 @@
   "name": "Duckie Days TEST",
   "short_name": "Duckie TEST",
   "description": "A cozy duck game that encourages habit forming, as well as creativity!.",
-  "start_url": "./?appVersion=24.545",
+  "start_url": "./?appVersion=24.546",
   "scope": "./",
   "display": "standalone",
   "background_color": "#e7b7dc",
