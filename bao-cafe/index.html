@@ -1845,11 +1845,11 @@ buildBearPicker();
 #cafeBearFavoriteSpeech .bearFavoriteSpeaker{display:block;color:#bb608b;font-size:.78em;font-weight:950;margin-bottom:2px}
 #cafeBearFavoriteSpeech .bearFavoriteLine{display:block;font-weight:800;white-space:pre-wrap;overflow-wrap:anywhere}
 #orderPreview .cafeScene.bearFavoriteCustomer .sceneCharacter.bear.counterBear::after{
-  content:"";position:absolute;z-index:15;right:3px;top:-14px;width:29px;height:27px;
+  content:"";position:absolute;z-index:15;left:50%;top:-14px;width:29px;height:27px;
   background:url('assets/Favorite-customer-heart.png') center/contain no-repeat;image-rendering:pixelated;
   animation:baoFavoriteHeart 1.6s ease-in-out infinite;pointer-events:none;
 }
-@keyframes baoFavoriteHeart{0%,100%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(8deg) translateY(-3px)}}
+@keyframes baoFavoriteHeart{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
 #result .cafe-bear-rewards.cafeBearFavoriteReward{background:#fff0f7;border-color:#e59cbe}
 #result .cafe-bear-rewards.cafeBearFavoriteReward strong{color:#b04480}
 </style>
