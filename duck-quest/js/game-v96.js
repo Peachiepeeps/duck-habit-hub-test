@@ -5568,7 +5568,7 @@ function renderMeta() {
   if(ui.continueEndless){
     const checkpoint=Math.max(1,Number(endless.checkpoint)||1);
     ui.continueEndless.textContent=`Continue from Floor ${checkpoint}`;
-    ui.continueEndless.disabled=checkpoint<=1 && Math.max(0,Number(endless.record)||0)===0;
+    ui.continueEndless.disabled=false; // Floor 1 is a valid saved/default checkpoint.
   }
 
   renderBuddyHomeCount();
