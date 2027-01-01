@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta name="duck-habit-build" content="24.546" />
+  <meta name="duck-habit-build" content="24.547" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta id="appThemeColor" name="theme-color" content="#f7dbe5" />
   <title>Duckie Days</title>
   <!-- v24.107 tall-phone room anchor + CSS wallpaper geometry fix -->
-  <link rel="stylesheet" href="app.css?v=24.546" />
+  <link rel="stylesheet" href="app.css?v=24.547" />
   <link rel="stylesheet" href="trading-cards-base.css?v=24.526" />
   <link rel="stylesheet" href="trading-cards-extra.css?v=24.526" />
   <link rel="stylesheet" href="trading-cards-lil-guys-v336.css?v=24.526" />
@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="fixes-v324.css?v=24.526" />
   <link rel="stylesheet" href="fixes-v325.css?v=24.526" />
 
-  <link rel="manifest" href="manifest.webmanifest?v=24.546-287">
+  <link rel="manifest" href="manifest.webmanifest?v=24.547-287">
   <link rel="apple-touch-icon" href="apple-touch-icon-v5.png">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32-v5.png">
   <meta name="theme-color" content="#ef9fbd">
@@ -1237,9 +1237,9 @@
   <script src="angel-demon-trading-card-v409.js?v=24.526"></script>
   <script src="companion-state.js?v=24.533"></script>
   <script src="companion-abilities.js?v=24.533"></script>
-  <script src="character-ui-themes.js?v=24.546"></script>
-  <script src="app.js?v=24.546"></script>
-  <script src="companion-home.js?v=24.546"></script>
+  <script src="character-ui-themes.js?v=24.547"></script>
+  <script src="app.js?v=24.547"></script>
+  <script src="companion-home.js?v=24.547"></script>
   <script src="home-makeover.js?v=24.526"></script>
   <script src="universal-clothing-v311.js?v=24.526"></script>
   <script src="gimmick-hub-v288.js?v=24.526"></script>
@@ -1270,7 +1270,7 @@
     // v24.84: use a stable service-worker URL and actively check the deployed
     // build when the installed PWA is opened/resumed. This prevents Android
     // from keeping an already-open standalone app on an older app shell.
-    const DUCK_HUB_BUILD = "24.546";
+    const DUCK_HUB_BUILD = "24.547";
     let duckHubReloadingForUpdate = false;
 
     function duckHubReloadFresh(version) {
@@ -1316,7 +1316,7 @@
       document.addEventListener("DOMContentLoaded", async () => {
         try {
 
-          const registration = await navigator.serviceWorker.register("./sw.js?v=24.546", { updateViaCache: "none" });
+          const registration = await navigator.serviceWorker.register("./sw.js?v=24.547", { updateViaCache: "none" });
           await registration.update();
           if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
           await duckHubCheckForUpdate(registration);
@@ -1337,5 +1337,5 @@
 <script src="angel-demon-host-v409.js?v=24.526"></script>
 <!-- TASK_BUDDY_BETA_END -->
 
-<script src="developer-profile.js?v=24.546"></script>
+<script src="developer-profile.js?v=24.547"></script>
 </html>
