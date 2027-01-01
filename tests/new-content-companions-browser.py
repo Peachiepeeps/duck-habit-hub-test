@@ -602,6 +602,24 @@ with sync_playwright() as p:
   q.evaluate("()=>openCrafter('ducks')")
   q.locator('#crafterPanel .crafter-item-card').first.wait_for(state='visible')
   audit_state(q,'Duck Crafter populated cards',['#crafterPanel .crafter-intro strong','#crafterPanel .crafter-intro p','#crafterPanel .crafter-item-card>strong','#crafterPanel .crafter-item-state','#crafterPanel .crafter-item-owned','#crafterPanel .crafter-discovered-count','#crafterPanel .crafter-missing-toggle'],'hub')
+  # The Hub redraw must keep a grouped balance, not undo achievement formatting.
+  assert q.evaluate("""()=>{const old=save.coins;try{save.coins=625686;renderRoom();return document.querySelector('#coinCount').textContent==='625,686'}finally{save.coins=old;renderRoom()}}""")
+  for tab in ('ducks','paint','furniture'):
+   q.locator('[data-crafter-tab="'+tab+'"]').click()
+   audit_state(q,'Crafter '+tab+' cards',['#crafterPanel .crafter-intro strong','#crafterPanel .crafter-intro p','#crafterPanel .crafter-item-card>strong','#crafterPanel .crafter-item-state'],'hub')
+   q.locator('#crafterPanel .crafter-item-card').first.click()
+   q.locator('#craftSheet').wait_for(state='visible')
+   audit_state(q,'Crafter '+tab+' ingredient sheet',['#craftSheetName','#craftSheetEyebrow','#craftSheetNote','#craftReadyBadge','.craft-requirement-copy strong','.craft-requirement-copy span','.craft-requirement-marker','#craftActionButton'],'hub')
+   q.evaluate("()=>closeCraftSheet()")
+  q.locator('[data-crafter-tab="recipes"]').click()
+  audit_state(q,'Crafter recipe book',['.recipe-section-heading strong','.recipe-section-heading span','.recipe-guide-copy strong','.recipe-guide-copy span','.recipe-mini-chip>span:last-child','.recipe-special-note'],'hub')
+  q.locator('[data-crafter-tab="clothing"]').click()
+  audit_state(q,'Crafter clothing overview',['.uc-crafter-intro-v314 strong','.uc-crafter-intro-v314 p'],'hub')
+  q.evaluate("""()=>{const a=DuckieUniversalClothingV311;const f=Object.values(a.families).find(f=>f.regions?.length&&!f.rewardOnly);addInventoryItem(f.itemId,1);renderCrafter()}""")
+  audit_state(q,'Crafter owned clothing',['.uc-crafter-family-head-v314 strong','.uc-crafter-family-head-v314 span','.uc-crafter-card-v314 strong','.uc-crafter-card-v314 small','.uc-crafter-card-v314 button'],'hub')
+  q.locator('.uc-crafter-card-v314 button:not(:disabled)').first.click()
+  audit_state(q,'Crafter clothing paint choices',['#universalClothingPaintV311 h2','.uc-paint-copy-v311','.uc-color-button-v311 strong','.uc-color-button-v311 small','.uc-paint-note-v311'],'hub')
+  q.locator('.uc-paint-close-v311').click()
   q.evaluate("()=>closeCrafterToBook()")
  except Exception as exc:
   print('FAIL Hub Crafter execution',str(exc),flush=True)
@@ -649,6 +667,11 @@ with sync_playwright() as p:
   if mod and not mod.is_closed():mod.close()
  mod=None
  try:
+  mod=open_module('bao-cafe/index.html')
+  assert mod.locator('#bearGrid .bearChoice').count()==9
+  mod.locator('#duckieDaysCafeBackHome').click()
+  mod.wait_for_url('**/duck-habit-hub-test/index.html',wait_until='domcontentloaded')
+  mod.close()
   mod=open_module('bao-cafe/index.html')
   assert mod.evaluate("""()=>STATIONS_RAW===null&&!document.querySelector('script[src*="stations.js"]')"""), "Station payload should not be requested on the picker"
   mod.locator('.bearChoice').first.click()
