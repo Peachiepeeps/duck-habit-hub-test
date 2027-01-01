@@ -351,7 +351,7 @@ html:not([data-dd-character-theme]) body.dd-themed-module{${classicRoles}}
 ${M}:has(#stationFrame) :is(.pickCard,.screenCard,.resultsWindow,.resultStats,.resultMiniTag){background:var(--dd-theme-paper)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important}
 ${M}:has(#stationFrame) :is(.bearChoice,.pickActions button,.previewActions button,.resultActions button,#duckieDaysCafeResultHome){background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;text-shadow:none!important;box-shadow:none!important}
 ${M}:has(#stationFrame) :is(#startDrink,#beginOrder,#again){background:var(--dd-theme-primary)!important;color:var(--dd-theme-primary-ink)!important}
-${M}:has(#stationFrame) :is(#duckieDaysCafeBackHome,#duckieDaysCafeResultHome){background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important}
+${M}:has(#stationFrame) :is(#duckieDaysCafeBackHome,#duckieDaysCafeResultHome){background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important;border:2px solid var(--dd-theme-border)!important;text-shadow:none!important}
 ${M}:has(#stationFrame) #bearGrid .bearChoice.selected{background:var(--dd-theme-primary)!important;color:var(--dd-theme-primary-ink)!important;box-shadow:inset 0 0 0 3px var(--dd-theme-primary-ink)!important}
 ${M}:has(#stationFrame) .bearChoice.selected strong::after{content:" ✓";font-weight:1000}
 ${M}:has(#stationFrame) :is(.pickIntro,.lookLabel,.resultsWindowTitle,.statLabel,.statValue,#resultServedText,#resultFinishInfo,#resultPerfectOrders,.cafeFavoriteBonus){color:var(--dd-theme-ink)!important;text-shadow:none!important;opacity:1!important}
@@ -453,6 +453,32 @@ ${H} #crafterPanel :is(.crafter-intro strong,.crafter-intro p,.crafter-item-card
 ${H} #duckipediaPanel :is(.tc-pack-bar>div,.tc-pack-bar>div>strong,.tc-pack-bar>div>div,.tc-dust-line-v262 strong,.tc-pack-chances,.tc-toolbar>strong,.tc-toolbar>label:not(.tc-toggle),.tc-entry-label,.tc-owned,.tc-empty,.tc-craft-status-v262,.tc-craft-heading-v262){
   color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
 }
+/* v24.549: every Crafter tab, nested ingredient sheet and clothing paint dialog.
+   Pair opaque theme surfaces with their own ink; leave artwork/swatch colors intact. */
+${H} #crafterPanel :is(.recipe-guide-card,.crafter-filter-empty,.uc-crafter-intro-v314,.uc-crafter-card-v314,.uc-crafter-empty-v314,.craft-sheet-card,.craft-requirement-row){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H} #crafterPanel :is(.recipe-mini-chip,.crafter-intro>span,.craft-ready-badge,.craft-requirement-marker,.craft-sheet-close){
+  background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H} #crafterPanel :is(.recipe-section-heading strong,.recipe-section-heading span,.recipe-guide-copy strong,.recipe-guide-copy span,.recipe-mini-chip>span,.recipe-special-note,.crafter-filter-empty strong,.crafter-filter-empty span,.uc-crafter-intro-v314 strong,.uc-crafter-intro-v314 p,.uc-crafter-family-head-v314 strong,.uc-crafter-family-head-v314 span,.uc-crafter-card-v314 strong,.uc-crafter-card-v314 small,.craft-sheet-eyebrow,.craft-sheet-card h2,.craft-sheet-note,.craft-requirements-heading>strong,.craft-requirement-copy strong,.craft-requirement-copy span){
+  color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+${H} #crafterPanel :is(.craft-action-button.ready,.uc-crafter-card-v314 button:not(:disabled)){
+  background:var(--dd-polish-action)!important;color:var(--dd-polish-action-ink)!important;border:2px solid var(--hub-border-strong)!important;text-shadow:none!important;
+}
+${H} #crafterPanel :is(.craft-action-button:disabled,.uc-crafter-card-v314 button:disabled){
+  background:var(--paper)!important;color:var(--ink)!important;border:2px dashed var(--hub-border-strong)!important;opacity:1!important;text-shadow:none!important;
+}
+${H} #crafterPanel .craft-requirement-row.short{border-style:dashed!important}
+${H} #universalClothingPaintV311 :is(.uc-paint-card-v311,.uc-color-button-v311,.uc-region-button-v311,.uc-paint-close-v311){
+  background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H} #universalClothingPaintV311 :is(.uc-region-button-v311.active,.uc-color-button-v311.active){
+  background:var(--dd-polish-action)!important;color:var(--dd-polish-action-ink)!important;border-color:var(--hub-border-strong)!important;
+}
+${H} #universalClothingPaintV311 :is(h2,.uc-paint-copy-v311,.uc-paint-note-v311,.uc-color-button-v311 strong,.uc-color-button-v311 small){color:inherit!important;opacity:1!important;text-shadow:none!important}
+${H} #universalClothingPaintV311 .uc-color-button-v311:disabled{opacity:1!important;border-style:dashed!important}
 /* Populated Crafter badges and a card's nested details have their own surfaces. */
 ${H} #crafterPanel .crafter-discovered-count{background:#fff0bc!important;color:#624716!important}
 ${H} #crafterPanel .crafter-missing-toggle{background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
