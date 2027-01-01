@@ -191,7 +191,7 @@
   };
   window.addEventListener("storage",apply);
   window.addEventListener("pageshow",apply);
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply);else apply();
+  if(document.readyState==="loading"){if(document.body?.classList.contains("dd-themed-module"))apply();document.addEventListener("DOMContentLoaded",apply)}else apply();
   // Module chrome. Explicit UI selectors avoid recoloring semantic game controls or art.
   const darkIds=[...themes.filter(t=>t.palette.dark).map(t=>t.id),"miho-tea-room","midnight-pixel"];
   const dark=`body:is(${darkIds.map(id=>`[data-quest-theme="${id}"]`).join(",")})`;
@@ -352,7 +352,8 @@ ${M}:has(#stationFrame) :is(.pickCard,.screenCard,.resultsWindow,.resultStats,.r
 ${M}:has(#stationFrame) :is(.bearChoice,.pickActions button,.previewActions button,.resultActions button,#duckieDaysCafeResultHome){background:var(--dd-theme-button)!important;color:var(--dd-theme-ink)!important;border-color:var(--dd-theme-border)!important;text-shadow:none!important;box-shadow:none!important}
 ${M}:has(#stationFrame) :is(#startDrink,#beginOrder,#again){background:var(--dd-theme-primary)!important;color:var(--dd-theme-primary-ink)!important}
 ${M}:has(#stationFrame) :is(#duckieDaysCafeBackHome,#duckieDaysCafeResultHome){background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important}
-${M}:has(#stationFrame) .bearChoice.selected{background:var(--dd-theme-secondary)!important;color:var(--dd-theme-secondary-ink)!important}
+${M}:has(#stationFrame) #bearGrid .bearChoice.selected{background:var(--dd-theme-primary)!important;color:var(--dd-theme-primary-ink)!important;box-shadow:inset 0 0 0 3px var(--dd-theme-primary-ink)!important}
+${M}:has(#stationFrame) .bearChoice.selected strong::after{content:" ✓";font-weight:1000}
 ${M}:has(#stationFrame) :is(.pickIntro,.lookLabel,.resultsWindowTitle,.statLabel,.statValue,#resultServedText,#resultFinishInfo,#resultPerfectOrders,.cafeFavoriteBonus){color:var(--dd-theme-ink)!important;text-shadow:none!important;opacity:1!important}
 ${M}:has(#stationFrame) :is(#resultFinishInfo,#resultPerfectOrders,.cafeFavoriteBonus){background:var(--dd-theme-paper)!important;border-color:var(--dd-theme-border)!important}
 
