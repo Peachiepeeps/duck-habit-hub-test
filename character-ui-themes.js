@@ -570,5 +570,56 @@ ${M}:has(#stationFrame) #duckieDaysCafeResultHome{margin-top:5px!important;min-h
 @media(max-height:650px){${M}:has(#stationFrame) #result .resultScene{zoom:.43}}
 @media(max-height:600px){${M}:has(#stationFrame) #result .resultScene{zoom:.36}}
 `;
+
+  details.textContent+=`
+/* v24.548: nested Hub chrome only; leave illustrations, gift preference
+   colors, room preview masks and palette swatches unchanged. */
+${H} #cmpOverlay .cmp-card,
+${H} #shopPanel .tc-shop-card{
+  background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+/* Legacy Hub panels can be translucent; a modal needs an opaque theme paper. */
+${H} .home-makeover-dialog{background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
+${H} #cmpOverlay :is(.cmp-title,.cmp-name-h,.cmp-name,.cmp-ab-item,.cmp-jack,.cmp-bar){
+  background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;box-shadow:none!important;
+}
+${H} #cmpOverlay :is(.cmp-ab-item b,.cmp-ab-item span,.cmp-aff,.cmp-prof h3,.cmp-pop),
+${H} #inventoryPanel .inventory-group-heading-v265 :is(strong,small),
+${H} .home-makeover-dialog :is(.home-makeover-title,.home-makeover-balance,.home-makeover-note,label,p),
+${H} #shopPanel .tc-shop-card :is(strong,.tc-shop-price,.tc-pack-shop-copy-v268 small),
+${H} #shopPanel .tc-pack-recovery-v350{
+  color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+${H} #cmpOverlay :is(.cmp-x,.cmp-link,.cmp-btn,.cmp-qty button),
+${H} .home-makeover-dialog :is(.home-makeover-close,.home-makeover-color-tab,.home-makeover-bottom button,select),
+${H} #shopPanel .tc-shop-buy{
+  background:var(--hub-button)!important;color:var(--hub-button-text)!important;border:2px solid var(--hub-border)!important;text-shadow:none!important;box-shadow:none!important;
+}
+${H} #cmpOverlay .cmp-bar i{background:var(--dd-polish-action,var(--pink))!important}
+/* Use the existing contrast-paired action tokens, including legacy themes. */
+${H} .home-makeover-dialog :is(.home-makeover-color-tab,.home-makeover-bottom button,select){
+  background:var(--paper)!important;color:var(--ink)!important;
+}
+${H} #cmpOverlay .cmp-link:not(:disabled),
+${H} .home-makeover-dialog :is(.home-makeover-color-tab.active,.home-makeover-bottom button.primary),
+${H} #shopPanel .tc-shop-buy:not(:disabled){
+  background:var(--dd-polish-action,var(--hub-button))!important;color:var(--dd-polish-action-ink,var(--hub-button-text))!important;
+}
+${H} #shopPanel .tc-shop-buy:disabled{opacity:1!important;border-style:dashed!important;filter:none!important}
+${H} #shopPanel .tc-shop-card.sold{opacity:1!important}
+${H} #roomPickerButton{justify-content:center!important;padding-inline:10px!important;gap:0!important}
+${H} #roomPickerButton .room-picker-text{color:var(--hub-button-text,var(--ink))!important;text-align:center;line-height:1.2;font-size:.72rem;text-shadow:none!important}
+${H} .home-makeover-featured-label{color:#694750!important}
+${H} #cmpOverlay .cmp-portrait{border-color:var(--hub-border)!important}
+${H} #shopPanel .shop-grid > .tc-shop-grid .tc-pack-shop-v268{
+  grid-template-columns: minmax(42px,58px) minmax(0,1fr)!important;
+  min-width:0;box-sizing:border-box;
+}
+${H} #shopPanel .tc-pack-shop-copy-v268{min-width:0;overflow-wrap:anywhere}
+${H} #shopPanel .tc-pack-shop-actions-v350{grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
+${H} #shopPanel .tc-pack-shop-actions-v350 .tc-shop-buy{width:100%!important;min-width:0!important;white-space:normal;overflow-wrap:anywhere}
+${H} #shopPanel .tc-shop-card:not(.tc-pack-shop-v268){min-width:0;overflow-wrap:anywhere}
+${H} #shopPanel .tc-shop-card:not(.tc-pack-shop-v268) .tc-shop-buy{min-width:0!important;white-space:normal}
+`;
   document.head.appendChild(details);
 })();

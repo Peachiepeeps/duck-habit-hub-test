@@ -11511,6 +11511,8 @@ function shopListingIsOwned(listing) {
 }
 
 function shouldHideShopListing(listing) {
+  // Retire legacy wallpaper purchases; retain definitions and ownership for old saves.
+  if (listing?.wallpaperId) return true;
   if (isRepeatBuyShopListing(listing)) return false;
 
   // Permanent unlocks disappear once owned. Single-recipe duck supplies

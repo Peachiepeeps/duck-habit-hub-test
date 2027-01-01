@@ -544,7 +544,7 @@ button:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body class="dd-themed-module">
-<script src="../character-ui-themes.js?v=24.547"></script>
+<script src="../character-ui-themes.js?v=24.548"></script>
 <!-- Complete playable café loop: Order → Base → Sweetness → Flavor → Ice → Toppings → Finishing → Straw Stab → Results. -->
 <div id="bootError"></div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("bootError");if(b){b.style.display="block";b.textContent="Bao Café test error: "+(e.message||"Unknown error");}});</script>
@@ -649,7 +649,7 @@ function loadCafeStations(){
   if(stationsLoading)return stationsLoading;
   stationsLoading=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src='stations.js?v=24.547';
+    script.src='stations.js?v=24.548';
     script.onload=()=>{if(window.DuckieBaoStations){STATIONS_RAW=window.DuckieBaoStations;resolve(STATIONS_RAW)}else reject(new Error('Station data unavailable'))};
     script.onerror=()=>{script.remove();reject(new Error('Station download failed'))};
     document.head.append(script);
@@ -944,12 +944,17 @@ function cyclePair(customerEl,bearEl){
     return {el,frames};
   });
   let second=false;
+  const heartHost=bearEl.closest(".counterBear");
+  heartHost?.classList.remove("favorite-heart-up");
   spriteTimer=setInterval(()=>{
     if(document.hidden)return;
     second=!second;
     for(const {el,frames} of pairs){
       const image=frames[second?1:0];
-      if(image.complete&&image.naturalWidth&&el.src!==image.src)el.src=image.src;
+      if(image.complete&&image.naturalWidth){
+        if(el.src!==image.src)el.src=image.src;
+        if(el===bearEl)heartHost?.classList.toggle("favorite-heart-up",second);
+      }
     }
   },520);
 }
@@ -1886,9 +1891,9 @@ buildBearPicker();
 #orderPreview .cafeScene.bearFavoriteCustomer .sceneCharacter.bear.counterBear::after{
   content:"";position:absolute;z-index:15;left:50%;top:-14px;width:29px;height:27px;
   background:url('assets/Favorite-customer-heart.png') center/contain no-repeat;image-rendering:pixelated;
-  animation:baoFavoriteHeart 1.6s ease-in-out infinite;pointer-events:none;
+  transform:translate(-50%,0);pointer-events:none;
 }
-@keyframes baoFavoriteHeart{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-3px)}}
+#orderPreview .cafeScene.bearFavoriteCustomer .sceneCharacter.bear.counterBear.favorite-heart-up::after{transform:translate(-50%,-2px)}
 #result .cafe-bear-rewards.cafeBearFavoriteReward{background:#fff0f7;border-color:#e59cbe}
 #result .cafe-bear-rewards.cafeBearFavoriteReward strong{color:#b04480}
 </style>

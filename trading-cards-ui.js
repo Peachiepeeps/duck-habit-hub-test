@@ -633,7 +633,7 @@ function tcGalleryFace(card,opts={}){
   function enhanceShop(){
     const grid=document.querySelector('.shop-grid > .tc-shop-grid');
     const cardsTab=document.querySelector('[data-shop-tab="cards"]');
-    if(!grid || (cardsTab&&!cardsTab.classList.contains('active')))return;
+    if(!grid || shopPanel.classList.contains('hidden') || (cardsTab&&!cardsTab.classList.contains('active')))return;
     const {data,disk,owned}=shopSnapshot();
     const coins=Math.max(0,Math.floor(Number(data.coins)||0));
     let tile=grid.querySelector('.tc-pack-shop-v268');
@@ -681,7 +681,15 @@ function tcGalleryFace(card,opts={}){
     }
     tile.append(art,copy,actions);
   }
-  function scheduleEnhance(){requestAnimationFrame(()=>requestAnimationFrame(enhanceShop));}
+  let enhancePending=false;
+  function scheduleEnhance(){
+    if(enhancePending)return;
+    enhancePending=true;
+    requestAnimationFrame(()=>{
+      enhancePending=false;
+      if(!shopPanel.classList.contains('hidden') && currentShopTab==='cards')enhanceShop();
+    });
+  }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleEnhance,{once:true});
   else scheduleEnhance();
   document.addEventListener('click',scheduleEnhance,true);
