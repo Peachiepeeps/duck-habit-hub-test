@@ -16,6 +16,7 @@ const ESSENTIAL_SHELL=[
   "./character-ui-themes.js?v=24.546",
   "./bakery/index.html",
   "./bao-cafe/index.html",
+  "./bao-cafe/stations.js?v=24.547",
   "./companion-abilities.js?v=24.533",
   "./companion-home.js?v=24.546",
   "./companion-state.js?v=24.533",
