@@ -1,5 +1,5 @@
 """Real disposable Hub/room/Quest/Hatchery routes; no deployed origin."""
-import base64,hashlib,http.server,json,os,pathlib,subprocess,threading,re
+import base64,hashlib,http.server,json,os,pathlib,subprocess,threading,re,traceback
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 SAVE='dd-test:duckHabitHubSave_v1';EVENTS='dd-test:duckieTaskBuddyEvents_v424';ROOM='dd-test:duckieTaskBuddyRoom_v7';LIVE='duckHabitHubSave_v1'
@@ -518,6 +518,40 @@ with sync_playwright() as p:
    print('FAIL readability '+label,issues[:25],flush=True)
    audit_failures.append((label,len(issues),issues[:10]))
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
+ # v24.548: phone-reported Hub submenus and card-pack responsive layout.
+ try:
+  q.evaluate("()=>{save.coins=Math.max(save.coins||0,5000);save.inventory??={};for(const id of ['buddy-pon','pink-heart-refill'])save.inventory[id]=Math.max(1,save.inventory[id]||0);openInventory()}")
+  q.locator('[data-inventory-tab="battle"]').evaluate('e=>e.click()')
+  audit_state(q,'Battle inventory group headings',['.inventory-group-heading-v265 strong','.inventory-group-heading-v265 small'],'hub')
+  q.evaluate("()=>closeInventoryToBook()")
+  q.evaluate("()=>{DuckieCompanions.unlock(save,'parapara');DuckieCompanions.get(save,'parapara').flags.earnedWelcomeAcknowledged=true}")
+  q.locator('#companionPaw').evaluate('e=>e.click()')
+  q.locator('#cmpOverlay .cmp-menu').wait_for(state='visible')
+  audit_state(q,'Companions menu',['#cmpOverlay .cmp-title','#cmpOverlay .cmp-name'],'hub')
+  q.locator('#cmpOverlay .cmp-tile').first.evaluate('e=>e.click()')
+  audit_state(q,'Companion profile',['#cmpOverlay .cmp-name-h','#cmpOverlay .cmp-aff','#cmpOverlay .cmp-ab-item b','#cmpOverlay .cmp-link:not(:disabled)'],'hub')
+  q.locator('#cmpOverlay .cmp-x').click();q.locator('#cmpOverlay .cmp-x').click()
+  q.evaluate("()=>{save.homeRoomMakeover.unlocked=true;renderRoom()}")
+  q.locator('#roomPickerButton').evaluate('e=>e.click()')
+  q.locator('.home-makeover-dialog').wait_for(state='visible')
+  audit_state(q,'Room Makeover',['.home-makeover-title','.home-makeover-balance','.home-makeover-fields select','.home-makeover-note','.home-makeover-color-tab.active','.home-makeover-bottom button'],'hub')
+  assert q.locator('.home-makeover-fields select').last.locator('option').evaluate_all("a=>a.map(e=>e.value)")==['solid','gingham','ombre','checkers','stripes']
+  q.locator('.home-makeover-close').click()
+  q.evaluate("()=>openShop()")
+  q.locator('[data-shop-tab="rooms"]').evaluate('e=>e.click()')
+  assert q.evaluate("()=>shopStockForTab('rooms').every(x=>!x.wallpaperId)&&WALLPAPERS.some(x=>x.id==='pink-gingham-wallpaper')")
+  q.locator('[data-shop-tab="cards"]').evaluate('e=>e.click()')
+  q.locator('.tc-pack-shop-v268').wait_for(state='visible')
+  audit_state(q,'Shop Cards',['.tc-shop-card>strong','.tc-shop-price','.tc-shop-buy:not(:disabled)','.tc-pack-shop-copy-v268 strong','.tc-pack-shop-copy-v268 small'],'hub')
+  for w in [320,360,390,412,480,600]:
+   q.set_viewport_size({'width':w,'height':844})
+   assert q.locator('.tc-pack-shop-v268').evaluate("""e=>{const r=e.getBoundingClientRect(),c=e.querySelector('.tc-pack-shop-copy-v268').getBoundingClientRect(),a=e.querySelector('.tc-pack-shop-actions-v350').getBoundingClientRect();return a.top>=c.bottom-1&&a.left>=r.left&&a.right<=r.right+1&&c.right<=r.right+1&&e.scrollWidth<=e.clientWidth+1}"""),w
+  q.set_viewport_size({'width':390,'height':844})
+  q.evaluate("()=>closeShopToBook()")
+  print('PASS targeted Hub layouts, retired wallpaper offers retained in legacy definitions, and card-pack non-overlap at six phone widths',flush=True)
+ except Exception as error:
+  print('FAIL v24.548 targeted Hub screens',repr(error),flush=True)
+  traceback.print_exc();audit_failures.append(('v24.548 Hub',str(error)))
  # v24.546: actual Dailies spacing and Task Shop action contrast.
  try:
   q.evaluate("()=>openDailies()")
@@ -626,7 +660,7 @@ with sync_playwright() as p:
   # Seed the next-order customer in the disposable context, then use the
   # normal order renderer (no synthetic DOM or saved progress).
   mod.evaluate("""()=>{const favorite=CAFE_BEAR_FAVORITES[selectedBear].customers.find(n=>CUSTOMER_SPRITES.some(c=>c.name===n));customerBag.push(CUSTOMER_SPRITES.find(c=>c.name===favorite));prepareOrder()}""")
-  assert mod.evaluate("""()=>{const e=document.querySelector('#orderPreview .cafeScene.bearFavoriteCustomer .counterBear');if(!e)return false;const p=getComputedStyle(e,'::after'),sheet=document.getElementById('duckieBearFavoriteStylesV389').sheet,anim=[...sheet.cssRules].find(r=>r.name==='baoFavoriteHeart');return Math.abs(parseFloat(p.left)-e.clientWidth/2)<2&&[...anim.cssRules].every(r=>r.style.transform.startsWith('translate(-50%,')&&!r.style.transform.includes('rotate'))}""")
+  assert mod.evaluate("""()=>{const e=document.querySelector('#orderPreview .cafeScene.bearFavoriteCustomer .counterBear');if(!e)return false;const initial=e.classList.contains("favorite-heart-up");try{e.classList.remove("favorite-heart-up");const a=new DOMMatrix(getComputedStyle(e,"::after").transform);e.classList.add("favorite-heart-up");const b=new DOMMatrix(getComputedStyle(e,"::after").transform);const p=getComputedStyle(e,"::after");return Math.abs(parseFloat(p.left)-e.clientWidth/2)<2&&a.e===b.e&&a.f===0&&b.f===-2&&p.animationName==="none"}finally{e.classList.toggle("favorite-heart-up",initial)}}""")
   mod.wait_for_function("()=>['previewBearSprite','previewCustomerSprite'].every(id=>{const i=document.getElementById(id);return i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>0})")
   assert mod.evaluate("()=>{const e=document.querySelector('#orderPreview .bear.counterBear');return e.getBoundingClientRect().height>0&&getComputedStyle(e,'::after').backgroundImage.includes('Favorite-customer-heart.png')}")
   print('PASS actual favorite customer sprites and heart centered with vertical-only movement',flush=True)
