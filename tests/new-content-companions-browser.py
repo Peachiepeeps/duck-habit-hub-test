@@ -681,7 +681,8 @@ with sync_playwright() as p:
   print('PASS late Bao station initialization and duplicate result preserve exact perfect-order ledger',flush=True)
   mod.close()
  except Exception as exc:
-  print('FAIL actual completion bao-cafe/index.html',str(exc),flush=True)
+  import traceback;traceback.print_exc()
+  print('FAIL actual completion bao-cafe/index.html',repr(exc),flush=True)
   audit_failures.append(('bao-cafe/index.html execution',str(exc)))
  finally:
   if mod and not mod.is_closed():mod.close()
