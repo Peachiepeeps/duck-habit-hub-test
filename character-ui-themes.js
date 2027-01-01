@@ -575,10 +575,11 @@ ${M}:has(#stationFrame) #duckieDaysCafeResultHome{margin-top:5px!important;min-h
 /* v24.548: nested Hub chrome only; leave illustrations, gift preference
    colors, room preview masks and palette swatches unchanged. */
 ${H} #cmpOverlay .cmp-card,
-${H} .home-makeover-dialog,
 ${H} #shopPanel .tc-shop-card{
   background:var(--hub-panel)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
 }
+/* Legacy Hub panels can be translucent; a modal needs an opaque theme paper. */
+${H} .home-makeover-dialog{background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important}
 ${H} #cmpOverlay :is(.cmp-title,.cmp-name-h,.cmp-name,.cmp-ab-item,.cmp-jack,.cmp-bar){
   background:var(--hub-panel-soft)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;box-shadow:none!important;
 }
@@ -595,6 +596,11 @@ ${H} #shopPanel .tc-shop-buy{
   background:var(--hub-button)!important;color:var(--hub-button-text)!important;border:2px solid var(--hub-border)!important;text-shadow:none!important;box-shadow:none!important;
 }
 ${H} #cmpOverlay .cmp-bar i{background:var(--dd-polish-action,var(--pink))!important}
+/* Use the existing contrast-paired action tokens, including legacy themes. */
+${H} .home-makeover-dialog :is(.home-makeover-color-tab,.home-makeover-bottom button,select){
+  background:var(--paper)!important;color:var(--ink)!important;
+}
+${H} #cmpOverlay .cmp-link:not(:disabled),
 ${H} .home-makeover-dialog :is(.home-makeover-color-tab.active,.home-makeover-bottom button.primary),
 ${H} #shopPanel .tc-shop-buy:not(:disabled){
   background:var(--dd-polish-action,var(--hub-button))!important;color:var(--dd-polish-action-ink,var(--hub-button-text))!important;
