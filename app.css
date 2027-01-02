@@ -6303,31 +6303,27 @@ button { color: inherit; }
   50%{transform:scale(1.012)}
 }
 
+/* Original sprites meet at x=573, y=758 in their 900x915 canvas.
+   Rotate the intact pair around that seam: clear left becomes bottom,
+   colored right becomes top. Only the colored half slides along its axis. */
 .gacha-capsule{
-  position:absolute;
-  inset:0;
-  z-index:5;
-  opacity:0;
-  pointer-events:none;
+  position:absolute;inset:0;z-index:5;opacity:0;pointer-events:none;
+  transform-origin:63.6667% 82.8415%;
+  transform:rotate(-90deg);
+  transition:transform .23s ease-in-out;
 }
 .gacha-capsule.show{opacity:1}
-.gacha-capsule-half{
-  transition:
-    transform .24s cubic-bezier(.2,.8,.25,1),
-    opacity .2s ease;
+.gacha-capsule-half{transition:transform .34s cubic-bezier(.2,.8,.25,1)}
+.gacha-capsule.dropping{animation:gachaVerticalDrop .38s ease-out both}
+@keyframes gachaVerticalDrop{
+  from{transform:translateY(0) rotate(-90deg)}
+  to{transform:translateY(6.5%) rotate(-90deg)}
 }
-.gacha-capsule.dropping .gacha-capsule-half{
-  transform:translateY(4%);
-}
-.gacha-capsule.landed .gacha-capsule-half{
-  transform:translateY(6.5%);
-}
-.gacha-capsule.cracking .clear-half{
-  transform:translate(-5.2%,8.4%) rotate(-17deg);
-}
-.gacha-capsule.cracking .color-half{
-  transform:translate(5.2%,8.4%) rotate(17deg);
-}
+.gacha-capsule.landed{transform:translateY(6.5%) rotate(-90deg)}
+.gacha-capsule.landed.tilt-left{transform:translateY(6.5%) rotate(-106deg)}
+.gacha-capsule.landed.tilt-right{transform:translateY(6.5%) rotate(-74deg)}
+.gacha-capsule.cracking .clear-half{transform:none}
+.gacha-capsule.cracking .color-half{transform:translateX(11%)}
 .gacha-capsule[data-rarity="super"] .gacha-capsule-half{
   filter:drop-shadow(0 0 9px rgba(244,191,75,.75));
 }
@@ -6391,52 +6387,6 @@ button { color: inherit; }
   0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}
   35%{opacity:1}
   100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}
-}
-
-.gacha-quick-reveal{
-  position:absolute;
-  z-index:10;
-  left:50%;
-  bottom:1%;
-  transform:translateX(-50%);
-  width:70%;
-  min-height:55px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  padding:5px 9px;
-  border:3px solid white;
-  border-radius:17px;
-  background:rgba(255,250,246,.97);
-  box-shadow:0 6px 16px rgba(75,45,57,.17);
-  animation:gachaQuickPop .24s ease-out;
-}
-.gacha-quick-reveal img{
-  width:48px;height:48px;object-fit:contain
-}
-.gacha-quick-reveal div{
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-}
-.gacha-quick-reveal span{
-  color:#aa7d8e;
-  font-size:.49rem;
-  font-weight:900;
-  letter-spacing:.08em;
-}
-.gacha-quick-reveal span[data-rarity="super"]{color:#c58d28}
-.gacha-quick-reveal strong{
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  color:#654650;
-  font-size:.68rem;
-}
-@keyframes gachaQuickPop{
-  from{opacity:0;transform:translateX(-50%) scale(.75)}
-  to{opacity:1;transform:translateX(-50%) scale(1)}
 }
 
 .gacha-pity-card{
@@ -6957,15 +6907,6 @@ button { color: inherit; }
 /* =========================================================
    V24.71 — Io + capsule split polish
    ========================================================= */
-
-/* Open capsule halves like a real gachapon: upright halves separate
-   horizontally instead of dropping/tilting over one another. */
-.gacha-capsule.cracking .clear-half{
-  transform:translate(-8.6%,6.5%) rotate(-2deg);
-}
-.gacha-capsule.cracking .color-half{
-  transform:translate(8.6%,6.5%) rotate(2deg);
-}
 
 /* v24.73 — Buddy collection/profile polish */
 .profile-buddy-pick.unavailable{
@@ -7888,3 +7829,22 @@ body[data-quest-theme="midnight-pixel"] .secondary-button,body[data-quest-theme=
 #mainShelfTargets button:focus-visible{outline:2px dashed #b57c96;outline-offset:-3px;border-radius:8px}
 .stage:is(.room-wing-view,.task-shelf-view,.closet-open,.cmp-hunting) #mainShelfTargets{display:none!important}
 @media(max-width:600px){#mainShelfTargets{bottom:auto;height:177.7778vw}}
+
+/* v24.550 — user-paced Gacha reveals */
+.gacha-stage{overflow:clip}
+.gacha-sequence-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 8px;flex-shrink:0}
+.gacha-sequence-toolbar button,#gachaResultSkip{min-height:40px;padding:8px 12px;font-size:.8rem;font-weight:800}
+.gacha-result-counter{margin:0 0 4px;font-weight:800;font-size:.75rem}
+.gacha-result-card #gachaResultSkip{width:100%;margin-top:8px}
+.gacha-result-card #gachaResultClose,.gacha-summary-card #gachaSummaryClose{min-height:44px;width:100%}
+.gacha-summary-item strong,.gacha-summary-item small{white-space:normal;overflow-wrap:anywhere}
+.gacha-summary-item strong{font-size:.72rem}
+.gacha-summary-item span,.gacha-summary-item small{font-size:.65rem;white-space:normal}
+.gacha-result-rarity{font-size:.8rem}
+#gachaResultOwned,.gacha-result-progress,.gacha-trophy-upgrade{font-size:.75rem}
+.gacha-result-card:is([data-rarity="rare"],[data-rarity="super"]) .gacha-result-rarity::before,
+.gacha-result-card:is([data-rarity="rare"],[data-rarity="super"]) .gacha-result-rarity::after{content:" ✦ "}
+@media(prefers-reduced-motion:reduce){
+ .gacha-capsule,.gacha-capsule-half{animation:none!important;transition:none!important}
+ .gacha-stage.machine-turning .gacha-machine-base,.gacha-stage.machine-turning .gacha-machine-turn,.gacha-stage.super-reveal::after,.gacha-result-card,.gacha-summary-card{animation:none!important}
+}
