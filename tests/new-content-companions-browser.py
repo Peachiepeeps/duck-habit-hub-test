@@ -518,6 +518,80 @@ with sync_playwright() as p:
    print('FAIL readability '+label,issues[:25],flush=True)
    audit_failures.append((label,len(issues),issues[:10]))
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
+ # v24.550: exercise the actual paid Gacha path with a disposable save.
+ try:
+  q.evaluate("""()=>{save.coins=10000;ensureDuckCollectionState();save.gacha.superMisses=40;persist();openGacha()}""")
+  snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory}}"
+  def gacha_disk():return q.evaluate(snapshot,SAVE)
+  before=gacha_disk()
+  q.locator('#gachaPullOne').click()
+  q.locator('#gachaCapsule.dropping').wait_for(state='visible')
+  q.locator('#gachaCapsule.tilt-left').wait_for(state='visible')
+  q.locator('#gachaCapsule.tilt-right').wait_for(state='visible')
+  q.locator('#gachaCapsule.cracking').wait_for(state='visible')
+  q.wait_for_function("""()=>{const c=document.querySelector('#gachaCapsule'),a=getComputedStyle(c),b=getComputedStyle(c.querySelector('.clear-half')),t=getComputedStyle(c.querySelector('.color-half'));const pm=new DOMMatrix(a.transform),tm=new DOMMatrix(t.transform);return Math.abs(pm.a)<.02&&pm.b<-.99&&b.transform==='none'&&tm.e>30}""")
+  q.locator('#gachaResultModal').wait_for(state='visible')
+  assert q.locator('#gachaResultRarity').inner_text()=='SUPER RARE'
+  assert q.locator('#gachaResultSkip').is_hidden()
+  assert q.locator('#gachaResultClose').inner_text()=='Yay! ♡'
+  committed=gacha_disk()
+  assert committed['coins']==before['coins']-100 and committed['gacha']['totalPulls']==before['gacha']['totalPulls']+1
+  audit_state(q,'Gacha single paid super-rare result',['#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose'],'hub')
+  q.locator('#gachaResultClose').click()
+  q.locator('#gachaResultModal').wait_for(state='hidden')
+  assert gacha_disk()==committed
+  # Reduced motion shortens animations, never the user-paced reward dialog.
+  q.emulate_media(reduced_motion='reduce')
+  q.locator('#gachaPullTen').click()
+  q.locator('#gachaResultModal').wait_for(state='visible')
+  committed=gacha_disk()
+  assert committed['coins']==before['coins']-1000 and committed['gacha']['totalPulls']==before['gacha']['totalPulls']+11
+  audit_state(q,'Gacha ten-pull reward',['#gachaResultCounter','#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose','#gachaResultSkip','#gachaSequenceProgress','#gachaSkip'],'hub')
+  shown=[]
+  for n in range(1,11):
+   q.wait_for_function("n=>document.querySelector('#gachaResultCounter').textContent===n+' / 10'&&!document.querySelector('#gachaResultModal').classList.contains('hidden')",arg=n)
+   assert q.locator('#gachaPullTen').is_disabled()
+   shown.append(q.locator('#gachaResultName').inner_text())
+   assert gacha_disk()==committed
+   if n==1:
+    q.wait_for_timeout(350)
+    assert q.locator('#gachaResultCounter').inner_text()=='1 / 10'
+   q.locator('#gachaResultClose').click()
+  q.locator('#gachaSummaryModal').wait_for(state='visible')
+  assert q.locator('.gacha-summary-item strong').all_inner_texts()==shown
+  audit_state(q,'Gacha actual ten-pull summary',['.gacha-summary-card h2','.gacha-summary-item strong','.gacha-summary-item span','.gacha-summary-item small','#gachaSummaryClose'],'hub')
+  q.locator('#gachaSummaryClose').click()
+  assert gacha_disk()==committed
+  # Skip from both a moving capsule and an individual acknowledgement.
+  for skip in ['#gachaSkip','#gachaResultSkip']:
+   prior=gacha_disk()
+   q.emulate_media(reduced_motion='no-preference' if skip=='#gachaSkip' else 'reduce')
+   q.locator('#gachaPullTen').click()
+   q.locator(skip).wait_for(state='visible')
+   q.locator(skip).click()
+   q.locator('#gachaSummaryModal').wait_for(state='visible')
+   assert q.locator('.gacha-summary-item').count()==10
+   after=gacha_disk()
+   assert after['coins']==prior['coins']-900 and after['gacha']['totalPulls']==prior['gacha']['totalPulls']+10
+   q.locator('#gachaSummaryClose').click()
+   assert gacha_disk()==after
+  # An external panel close cancels presentation, not the committed reward.
+  prior=gacha_disk()
+  q.locator('#gachaPullTen').click()
+  q.locator('#gachaResultModal').wait_for(state='visible')
+  q.evaluate("()=>closeGachaAll()")
+  q.wait_for_function("()=>!gachaBusy")
+  assert q.locator('#gachaSummaryModal').is_hidden()
+  after=gacha_disk()
+  assert after['coins']==prior['coins']-900 and after['gacha']['totalPulls']==prior['gacha']['totalPulls']+10
+  q.evaluate("()=>openGacha()")
+  assert q.locator('#gachaResultModal').is_hidden() and q.locator('#gachaPullTen').is_enabled()
+  q.evaluate("()=>closeGachaToBook()")
+  q.emulate_media(reduced_motion='no-preference')
+  print('PASS Gacha vertical reveal, ten manual acknowledgements, both skip paths, cancellation and committed rewards, 54-theme result checks',flush=True)
+ except Exception as error:
+  print('FAIL v24.550 Gacha',repr(error),flush=True)
+  traceback.print_exc();audit_failures.append(('v24.550 Gacha',str(error)))
  # v24.548: phone-reported Hub submenus and card-pack responsive layout.
  try:
   q.evaluate("()=>{save.coins=Math.max(save.coins||0,5000);save.inventory??={};for(const id of ['buddy-pon','pink-heart-refill'])save.inventory[id]=Math.max(1,save.inventory[id]||0);openInventory()}")
