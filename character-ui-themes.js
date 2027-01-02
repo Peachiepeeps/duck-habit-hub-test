@@ -453,6 +453,18 @@ ${H} #crafterPanel :is(.crafter-intro strong,.crafter-intro p,.crafter-item-card
 ${H} #duckipediaPanel :is(.tc-pack-bar>div,.tc-pack-bar>div>strong,.tc-pack-bar>div>div,.tc-dust-line-v262 strong,.tc-pack-chances,.tc-toolbar>strong,.tc-toolbar>label:not(.tc-toggle),.tc-entry-label,.tc-owned,.tc-empty,.tc-craft-status-v262,.tc-craft-heading-v262){
   color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
 }
+/* v24.550: Gacha presentation follows the equipped palette, not rarity tints. */
+${H} #gachaPanel,
+${H} #gachaPanel :is(.gacha-result-card,.gacha-summary-card,.gacha-summary-item,.gacha-trophy-upgrade,.gacha-coin-pill){
+ background:var(--paper)!important;color:var(--ink)!important;border-color:var(--hub-border)!important;
+}
+${H} #gachaPanel :is(.gacha-result-rarity,.gacha-result-counter,.gacha-result-card h2,#gachaResultOwned,.gacha-result-progress,.gacha-trophy-upgrade strong,.gacha-summary-card h2,.gacha-summary-card .eyebrow,.gacha-summary-item strong,.gacha-summary-item span,.gacha-summary-item small,#gachaSequenceProgress,.gacha-coin-pill strong){
+ color:var(--ink)!important;text-shadow:none!important;opacity:1!important;
+}
+${H} #gachaPanel :is(#gachaResultClose,#gachaSummaryClose,#gachaSkip,#gachaResultSkip){
+ background:var(--dd-polish-action,var(--hub-button))!important;color:var(--dd-polish-action-ink,var(--hub-button-text))!important;border-color:var(--hub-border-strong)!important;text-shadow:none!important;
+}
+${H} #gachaPanel :is(.gacha-summary-item.rarity-rare,.gacha-summary-item.rarity-super,.gacha-result-card[data-rarity="rare"],.gacha-result-card[data-rarity="super"]){border-color:var(--hub-border-strong)!important}
 /* v24.549: every Crafter tab, nested ingredient sheet and clothing paint dialog.
    Pair opaque theme surfaces with their own ink; leave artwork/swatch colors intact. */
 ${H} #crafterPanel :is(.recipe-guide-card,.crafter-filter-empty,.uc-crafter-intro-v314,.uc-crafter-card-v314,.uc-crafter-empty-v314,.craft-sheet-card,.craft-requirement-row){

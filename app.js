@@ -9657,10 +9657,11 @@ const gachaTurnLayer = document.querySelector("#gachaTurnLayer");
 const gachaCapsule = document.querySelector("#gachaCapsule");
 const gachaCapsuleColor = document.querySelector("#gachaCapsuleColor");
 const gachaSparkles = document.querySelector("#gachaSparkles");
-const gachaQuickReveal = document.querySelector("#gachaQuickReveal");
-const gachaQuickDuck = document.querySelector("#gachaQuickDuck");
-const gachaQuickRarity = document.querySelector("#gachaQuickRarity");
-const gachaQuickName = document.querySelector("#gachaQuickName");
+const gachaSequenceToolbar = document.querySelector("#gachaSequenceToolbar");
+const gachaSequenceProgress = document.querySelector("#gachaSequenceProgress");
+const gachaResultCounter = document.querySelector("#gachaResultCounter");
+const gachaSkip = document.querySelector("#gachaSkip");
+const gachaResultSkip = document.querySelector("#gachaResultSkip");
 const gachaTrophyGrid = document.querySelector("#gachaTrophyGrid");
 const gachaResultModal = document.querySelector("#gachaResultModal");
 const gachaResultCard = document.querySelector("#gachaResultCard");
@@ -9675,9 +9676,42 @@ const gachaSummaryModal = document.querySelector("#gachaSummaryModal");
 const gachaSummaryGrid = document.querySelector("#gachaSummaryGrid");
 const gachaSummaryClose = document.querySelector("#gachaSummaryClose");
 let gachaBusy = false;
+let gachaRun = null;
 
-function gachaSleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+// A reveal is presentation only. All paid rewards are persisted before this
+// cancellable sequence starts; Skip/Next never draw or award another duck.
+function gachaPause(run, ms = null) {
+  if (run.skipped || run.cancelled) return Promise.resolve(false);
+  return new Promise(resolve => {
+    let timer;
+    const finish = () => {
+      clearTimeout(timer);
+      if (run.wake === finish) run.wake = null;
+      resolve(!run.skipped && !run.cancelled);
+    };
+    run.wake = finish;
+    if (ms !== null) timer = setTimeout(finish, matchMedia("(prefers-reduced-motion: reduce)").matches ? 20 : ms);
+  });
+}
+
+function resetGachaAnimation() {
+  gachaCapsule?.classList.remove("show", "dropping", "landed", "tilt-left", "tilt-right", "cracking");
+  gachaStage?.classList.remove("machine-turning", "super-reveal");
+  clearGachaSparkles();
+}
+
+function skipGachaSequence() {
+  const run = gachaRun;
+  if (!run || run.count !== 10 || run.skipped || run.cancelled) return;
+  run.skipped = true;
+  run.wake?.();
+}
+
+function advanceGachaResult() {
+  const run = gachaRun;
+  if (!run || gachaResultModal.classList.contains("hidden") || run.skipped || run.cancelled) return;
+  closeSingleGachaResult();
+  run.wake?.();
 }
 
 function gachaRarityForDuck(duckId) {
@@ -9814,6 +9848,8 @@ function updateGachaHud() {
   if (gachaRarePity) gachaRarePity.textContent = `${rareRemaining} pull${rareRemaining === 1 ? "" : "s"}`;
   if (gachaSuperPity) gachaSuperPity.textContent = `${superRemaining} pull${superRemaining === 1 ? "" : "s"}`;
 
+  const close = document.querySelector("#closeGacha");
+  if (close) close.disabled = gachaBusy;
   if (gachaPullOne) gachaPullOne.disabled = gachaBusy || Number(save.coins || 0) < GACHA_PULL_COST;
   if (gachaPullTen) gachaPullTen.disabled = gachaBusy || Number(save.coins || 0) < GACHA_TEN_PULL_COST;
 }
@@ -9899,50 +9935,37 @@ function burstGachaSparkles(rarity) {
   }
 }
 
-async function animateGachaMachineTurn() {
+async function animateGachaMachineTurn(run) {
   gachaStage?.classList.add("machine-turning");
-  await gachaSleep(330);
+  const ready = await gachaPause(run, 330);
   gachaStage?.classList.remove("machine-turning");
+  return ready;
 }
 
-async function animateGachaCapsule(result, options = {}) {
-  const fast = Boolean(options.fast);
-  if (!gachaCapsule || !gachaCapsuleColor) return;
-
+async function animateGachaCapsule(result, run) {
+  if (!gachaCapsule || !gachaCapsuleColor) return true;
+  resetGachaAnimation();
   gachaCapsuleColor.src = gachaCapsuleImage(result.rarity);
   gachaCapsule.dataset.rarity = result.rarity;
-  gachaCapsule.className = "gacha-capsule";
-  clearGachaSparkles();
   void gachaCapsule.offsetWidth;
 
   gachaCapsule.classList.add("show", "dropping");
-  await gachaSleep(fast ? 150 : 250);
-
-  gachaCapsule.classList.add("landed");
-  await gachaSleep(fast ? 80 : 150);
+  if (!await gachaPause(run, 380)) return false;
+  gachaCapsule.classList.remove("dropping");
+  gachaCapsule.classList.add("landed", "tilt-left");
+  if (!await gachaPause(run, 260)) return false;
+  gachaCapsule.classList.replace("tilt-left", "tilt-right");
+  if (!await gachaPause(run, 260)) return false;
+  gachaCapsule.classList.remove("tilt-right");
+  if (!await gachaPause(run, 240)) return false;
 
   gachaCapsule.classList.add("cracking");
-  burstGachaSparkles(result.rarity);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) burstGachaSparkles(result.rarity);
   if (result.rarity === "super") gachaStage?.classList.add("super-reveal");
-  await gachaSleep(fast ? 220 : result.rarity === "super" ? 520 : 350);
-
-  if (fast && gachaQuickReveal) {
-    gachaQuickDuck.src = result.duck.file;
-    gachaQuickDuck.alt = result.duck.name;
-    gachaQuickName.textContent = result.duck.name;
-    gachaQuickRarity.textContent = GACHA_RARITY_LABELS[result.rarity];
-    gachaQuickRarity.dataset.rarity = result.rarity;
-    gachaQuickReveal.classList.remove("hidden");
-    await gachaSleep(result.rarity === "super" ? 430 : 260);
-    gachaQuickReveal.classList.add("hidden");
-  }
-
-  gachaStage?.classList.remove("super-reveal");
-  gachaCapsule.className = "gacha-capsule";
-  clearGachaSparkles();
+  return gachaPause(run, result.rarity === "super" ? 650 : result.rarity === "rare" ? 550 : 420);
 }
 
-function showSingleGachaResult(result) {
+function showSingleGachaResult(result, index = 0, count = 1) {
   if (!gachaResultModal) return;
   gachaResultRarity.textContent = GACHA_RARITY_LABELS[result.rarity];
   gachaResultRarity.dataset.rarity = result.rarity;
@@ -9961,9 +9984,14 @@ function showSingleGachaResult(result) {
     ? `🏆 <strong>${result.trophyUpgrade.label} Trophy Unlocked!</strong>`
     : "";
 
+  gachaResultCounter.textContent = `${index + 1} / ${count}`;
+  gachaResultCounter.classList.toggle("hidden", count === 1);
+  gachaResultSkip.classList.toggle("hidden", count === 1);
+  gachaResultClose.textContent = count === 1 ? "Yay! ♡" : index + 1 === count ? "See Results ♡" : "Next ♡";
   gachaResultCard.dataset.rarity = result.rarity;
   gachaResultModal.classList.remove("hidden");
   gachaResultModal.setAttribute("aria-hidden", "false");
+  gachaResultClose.focus({preventScroll:true});
 }
 
 function closeSingleGachaResult() {
@@ -9996,6 +10024,7 @@ function showTenPullSummary(results) {
 
   gachaSummaryModal.classList.remove("hidden");
   gachaSummaryModal.setAttribute("aria-hidden", "false");
+  gachaSummaryClose.focus({preventScroll:true});
 }
 
 function closeTenPullSummary() {
@@ -10005,7 +10034,7 @@ function closeTenPullSummary() {
 }
 
 async function performGachaPulls(count) {
-  if (gachaBusy) return;
+  if (gachaBusy || !gachaResultModal.classList.contains("hidden") || !gachaSummaryModal.classList.contains("hidden")) return;
 
   const pullCount = count === 10 ? 10 : 1;
   const cost = pullCount === 10 ? GACHA_TEN_PULL_COST : GACHA_PULL_COST;
@@ -10028,19 +10057,24 @@ async function performGachaPulls(count) {
   }
   persist();
 
+  const run = { count: pullCount, skipped: false, cancelled: false, wake: null };
+  gachaRun = run;
+  gachaSequenceToolbar.classList.toggle("hidden", pullCount === 1);
   try {
-    await animateGachaMachineTurn();
-
-    if (pullCount === 1) {
-      await animateGachaCapsule(results[0], { fast: false });
-      showSingleGachaResult(results[0]);
-    } else {
-      for (const result of results) {
-        await animateGachaCapsule(result, { fast: true });
-      }
-      showTenPullSummary(results);
+    for (let index = 0; index < results.length; index += 1) {
+      gachaSequenceProgress.textContent = `${index + 1} / ${pullCount}`;
+      if (!await animateGachaMachineTurn(run)) break;
+      if (!await animateGachaCapsule(results[index], run)) break;
+      showSingleGachaResult(results[index], index, pullCount);
+      if (!await gachaPause(run)) break;
+      resetGachaAnimation();
     }
   } finally {
+    closeSingleGachaResult();
+    resetGachaAnimation();
+    gachaSequenceToolbar.classList.add("hidden");
+    if (pullCount === 10 && !run.cancelled && !gachaPanel.classList.contains("hidden")) showTenPullSummary(results);
+    gachaRun = null;
     gachaBusy = false;
     updateGachaHud();
     if (duckTrophyCase && !duckTrophyCase.classList.contains("hidden")) renderGachaTrophies();
@@ -10084,6 +10118,11 @@ function closeGachaToBook() {
 }
 
 function closeGachaAll() {
+  if (gachaRun) {
+    gachaRun.cancelled = true;
+    gachaRun.wake?.();
+  }
+  resetGachaAnimation();
   closeSingleGachaResult();
   closeTenPullSummary();
   gachaPanel?.classList.add("hidden");
@@ -10092,7 +10131,9 @@ function closeGachaAll() {
 gachaMachineTab?.addEventListener("click", () => setGachaView("machine"));
 gachaPullOne?.addEventListener("click", () => performGachaPulls(1));
 gachaPullTen?.addEventListener("click", () => performGachaPulls(10));
-gachaResultClose?.addEventListener("click", closeSingleGachaResult);
+gachaResultClose?.addEventListener("click", advanceGachaResult);
+gachaSkip?.addEventListener("click", skipGachaSequence);
+gachaResultSkip?.addEventListener("click", skipGachaSequence);
 gachaSummaryClose?.addEventListener("click", closeTenPullSummary);
 document.querySelector("#closeGacha")?.addEventListener("click", closeGachaToBook);
 
@@ -15455,7 +15496,7 @@ function closePanels() {
   statusPanel.classList.add("hidden");
   profilesPanel.classList.add("hidden");
   achievementsPanel.classList.add("hidden");
-  gachaPanel?.classList.add("hidden");
+  closeGachaAll();
   tasksPanel.classList.add("hidden");
   taskFormPanel.classList.add("hidden");
 }
