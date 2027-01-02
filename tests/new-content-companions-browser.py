@@ -521,8 +521,18 @@ with sync_playwright() as p:
  # v24.550: exercise the actual paid Gacha path with a disposable save.
  try:
   q.evaluate("""()=>{save.coins=10000;ensureDuckCollectionState();save.gacha.superMisses=40;persist();openGacha()}""")
-  snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory}}"
+  snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory,rewarded:s.achievements?.rewarded||[],earned:s.stats?.coinsEarnedTotal||0}}"
   def gacha_disk():return q.evaluate(snapshot,SAVE)
+  def assert_paid(before,after,count,cost):
+   # A new discovery can legitimately grant an existing coin achievement.
+   # Verify exact purchase cost after reconciling ONLY newly persisted,
+   # defined achievement rewards; verify the lifetime earned ledger as well.
+   new_ids=sorted(set(after['rewarded'])-set(before['rewarded']))
+   assert set(before['rewarded']).issubset(after['rewarded'])
+   coins=q.evaluate("ids=>ids.reduce((sum,id)=>{const a=ACHIEVEMENT_BY_ID[id];if(!a)throw Error('Unknown reward '+id);return sum+(a.reward?.type==='coins'?Number(a.reward.amount):0)},0)",new_ids)
+   diag={'beforeCoins':before['coins'],'afterCoins':after['coins'],'cost':cost,'pullDelta':after['gacha']['totalPulls']-before['gacha']['totalPulls'],'achievementIds':new_ids,'achievementCoins':coins,'earnedDelta':after['earned']-before['earned']}
+   assert after['coins']==before['coins']-cost+coins and after['gacha']['totalPulls']==before['gacha']['totalPulls']+count and after['earned']-before['earned']==coins,diag
+   print('PASS Gacha paid ledger',diag,flush=True)
   before=gacha_disk()
   # Observe short-lived phases before the click; sequential remote locator
   # polling can miss a 260–380ms phase even when the animation runs correctly.
@@ -559,7 +569,7 @@ with sync_playwright() as p:
   assert q.locator('#gachaResultSkip').is_hidden()
   assert q.locator('#gachaResultClose').inner_text()=='Yay! ♡'
   committed=gacha_disk()
-  assert committed['coins']==before['coins']-100 and committed['gacha']['totalPulls']==before['gacha']['totalPulls']+1
+  assert_paid(before,committed,1,100)
   audit_state(q,'Gacha single paid super-rare result',['#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose'],'hub')
   q.locator('#gachaResultClose').click()
   q.locator('#gachaResultModal').wait_for(state='hidden')
@@ -569,7 +579,7 @@ with sync_playwright() as p:
   q.locator('#gachaPullTen').click()
   q.locator('#gachaResultModal').wait_for(state='visible')
   committed=gacha_disk()
-  assert committed['coins']==before['coins']-1000 and committed['gacha']['totalPulls']==before['gacha']['totalPulls']+11
+  assert_paid(before,committed,11,1000)
   audit_state(q,'Gacha ten-pull reward',['#gachaResultCounter','#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose','#gachaResultSkip','#gachaSequenceProgress','#gachaSkip'],'hub')
   shown=[]
   for n in range(1,11):
@@ -596,7 +606,7 @@ with sync_playwright() as p:
    q.locator('#gachaSummaryModal').wait_for(state='visible')
    assert q.locator('.gacha-summary-item').count()==10
    after=gacha_disk()
-   assert after['coins']==prior['coins']-900 and after['gacha']['totalPulls']==prior['gacha']['totalPulls']+10
+   assert_paid(prior,after,10,900)
    q.locator('#gachaSummaryClose').click()
    assert gacha_disk()==after
   # An external panel close cancels presentation, not the committed reward.
@@ -607,7 +617,7 @@ with sync_playwright() as p:
   q.wait_for_function("()=>!gachaBusy")
   assert q.locator('#gachaSummaryModal').is_hidden()
   after=gacha_disk()
-  assert after['coins']==prior['coins']-900 and after['gacha']['totalPulls']==prior['gacha']['totalPulls']+10
+  assert_paid(prior,after,10,900)
   q.evaluate("()=>openGacha()")
   assert q.locator('#gachaResultModal').is_hidden() and q.locator('#gachaPullTen').is_enabled()
   q.evaluate("()=>closeGachaToBook()")
