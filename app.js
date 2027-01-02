@@ -6388,7 +6388,7 @@ function evaluateAchievements(options={}){
     }
     if(unlockedNow.length){
       persist();
-      coinCount.textContent=save.coins.toLocaleString();
+      coinCount.textContent=Number(save.coins || 0).toLocaleString("en-US");
       if(!achievementsPanel.classList.contains("hidden")) renderAchievements();
     }
   } finally { achievementEvaluationInProgress=false; }
@@ -6519,7 +6519,7 @@ function renderRoom() {
   updateRoomPickerButtonDisplay();
   applyCurrentRoomWallpaper();
 
-  coinCount.textContent = save.coins;
+  coinCount.textContent = Number(save.coins || 0).toLocaleString("en-US");
   renderRoomFurniture();
   renderDuckPlacements();
   renderRoomWingToggle();
@@ -6830,6 +6830,7 @@ function warmImage(src) {
   if (!src || peepImageCache.has(src)) return;
   const img = new Image();
   img.decoding = "async";
+  img.fetchPriority = "low";
   img.src = src;
   peepImageCache.set(src, img);
   // Browsers cache fetched images themselves; don't keep the entire closet
@@ -6872,7 +6873,16 @@ function warmCharacterAssets(characterId) {
   const headDuckId = currentHeadDuckId(characterId);
   if (headDuckId && DUCKS[headDuckId]?.file) filenames.add(DUCKS[headDuckId].file);
 
-  filenames.forEach(warmImage);
+  // Avoid a burst of speculative expression requests during menu/navigation input.
+  const urls = [...filenames];
+  const enqueue = (index = 0) => {
+    if (index >= urls.length || document.visibilityState === "hidden" ||
+        save.selectedCharacter !== characterId) return;
+    if (!bookPanel.classList.contains("hidden")) return;
+    urls.slice(index, index + 2).forEach(warmImage);
+    scheduleNonCriticalWarmup(() => enqueue(index + 2), 150);
+  };
+  enqueue();
 }
 
 // Warm a few alternate hairs in the background *after* the closet is opened.
@@ -15831,7 +15841,7 @@ if (Math.max(0, Number(save.tinyDuckSightings) || 0) >= TINY_DUCK_PILE_SIGHTINGS
 renderRoomPicker();
 renderClosetCategoryMenu();
 renderRoomWingToggle();
-scheduleNonCriticalWarmup(warmStartupAssets, 150);
+scheduleNonCriticalWarmup(warmStartupAssets, 750);
 
 // Level-100 character duck rewards are checked only AFTER the initial room and
 // character have rendered. This keeps an unlock/migration from ever blocking
