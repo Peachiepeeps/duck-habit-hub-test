@@ -518,6 +518,117 @@ with sync_playwright() as p:
    print('FAIL readability '+label,issues[:25],flush=True)
    audit_failures.append((label,len(issues),issues[:10]))
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
+ # v24.550: exercise the actual paid Gacha path with a disposable save.
+ try:
+  q.evaluate("""()=>{save.coins=10000;ensureDuckCollectionState();save.gacha.superMisses=40;persist();openGacha()}""")
+  snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory,rewarded:s.achievements?.rewarded||[],earned:s.stats?.coinsEarnedTotal||0}}"
+  def gacha_disk():return q.evaluate(snapshot,SAVE)
+  def assert_paid(before,after,count,cost):
+   # A new discovery can legitimately grant an existing coin achievement.
+   # Verify exact purchase cost after reconciling ONLY newly persisted,
+   # defined achievement rewards; verify the lifetime earned ledger as well.
+   new_ids=sorted(set(after['rewarded'])-set(before['rewarded']))
+   assert set(before['rewarded']).issubset(after['rewarded'])
+   coins=q.evaluate("ids=>ids.reduce((sum,id)=>{const a=ACHIEVEMENT_BY_ID[id];if(!a)throw Error('Unknown reward '+id);return sum+(a.reward?.type==='coins'?Number(a.reward.amount):0)},0)",new_ids)
+   diag={'beforeCoins':before['coins'],'afterCoins':after['coins'],'cost':cost,'pullDelta':after['gacha']['totalPulls']-before['gacha']['totalPulls'],'achievementIds':new_ids,'achievementCoins':coins,'earnedDelta':after['earned']-before['earned']}
+   assert after['coins']==before['coins']-cost+coins and after['gacha']['totalPulls']==before['gacha']['totalPulls']+count and after['earned']-before['earned']==coins,diag
+   print('PASS Gacha paid ledger',diag,flush=True)
+  before=gacha_disk()
+  # Observe short-lived phases before the click; sequential remote locator
+  # polling can miss a 260–380ms phase even when the animation runs correctly.
+  q.emulate_media(reduced_motion='no-preference')
+  q.evaluate("""()=>{
+   const c=document.querySelector('#gachaCapsule'),clear=c.querySelector('.clear-half'),color=c.querySelector('.color-half');
+   const trace=window.__gachaTrace={phases:[],frames:{},errors:[]};
+   const phases=['dropping','tilt-left','tilt-right','cracking'];
+   const sample=()=>{const phase=phases.find(p=>c.classList.contains(p));
+    if(!phase)return;
+    if(trace.phases.at(-1)!==phase)trace.phases.push(phase);
+    const cs=getComputedStyle(c),pm=new DOMMatrix(cs.transform),cm=new DOMMatrix(getComputedStyle(color).transform);
+    const frame={visible:cs.opacity==='1'&&c.getBoundingClientRect().width>0,angle:Math.atan2(pm.b,pm.a)*180/Math.PI,clear:getComputedStyle(clear).transform,shift:cm.e,width:color.offsetWidth,sparkles:c.querySelectorAll('.gacha-sparkle').length};
+    (trace.frames[phase]??=[]).push(frame);
+   };
+   const observer=new MutationObserver(sample);observer.observe(c,{attributes:true,attributeFilter:['class']});
+   let frame;const tick=()=>{sample();frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);
+   const error=e=>trace.errors.push(String(e.reason||e.message||e));
+   addEventListener('error',error);addEventListener('unhandledrejection',error);
+   window.__stopGachaTrace=()=>{observer.disconnect();cancelAnimationFrame(frame);removeEventListener('error',error);removeEventListener('unhandledrejection',error);return trace};
+  }""")
+  q.locator('#gachaPullOne').click()
+  try:
+   q.locator('#gachaResultModal').wait_for(state='visible')
+  finally:
+   trace=q.evaluate('()=>window.__stopGachaTrace()')
+   print('Gacha single reveal trace',{'phases':trace['phases'],'frameCounts':{k:len(v) for k,v in trace['frames'].items()},'errors':trace['errors']},flush=True)
+  assert trace['phases']==['dropping','tilt-left','tilt-right','cracking'] and not trace['errors'],trace
+  frames=trace['frames']
+  assert all(any(f['visible'] for f in frames[p]) for p in trace['phases']),trace
+  assert any(f['angle']<-100 for f in frames['tilt-left']) and any(f['angle']>-80 for f in frames['tilt-right']),trace
+  assert any(abs(f['angle']+90)<2 and f['clear']=='none' and f['width']>0 and f['shift']>=f['width']*.095 and f['sparkles']>=26 for f in frames['cracking']),trace
+  assert q.locator('#gachaResultRarity').inner_text()=='SUPER RARE'
+  assert q.locator('#gachaResultSkip').is_hidden()
+  assert q.locator('#gachaResultClose').inner_text()=='Yay! ♡'
+  committed=gacha_disk()
+  assert_paid(before,committed,1,100)
+  audit_state(q,'Gacha single paid super-rare result',['#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose'],'hub')
+  q.locator('#gachaResultClose').click()
+  q.locator('#gachaResultModal').wait_for(state='hidden')
+  assert gacha_disk()==committed
+  # Reduced motion shortens animations, never the user-paced reward dialog.
+  q.emulate_media(reduced_motion='reduce')
+  q.locator('#gachaPullTen').click()
+  q.locator('#gachaResultModal').wait_for(state='visible')
+  committed=gacha_disk()
+  assert_paid(before,committed,11,1000)
+  audit_state(q,'Gacha ten-pull reward',['#gachaResultCounter','#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose','#gachaResultSkip','#gachaSequenceProgress','#gachaSkip'],'hub')
+  shown=[]
+  for n in range(1,11):
+   q.wait_for_function("n=>document.querySelector('#gachaResultCounter').textContent===n+' / 10'&&!document.querySelector('#gachaResultModal').classList.contains('hidden')",arg=n)
+   assert q.locator('#gachaPullTen').is_disabled()
+   shown.append(q.locator('#gachaResultName').inner_text())
+   assert gacha_disk()==committed
+   if n==1:
+    q.wait_for_timeout(350)
+    assert q.locator('#gachaResultCounter').inner_text()=='1 / 10'
+   q.locator('#gachaResultClose').click()
+  q.locator('#gachaSummaryModal').wait_for(state='visible')
+  assert q.locator('.gacha-summary-item strong').all_inner_texts()==shown
+  audit_state(q,'Gacha actual ten-pull summary',['.gacha-summary-card h2','.gacha-summary-item strong','.gacha-summary-item span','.gacha-summary-item small','#gachaSummaryClose'],'hub')
+  q.locator('#gachaSummaryClose').click()
+  assert gacha_disk()==committed
+  # Skip from both a moving capsule and an individual acknowledgement.
+  for skip in ['#gachaSkip','#gachaResultSkip']:
+   prior=gacha_disk()
+   q.emulate_media(reduced_motion='no-preference' if skip=='#gachaSkip' else 'reduce')
+   q.locator('#gachaPullTen').click()
+   q.locator(skip).wait_for(state='visible')
+   q.locator(skip).click()
+   q.locator('#gachaSummaryModal').wait_for(state='visible')
+   assert q.locator('.gacha-summary-item').count()==10
+   after=gacha_disk()
+   assert_paid(prior,after,10,900)
+   q.locator('#gachaSummaryClose').click()
+   assert gacha_disk()==after
+  # An external panel close cancels presentation, not the committed reward.
+  prior=gacha_disk()
+  q.locator('#gachaPullTen').click()
+  q.locator('#gachaResultModal').wait_for(state='visible')
+  q.evaluate("()=>closeGachaAll()")
+  q.wait_for_function("()=>!gachaBusy")
+  assert q.locator('#gachaSummaryModal').is_hidden()
+  after=gacha_disk()
+  assert_paid(prior,after,10,900)
+  q.evaluate("()=>openGacha()")
+  assert q.locator('#gachaResultModal').is_hidden() and q.locator('#gachaPullTen').is_enabled()
+  q.evaluate("()=>closeGachaToBook()")
+  q.emulate_media(reduced_motion='no-preference')
+  print('PASS Gacha vertical reveal, ten manual acknowledgements, both skip paths, cancellation and committed rewards, 54-theme result checks',flush=True)
+ except Exception as error:
+  print('FAIL v24.550 Gacha',repr(error),flush=True)
+  traceback.print_exc();audit_failures.append(('v24.550 Gacha',str(error)))
+ finally:
+  q.evaluate("()=>{closeGachaAll();if(window.__stopGachaTrace)window.__stopGachaTrace()}")
+  q.emulate_media(reduced_motion='no-preference')
  # v24.548: phone-reported Hub submenus and card-pack responsive layout.
  try:
   q.evaluate("()=>{save.coins=Math.max(save.coins||0,5000);save.inventory??={};for(const id of ['buddy-pon','pink-heart-refill'])save.inventory[id]=Math.max(1,save.inventory[id]||0);openInventory()}")
