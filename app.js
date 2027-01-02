@@ -9666,7 +9666,7 @@ const gachaTrophyGrid = document.querySelector("#gachaTrophyGrid");
 const gachaResultModal = document.querySelector("#gachaResultModal");
 const gachaResultCard = document.querySelector("#gachaResultCard");
 const gachaResultRarity = document.querySelector("#gachaResultRarity");
-const gachaResultDuck = document.querySelector("#gachaResultDuck");
+let gachaResultDuck = document.querySelector("#gachaResultDuck");
 const gachaResultName = document.querySelector("#gachaResultName");
 const gachaResultOwned = document.querySelector("#gachaResultOwned");
 const gachaResultProgress = document.querySelector("#gachaResultProgress");
@@ -9707,9 +9707,11 @@ function skipGachaSequence() {
   run.wake?.();
 }
 
-function advanceGachaResult() {
+function advanceGachaResult(event) {
+  event?.stopPropagation();
   const run = gachaRun;
-  if (!run || gachaResultModal.classList.contains("hidden") || run.skipped || run.cancelled) return;
+  if (!run || !run.awaitingResult || gachaResultModal.classList.contains("hidden") || run.skipped || run.cancelled) return;
+  run.awaitingResult = false;
   closeSingleGachaResult();
   run.wake?.();
 }
@@ -9965,12 +9967,24 @@ async function animateGachaCapsule(result, run) {
   return gachaPause(run, result.rarity === "super" ? 650 : result.rarity === "rare" ? 550 : 420);
 }
 
-function showSingleGachaResult(result, index = 0, count = 1) {
+function prepareGachaRewardImage(result) {
+  const image = new Image();
+  image.id = "gachaResultDuck";
+  image.className = "gacha-result-duck";
+  image.alt = result.duck.name;
+  image.src = result.duck.file;
+  // Warm decode during the animation; a slow or broken image cannot block Next.
+  image.decode?.().catch(() => {});
+  return image;
+}
+
+function showSingleGachaResult(result, index = 0, count = 1, image = prepareGachaRewardImage(result)) {
   if (!gachaResultModal) return;
   gachaResultRarity.textContent = GACHA_RARITY_LABELS[result.rarity];
   gachaResultRarity.dataset.rarity = result.rarity;
-  gachaResultDuck.src = result.duck.file;
-  gachaResultDuck.alt = result.duck.name;
+  // Never reuse an img with a previously painted reward while its new src loads.
+  gachaResultDuck.replaceWith(image);
+  gachaResultDuck = image;
   gachaResultName.textContent = result.duck.name;
   gachaResultOwned.textContent = `${result.wasNew ? "New Duck! · " : ""}Owned: ${result.owned}`;
 
@@ -9986,8 +10000,9 @@ function showSingleGachaResult(result, index = 0, count = 1) {
 
   gachaResultCounter.textContent = `${index + 1} / ${count}`;
   gachaResultCounter.classList.toggle("hidden", count === 1);
-  gachaResultSkip.classList.toggle("hidden", count === 1);
-  gachaResultClose.textContent = count === 1 ? "Yay! ♡" : index + 1 === count ? "See Results ♡" : "Next ♡";
+  const finalReward = count > 1 && index + 1 === count;
+  gachaResultSkip.classList.toggle("hidden", count === 1 || finalReward);
+  gachaResultClose.textContent = count === 1 ? "Yay! ♡" : finalReward ? "Show Results!" : "Next ♡";
   gachaResultCard.dataset.rarity = result.rarity;
   gachaResultModal.classList.remove("hidden");
   gachaResultModal.setAttribute("aria-hidden", "false");
@@ -10057,16 +10072,24 @@ async function performGachaPulls(count) {
   }
   persist();
 
-  const run = { count: pullCount, skipped: false, cancelled: false, wake: null };
+  const run = { count: pullCount, skipped: false, cancelled: false, wake: null, awaitingResult: false };
   gachaRun = run;
   gachaSequenceToolbar.classList.toggle("hidden", pullCount === 1);
   try {
+    // Start loading every paid reward before the first capsule drops.
+    const rewardImages = results.map(prepareGachaRewardImage);
     for (let index = 0; index < results.length; index += 1) {
       gachaSequenceProgress.textContent = `${index + 1} / ${pullCount}`;
+      gachaSequenceToolbar.classList.toggle("hidden", pullCount === 1);
+      gachaSkip.classList.remove("hidden");
       if (!await animateGachaMachineTurn(run)) break;
       if (!await animateGachaCapsule(results[index], run)) break;
-      showSingleGachaResult(results[index], index, pullCount);
-      if (!await gachaPause(run)) break;
+      // Arm acknowledgement before publishing the dialog (focus can dispatch events).
+      const acknowledgement = gachaPause(run);
+      run.awaitingResult = true;
+      gachaSkip.classList.toggle("hidden", pullCount === 10 && index === results.length - 1);
+      showSingleGachaResult(results[index], index, pullCount, rewardImages[index]);
+      if (!await acknowledgement) break;
       resetGachaAnimation();
     }
   } finally {
@@ -10131,6 +10154,13 @@ function closeGachaAll() {
 gachaMachineTab?.addEventListener("click", () => setGachaView("machine"));
 gachaPullOne?.addEventListener("click", () => performGachaPulls(1));
 gachaPullTen?.addEventListener("click", () => performGachaPulls(10));
+// The paid sequence is modal even between reward cards. An outside click must
+// not reach a Home hotspot while Next is transitioning to another capsule.
+document.addEventListener("click", event => {
+  if (!gachaRun || gachaRun.cancelled || gachaPanel.classList.contains("hidden") || gachaPanel.contains(event.target)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
 gachaResultClose?.addEventListener("click", advanceGachaResult);
 gachaSkip?.addEventListener("click", skipGachaSequence);
 gachaResultSkip?.addEventListener("click", skipGachaSequence);

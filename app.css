@@ -6286,21 +6286,15 @@ button { color: inherit; }
   opacity:0;
   transform-origin:50% 82%;
 }
-.gacha-stage.machine-turning .gacha-machine-base{
-  animation:gachaMachineWiggle .33s ease-in-out;
-}
 .gacha-stage.machine-turning .gacha-machine-turn{
   opacity:1;
   animation:gachaTurnFlash .33s steps(2,end);
 }
-@keyframes gachaMachineWiggle{
-  0%,100%{transform:rotate(0)}
-  30%{transform:rotate(-1.4deg)}
-  65%{transform:rotate(1.2deg)}
-}
+/* The existing alternate sprite shows the turned knob. Swap frames in place
+   rather than moving or scaling any part of the cabinet. */
 @keyframes gachaTurnFlash{
-  0%,100%{transform:scale(1)}
-  50%{transform:scale(1.012)}
+  0%,100%{opacity:0}
+  25%,75%{opacity:1}
 }
 
 /* Original sprites meet at x=573, y=758 in their 900x915 canvas.
