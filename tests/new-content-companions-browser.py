@@ -524,13 +524,37 @@ with sync_playwright() as p:
   snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory}}"
   def gacha_disk():return q.evaluate(snapshot,SAVE)
   before=gacha_disk()
+  # Observe short-lived phases before the click; sequential remote locator
+  # polling can miss a 260–380ms phase even when the animation runs correctly.
+  q.emulate_media(reduced_motion='no-preference')
+  q.evaluate("""()=>{
+   const c=document.querySelector('#gachaCapsule'),clear=c.querySelector('.clear-half'),color=c.querySelector('.color-half');
+   const trace=window.__gachaTrace={phases:[],frames:{},errors:[]};
+   const phases=['dropping','tilt-left','tilt-right','cracking'];
+   const sample=()=>{const phase=phases.find(p=>c.classList.contains(p));
+    if(!phase)return;
+    if(trace.phases.at(-1)!==phase)trace.phases.push(phase);
+    const cs=getComputedStyle(c),pm=new DOMMatrix(cs.transform),cm=new DOMMatrix(getComputedStyle(color).transform);
+    const frame={visible:cs.opacity==='1'&&c.getBoundingClientRect().width>0,angle:Math.atan2(pm.b,pm.a)*180/Math.PI,clear:getComputedStyle(clear).transform,shift:cm.e,width:color.offsetWidth,sparkles:c.querySelectorAll('.gacha-sparkle').length};
+    (trace.frames[phase]??=[]).push(frame);
+   };
+   const observer=new MutationObserver(sample);observer.observe(c,{attributes:true,attributeFilter:['class']});
+   let frame;const tick=()=>{sample();frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);
+   const error=e=>trace.errors.push(String(e.reason||e.message||e));
+   addEventListener('error',error);addEventListener('unhandledrejection',error);
+   window.__stopGachaTrace=()=>{observer.disconnect();cancelAnimationFrame(frame);removeEventListener('error',error);removeEventListener('unhandledrejection',error);return trace};
+  }""")
   q.locator('#gachaPullOne').click()
-  q.locator('#gachaCapsule.dropping').wait_for(state='visible')
-  q.locator('#gachaCapsule.tilt-left').wait_for(state='visible')
-  q.locator('#gachaCapsule.tilt-right').wait_for(state='visible')
-  q.locator('#gachaCapsule.cracking').wait_for(state='visible')
-  q.wait_for_function("""()=>{const c=document.querySelector('#gachaCapsule'),a=getComputedStyle(c),b=getComputedStyle(c.querySelector('.clear-half')),t=getComputedStyle(c.querySelector('.color-half'));const pm=new DOMMatrix(a.transform),tm=new DOMMatrix(t.transform);return Math.abs(pm.a)<.02&&pm.b<-.99&&b.transform==='none'&&tm.e>30}""")
-  q.locator('#gachaResultModal').wait_for(state='visible')
+  try:
+   q.locator('#gachaResultModal').wait_for(state='visible')
+  finally:
+   trace=q.evaluate('()=>window.__stopGachaTrace()')
+   print('Gacha single reveal trace',{'phases':trace['phases'],'frameCounts':{k:len(v) for k,v in trace['frames'].items()},'errors':trace['errors']},flush=True)
+  assert trace['phases']==['dropping','tilt-left','tilt-right','cracking'] and not trace['errors'],trace
+  frames=trace['frames']
+  assert all(any(f['visible'] for f in frames[p]) for p in trace['phases']),trace
+  assert any(f['angle']<-100 for f in frames['tilt-left']) and any(f['angle']>-80 for f in frames['tilt-right']),trace
+  assert any(abs(f['angle']+90)<2 and f['clear']=='none' and f['width']>0 and f['shift']>=f['width']*.095 and f['sparkles']>=26 for f in frames['cracking']),trace
   assert q.locator('#gachaResultRarity').inner_text()=='SUPER RARE'
   assert q.locator('#gachaResultSkip').is_hidden()
   assert q.locator('#gachaResultClose').inner_text()=='Yay! ♡'
@@ -592,6 +616,9 @@ with sync_playwright() as p:
  except Exception as error:
   print('FAIL v24.550 Gacha',repr(error),flush=True)
   traceback.print_exc();audit_failures.append(('v24.550 Gacha',str(error)))
+ finally:
+  q.evaluate("()=>{closeGachaAll();if(window.__stopGachaTrace)window.__stopGachaTrace()}")
+  q.emulate_media(reduced_motion='no-preference')
  # v24.548: phone-reported Hub submenus and card-pack responsive layout.
  try:
   q.evaluate("()=>{save.coins=Math.max(save.coins||0,5000);save.inventory??={};for(const id of ['buddy-pon','pink-heart-refill'])save.inventory[id]=Math.max(1,save.inventory[id]||0);openInventory()}")
