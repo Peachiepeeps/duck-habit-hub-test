@@ -518,7 +518,7 @@ with sync_playwright() as p:
    print('FAIL readability '+label,issues[:25],flush=True)
    audit_failures.append((label,len(issues),issues[:10]))
   else:print('PASS visible '+label+' across all 54 themes',flush=True)
- # v24.550: exercise the actual paid Gacha path with a disposable save.
+ # v24.551: exercise the actual paid Gacha path with a disposable save.
  try:
   q.evaluate("""()=>{save.coins=10000;ensureDuckCollectionState();save.gacha.superMisses=40;persist();openGacha()}""")
   snapshot="k=>{const s=JSON.parse(localStorage.getItem(k));return {coins:s.coins,gacha:s.gacha,counts:s.duckCollectionCounts,inventory:s.inventory,rewarded:s.achievements?.rewarded||[],earned:s.stats?.coinsEarnedTotal||0}}"
@@ -539,9 +539,10 @@ with sync_playwright() as p:
   q.emulate_media(reduced_motion='no-preference')
   q.evaluate("""()=>{
    const c=document.querySelector('#gachaCapsule'),clear=c.querySelector('.clear-half'),color=c.querySelector('.color-half');
-   const trace=window.__gachaTrace={phases:[],frames:{},errors:[]};
+   const trace=window.__gachaTrace={phases:[],frames:{},errors:[],machine:[]};
+   const stage=document.querySelector('#gachaStage'),base=stage.querySelector('.gacha-machine-base'),knob=stage.querySelector('.gacha-machine-turn');
    const phases=['dropping','tilt-left','tilt-right','cracking'];
-   const sample=()=>{const phase=phases.find(p=>c.classList.contains(p));
+   const sample=()=>{if(stage.classList.contains('machine-turning'))trace.machine.push({base:getComputedStyle(base).transform,knob:getComputedStyle(knob).opacity,knobTransform:getComputedStyle(knob).transform,animation:getComputedStyle(knob).animationName});const phase=phases.find(p=>c.classList.contains(p));
     if(!phase)return;
     if(trace.phases.at(-1)!==phase)trace.phases.push(phase);
     const cs=getComputedStyle(c),pm=new DOMMatrix(cs.transform),cm=new DOMMatrix(getComputedStyle(color).transform);
@@ -561,6 +562,7 @@ with sync_playwright() as p:
    trace=q.evaluate('()=>window.__stopGachaTrace()')
    print('Gacha single reveal trace',{'phases':trace['phases'],'frameCounts':{k:len(v) for k,v in trace['frames'].items()},'errors':trace['errors']},flush=True)
   assert trace['phases']==['dropping','tilt-left','tilt-right','cracking'] and not trace['errors'],trace
+  assert trace['machine'] and all(f['base']=='none' and f['knobTransform']=='none' for f in trace['machine']) and any(f['knob']=='1' and f['animation']=='gachaTurnFlash' for f in trace['machine']),trace['machine']
   frames=trace['frames']
   assert all(any(f['visible'] for f in frames[p]) for p in trace['phases']),trace
   assert any(f['angle']<-100 for f in frames['tilt-left']) and any(f['angle']>-80 for f in frames['tilt-right']),trace
@@ -582,14 +584,23 @@ with sync_playwright() as p:
   assert_paid(before,committed,11,1000)
   audit_state(q,'Gacha ten-pull reward',['#gachaResultCounter','#gachaResultRarity','#gachaResultName','#gachaResultOwned','#gachaResultProgress','#gachaResultClose','#gachaResultSkip','#gachaSequenceProgress','#gachaSkip'],'hub')
   shown=[]
+  q.evaluate("()=>{window.__previousGachaImage=null}")
   for n in range(1,11):
    q.wait_for_function("n=>document.querySelector('#gachaResultCounter').textContent===n+' / 10'&&!document.querySelector('#gachaResultModal').classList.contains('hidden')",arg=n)
-   assert q.locator('#gachaPullTen').is_disabled()
+   assert q.locator('#gachaPullTen').is_disabled() and q.locator('#gachaPanel').is_visible()
+   assert q.evaluate("""()=>{const img=document.querySelector('#gachaResultDuck'),name=document.querySelector('#gachaResultName').textContent;const valid=img!==window.__previousGachaImage&&img.alt===name;window.__previousGachaImage=img;return valid}""")
+   q.wait_for_function("()=>{const img=document.querySelector('#gachaResultDuck');return img.complete&&img.naturalWidth>0&&img.currentSrc===img.src}")
+   assert q.locator('#gachaResultClose').inner_text()==('Show Results!' if n==10 else 'Next ♡')
+   assert q.locator('#gachaResultSkip').is_hidden()==(n==10)
+   assert q.locator('#gachaSkip').is_hidden()==(n==10)
    shown.append(q.locator('#gachaResultName').inner_text())
    assert gacha_disk()==committed
    if n==1:
     q.wait_for_timeout(350)
     assert q.locator('#gachaResultCounter').inner_text()=='1 / 10'
+    # A stray click on the room's Book hotspot must not leave the paid sequence.
+    q.evaluate("()=>document.querySelector('#bookHotspot').click()")
+    assert q.locator('#gachaPanel').is_visible() and q.locator('#bookPanel').is_hidden()
    q.locator('#gachaResultClose').click()
   q.locator('#gachaSummaryModal').wait_for(state='visible')
   assert q.locator('.gacha-summary-item strong').all_inner_texts()==shown
@@ -622,10 +633,10 @@ with sync_playwright() as p:
   assert q.locator('#gachaResultModal').is_hidden() and q.locator('#gachaPullTen').is_enabled()
   q.evaluate("()=>closeGachaToBook()")
   q.emulate_media(reduced_motion='no-preference')
-  print('PASS Gacha vertical reveal, ten manual acknowledgements, both skip paths, cancellation and committed rewards, 54-theme result checks',flush=True)
+  print('PASS Gacha stationary machine with turning layer, fresh reward images, ten manual acknowledgements, final single Show Results, outside-tap guard, both skip paths, cancellation and committed rewards, 54-theme result checks',flush=True)
  except Exception as error:
-  print('FAIL v24.550 Gacha',repr(error),flush=True)
-  traceback.print_exc();audit_failures.append(('v24.550 Gacha',str(error)))
+  print('FAIL v24.551 Gacha',repr(error),flush=True)
+  traceback.print_exc();audit_failures.append(('v24.551 Gacha',str(error)))
  finally:
   q.evaluate("()=>{closeGachaAll();if(window.__stopGachaTrace)window.__stopGachaTrace()}")
   q.emulate_media(reduced_motion='no-preference')
