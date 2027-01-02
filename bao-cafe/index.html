@@ -545,7 +545,7 @@ button:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body class="dd-themed-module">
-<script src="../character-ui-themes.js?v=24.549"></script>
+<script src="../character-ui-themes.js?v=24.550"></script>
 <!-- Complete playable café loop: Order → Base → Sweetness → Flavor → Ice → Toppings → Finishing → Straw Stab → Results. -->
 <div id="bootError"></div>
 <script>window.addEventListener("error",function(e){var b=document.getElementById("bootError");if(b){b.style.display="block";b.textContent="Bao Café test error: "+(e.message||"Unknown error");}});</script>
@@ -662,7 +662,7 @@ function loadCafeStations(){
   if(stationsLoading)return stationsLoading;
   stationsLoading=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src='stations.js?v=24.549';
+    script.src='stations.js?v=24.550';
     script.onload=()=>{if(window.DuckieBaoStations){STATIONS_RAW=window.DuckieBaoStations;resolve(STATIONS_RAW)}else reject(new Error('Station data unavailable'))};
     script.onerror=()=>{script.remove();reject(new Error('Station download failed'))};
     document.head.append(script);
